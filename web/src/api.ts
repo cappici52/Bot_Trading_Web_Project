@@ -20,6 +20,12 @@ export interface Settings {
   refresh_interval_ms: number
 }
 
+export type TradePlan =
+  | { action: 'WAIT'; reason: string }
+  | { action: 'BUY' | 'HOLD' | 'SELL'; reason: string; quote_time: number; valid_for_ms: number;
+      price_digits: number; entry: number; quantity: number; stop_loss: number; take_profit: number;
+      trailing_stop: number | null; total?: number; sell_price?: number; sell_quantity?: number }
+
 export interface Asset {
   symbol: string
   label: string
@@ -38,6 +44,7 @@ export interface Asset {
   signal: { action: string; regime: string; bars: number; time: number; indicators: Record<string, number>;
     timeframe?: string; model_version?: string; signal_reasons?: string[]; ml_score?: number | null } | null
   pending: { id?: number; side: string; reason: string; status?: string } | null
+  trade_plan?: TradePlan | null
 }
 
 export interface Bar { time: number; open: number; high: number; low: number; close: number; volume: number }

@@ -80,11 +80,17 @@ class Settings(BaseModel):
     def fee(self, notional: float) -> float:
         return notional * self.fee_bps / 10_000
 
+    def exit_levels(self, entry: float, peak: float) -> tuple[float, float, float | None]:
+        return (entry * (1 - self.stop_loss_pct / 100),
+                entry * (1 + self.take_profit_pct / 100),
+                peak * (1 - self.trailing_stop_pct / 100) if self.trailing_stop_pct else None)
+
     def exit_reason(self, mark: float, entry: float, peak: float) -> str | None:
-        if mark <= entry * (1 - self.stop_loss_pct / 100):
+        stop, target, trailing = self.exit_levels(entry, peak)
+        if mark <= stop:
             return "Stop loss"
-        if mark >= entry * (1 + self.take_profit_pct / 100):
+        if mark >= target:
             return "Take profit"
-        if self.trailing_stop_pct and mark <= peak * (1 - self.trailing_stop_pct / 100):
+        if trailing is not None and mark <= trailing:
             return "Trailing stop"
         return None

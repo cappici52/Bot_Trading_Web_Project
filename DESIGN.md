@@ -34,6 +34,8 @@ The runtime owner is `web/src/style.css`. The document roles map to `--bg`, `--s
 
 Use the existing panel, tagged status and segmented controls. Let Thai labels wrap, keep the emergency action legible and preserve horizontal scrolling inside data tables. The document-wide scrollbars use the surface and scrollbar tokens and defer to system colors in forced-colors mode.
 
+Markets places the current paper trade plan above the selected asset's chart. The plan uses the shared panel and status tag. Price and quantity pairs use tabular figures. During quote expiry or disconnection the panel shows a wait reason and removes the estimates.
+
 ## Locale
 
 The header switches between ไทย and English on every screen. The language selector names each language in its own script. Translate user-facing actions, feed states, feedback and risk labels. Preserve provider names, symbols, indicator abbreviations, currency codes and CSV field names. Use the browser's timezone for portfolio and research timestamps. The market chart uses UTC.

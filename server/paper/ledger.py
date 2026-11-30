@@ -3,6 +3,7 @@ import sqlite3
 from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_HALF_EVEN, Decimal
 from pathlib import Path
 
+from ..market_data.types import INTERVALS, QUOTE_TTL_MS
 from ..models import ASSETS, Settings
 from .risk import RiskEngine
 
@@ -181,6 +182,80 @@ class PaperLedger:
     def history(self):
         return [self.order_json(row) for row in self.db.execute("SELECT * FROM paper_orders ORDER BY id DESC LIMIT 100")]
 
+    def buy_room(self, currency, account, exposure, held_value, price, quote):
+        equity = amount(account["cash"]) + exposure
+        cash = amount(account["cash"] - self.reserved(currency))
+        settings = self.engine.settings
+        rate = decimal(settings.fee_bps) / 10_000
+        return min(equity * decimal(settings.allocation_pct) / 100 - held_value,
+                   equity * decimal(settings.max_exposure_pct) / 100 - exposure,
+                   cash / (1 + rate), self.risk.trade_budget(equity, price, quote) - held_value)
+
+    def trade_plan(self, symbol, quote, signal, pending, at):
+        if self.engine.halted:
+            return {"action": "WAIT", "reason": "Emergency stop is active."}
+        if quote is None:
+            return {"action": "WAIT", "reason": "No fresh real-time quote for this asset."}
+        if pending:
+            return {"action": "WAIT", "reason": "A simulated order is already active for this asset."}
+        position = self.position(symbol)
+        hour = INTERVALS["1h"]
+        hour_start = at // hour * hour
+        signal_action = (signal["action"] if signal and signal.get("data_quality") == "OK"
+                         and signal.get("timeframe") == "1h" and signal["time"] == hour_start - hour else None)
+        if position is None and signal_action != "BUY":
+            reason = "Waiting for a current signal from a closed hourly candle."
+            if signal_action:
+                reason = "The latest hourly signal does not call for a buy."
+            elif ASSETS[symbol].provider != "Binance":
+                reason = "Strategy entry plans are available for crypto."
+            return {"action": "WAIT", "reason": reason}
+        try:
+            step, minimum, maximum, tick, minimum_notional = self.rules(symbol, "MARKET")
+        except (KeyError, ValueError):
+            return {"action": "WAIT", "reason": "Venue instrument rules are unavailable."}
+
+        settings = self.engine.settings
+        plan = {"quote_time": quote.event_time, "valid_for_ms": min(QUOTE_TTL_MS - (at - quote.received_at), hour_start + hour - at),
+                "price_digits": max(2, -tick.normalize().as_tuple().exponent)}
+        if position:
+            quantity = amount(position["quantity"])
+            entry = amount(position["cost"]) / quantity
+            peak = max(amount(position["peak"]), quote.bid)
+            reason = settings.exit_reason(float(quote.bid), float(entry), float(peak))
+            if self.engine.bot_mode == "STOPPED":
+                reason = None
+            if reason or signal_action == "SELL":
+                sell_price = self.adjusted(quote.bid, "SELL", tick)
+                sell_quantity = min(maximum, floor_step(quantity, step))
+                if sell_quantity > 0 and sell_quantity >= minimum and sell_quantity * quote.bid >= minimum_notional:
+                    plan.update(action="SELL", reason=reason or "The latest hourly signal calls for a sell.",
+                                sell_price=float(sell_price), sell_quantity=float(sell_quantity))
+                else:
+                    plan.update(action="HOLD", reason="Order does not meet the venue lot size or minimum notional.")
+            else:
+                plan.update(action="HOLD", reason="Keep monitoring the existing simulated position.")
+        else:
+            currency = ASSETS[symbol].currency
+            exposure = self.value(currency, at)
+            if exposure is None:
+                return {"action": "WAIT", "reason": "A holding in this account has no fresh quote."}
+            blocked = self.risk.entry(symbol, quote, exposure, at, preview=True)
+            if blocked:
+                return {"action": "WAIT", "reason": blocked}
+            entry = self.adjusted(quote.ask, "BUY", tick)
+            room = self.buy_room(currency, self.account(currency), exposure, Decimal(0), entry, quote)
+            quantity = min(maximum, floor_step(max(Decimal(0), room) / entry, step))
+            if quantity <= 0 or quantity < minimum or quantity * quote.ask < minimum_notional:
+                return {"action": "WAIT", "reason": "The available trade budget is below the venue minimum."}
+            fee = units(quantity * entry * decimal(settings.fee_bps) / 10_000, ROUND_CEILING)
+            plan.update(action="BUY", reason="The latest hourly signal calls for a buy.",
+                        total=float(amount(units(quantity * entry) + fee)))
+            peak = quote.bid
+        stop, target, trailing = settings.exit_levels(float(entry), float(peak))
+        return dict(plan, entry=float(entry), quantity=float(quantity), stop_loss=stop, take_profit=target,
+                    trailing_stop=trailing)
+
     def submit(self, symbol, side, kind, quantity, limit, request_key, at, reason):
         body = json.dumps([symbol, side, kind, str(quantity.normalize()) if quantity else None,
                            str(limit.normalize()) if limit else None, reason])
@@ -212,17 +287,12 @@ class PaperLedger:
             reference = limit if limit is not None else (quote.ask if side == "BUY" else quote.bid)
             if side == "BUY":
                 exposure = self.value(currency, at)
-                cash = amount(account["cash"] - self.reserved(currency))
                 blocked = self.risk.entry(symbol, quote, exposure, at)
                 if blocked:
                     raise ValueError(blocked)
-                equity = amount(account["cash"]) + exposure
-                settings = self.engine.settings
                 held_value = amount(position["quantity"]) * quote.bid if position else Decimal(0)
                 price = reference if kind == "LIMIT" else self.adjusted(quote.ask, "BUY", tick)
-                room = min(equity * decimal(settings.allocation_pct) / 100 - held_value,
-                           equity * decimal(settings.max_exposure_pct) / 100 - exposure,
-                           cash / (1 + rate), self.risk.trade_budget(equity, price, quote) - held_value)
+                room = self.buy_room(currency, account, exposure, held_value, price, quote)
                 qty = quantity if quantity is not None else min(maximum, floor_step(max(Decimal(0), room) / price, step))
                 if qty * price > room:
                     raise ValueError("Order exceeds available cash or risk limits.")

@@ -9,6 +9,7 @@ import { AccountCards, Fills, OrderHistory, Positions } from './Portfolio'
 import { PortfolioEquity } from './PortfolioEquity'
 import { ResearchPage } from './Research'
 import { SettingsPage } from './Settings'
+import { TradePlan } from './TradePlan'
 import './style.css'
 
 const tabs = [
@@ -186,24 +187,27 @@ function App() {
                 </button>)}
               </div>)}
             </section>
-            <section className="panel chart-panel">
-              <div className="chart-header">
-                <div><h2>{selected.symbol}</h2><p className="hint">{t(selected.label)} · {selected.provider ?? t('No provider')}</p></div>
-                <div className="chart-price"><strong>{format(selected.price)} {selected.price !== null && selected.currency}</strong>
-                  <p className="hint" title={selected.time ? timestamp(selected.time) : undefined}>{status(selected.status)}</p></div>
-              </div>
-              <div className="chart-caption"><span>{t('Closed 1-minute candles · UTC')}</span><span>{t('Volume')}</span></div>
-              <dl className="chart-caption feed-details">
-                <div><dt>{t('Feed status')}</dt><dd>{t(selected.feed_state)}</dd></div>
-                <div><dt>{t('Market session')}</dt><dd>{t(selected.market_session)}</dd></div>
-                <div><dt>{t('Data access')}</dt><dd>{t(selected.entitlement)}</dd></div>
-                <div><dt>{t('Quote age')}</dt><dd>{selected.data_age_ms == null ? '—' : `${format(selected.data_age_ms / 1000, 1)} s`}</dd></div>
-                <div><dt>{t('Last updated')}</dt><dd>{selected.time == null ? '—' : timestamp(selected.time)}</dd></div>
-                <div><dt>{t('Bid / ask')}</dt><dd>{format(selected.quote?.bid)} / {format(selected.quote?.ask)}</dd></div>
-              </dl>
-              <MarketChart symbol={symbol} mark={selected.price} bars={history?.symbol === symbol ? history.bars : []} />
-              <div className="chart-footer hint"><span>{t('Live line shows the current bid')}</span><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™ © 2025 TradingView, Inc.</a></div>
-            </section>
+            <div className="grid min-w-0 gap-3.5">
+              {selected.trade_plan != null && <TradePlan key={symbol} asset={selected} offline={!!connectionError} mode={state.bot_mode} />}
+              <section className="panel chart-panel">
+                <div className="chart-header">
+                  <div><h2>{selected.symbol}</h2><p className="hint">{t(selected.label)} · {selected.provider ?? t('No provider')}</p></div>
+                  <div className="chart-price"><strong>{format(selected.price)} {selected.price !== null && selected.currency}</strong>
+                    <p className="hint" title={selected.time ? timestamp(selected.time) : undefined}>{status(selected.status)}</p></div>
+                </div>
+                <div className="chart-caption"><span>{t('Closed 1-minute candles · UTC')}</span><span>{t('Volume')}</span></div>
+                <dl className="chart-caption feed-details">
+                  <div><dt>{t('Feed status')}</dt><dd>{t(selected.feed_state)}</dd></div>
+                  <div><dt>{t('Market session')}</dt><dd>{t(selected.market_session)}</dd></div>
+                  <div><dt>{t('Data access')}</dt><dd>{t(selected.entitlement)}</dd></div>
+                  <div><dt>{t('Quote age')}</dt><dd>{selected.data_age_ms == null ? '—' : `${format(selected.data_age_ms / 1000, 1)} s`}</dd></div>
+                  <div><dt>{t('Last updated')}</dt><dd>{selected.time == null ? '—' : timestamp(selected.time)}</dd></div>
+                  <div><dt>{t('Bid / ask')}</dt><dd>{format(selected.quote?.bid)} / {format(selected.quote?.ask)}</dd></div>
+                </dl>
+                <MarketChart symbol={symbol} mark={selected.price} bars={history?.symbol === symbol ? history.bars : []} />
+                <div className="chart-footer hint"><span>{t('Live line shows the current bid')}</span><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™ © 2025 TradingView, Inc.</a></div>
+              </section>
+            </div>
             <Orders key={symbol} asset={selected} state={state} busy={busy}
               submit={(side, kind, limit_price) => void mutate('/paper/orders', 'POST',
                 { symbol, side, kind, limit_price, request_key: crypto.randomUUID() }, '{side} paper order accepted.', side)}

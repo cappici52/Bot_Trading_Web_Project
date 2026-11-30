@@ -312,20 +312,23 @@ class Engine:
     def snapshot(self, at: int) -> dict:
         assets = []
         orders = self.paper.history() if self.paper else []
-        active = {row["symbol"]: row for row in orders if row["status"] in ("PENDING", "PARTIAL")}
+        active = {row["symbol"]: self.paper.order_json(row) for row in self.paper.open_orders()} if self.paper else {}
         for symbol, asset in ASSETS.items():
             tick = self.mark(symbol, at)
             status = self.feeds.get(asset.provider, "No authorized free real-time feed")
             intent = self.intents.get(symbol)
             pending = active.get(symbol) or (asdict(intent) if intent and at <= intent.expires else None)
             quote = self.quote(symbol, at)
+            signal = self.signals.get(symbol)
             feed_state = ("REALTIME" if quote else "STALE" if status == "Connected" else
                           "DISCONNECTED" if status in {"Connecting", "Recovering", "Disconnected · reconnecting"}
                           else "UNAVAILABLE")
             assets.append(dict(asdict(asset), price=tick.price if tick else None,
                                time=tick.time if tick else None,
                                status="Live" if tick else "No recent trades" if status == "Connected" else status,
-                               signal=self.signals.get(symbol) if tick else None,
+                               signal=signal if tick else None,
+                               trade_plan=self.paper.trade_plan(symbol, quote, signal, pending, at)
+                               if self.paper else None,
                                pending=pending,
                                quote=asdict(quote) if quote else None, feed_state=feed_state,
                                market_session=self.market_session(symbol, at),

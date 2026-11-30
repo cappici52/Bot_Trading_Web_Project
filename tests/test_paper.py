@@ -7,7 +7,7 @@ import pytest
 from server.book import Book
 from server.engine import Engine
 from server.main import create_app
-from server.market_data.types import Quote
+from server.market_data.types import INTERVALS, QUOTE_TTL_MS, Quote
 from server.models import Settings
 from server.paper.ledger import SCALE
 
@@ -42,6 +42,56 @@ def start(path):
 def place(engine, key, *, side="BUY", kind="MARKET", quantity="2", limit=None, offset=0):
     return engine.paper.submit(SYMBOL, side, kind, Decimal(quantity), Decimal(limit) if limit else None,
                                key, AT + offset, "Manual paper order")
+
+def test_trade_plan_uses_order_sizing_and_withdraws_stale_or_blocked_entries(tmp_path):
+    engine = start(tmp_path / "desk.sqlite3")
+    try:
+        engine.configure(Settings(latency_ms=0))
+        tick(engine, 0)
+        hour = INTERVALS["1h"]
+        signal = engine.signals[SYMBOL] = {"action": "BUY", "data_quality": "OK", "timeframe": "1h",
+                                          "time": AT // hour * hour - hour}
+
+        def plan(offset=0):
+            return next(asset["trade_plan"] for asset in engine.snapshot(AT + offset)["assets"]
+                        if asset["symbol"] == SYMBOL)
+
+        engine.bot_mode = "PAUSED"
+        writes = engine.book.db.total_changes
+        preview = plan()
+        assert engine.book.db.total_changes == writes
+        assert preview["action"] == "BUY"
+        assert preview["entry"] == 100.03
+        assert preview["stop_loss"] == pytest.approx(98.0294)
+        assert preview["take_profit"] == pytest.approx(104.0312)
+        assert preview["total"] == pytest.approx(preview["entry"] * preview["quantity"] * 1.001)
+        signal["time"] -= hour
+        stale_signal = plan()
+        assert stale_signal["action"] == "WAIT"
+        assert "entry" not in stale_signal
+        signal["time"] += hour
+        signal["action"] = "HOLD"
+        assert plan()["action"] == "WAIT"
+        signal["action"] = "BUY"
+        assert plan(QUOTE_TTL_MS + 1)["action"] == "WAIT"
+
+        engine.bot_mode = "RUNNING"
+        order = engine.paper.submit(SYMBOL, "BUY", "MARKET", None, None, "plan-buy", AT, "Manual paper order")
+        assert order["quantity"] == preview["quantity"]
+        assert plan()["action"] == "WAIT"
+        tick(engine, 10)
+        held = plan(10)
+        assert held["action"] == "HOLD"
+        assert held["entry"] == preview["entry"]
+        signal["action"] = "SELL"
+        exit_plan = plan(10)
+        assert exit_plan["action"] == "SELL"
+        assert exit_plan["sell_price"] == 98.97
+        assert exit_plan["sell_quantity"] == order["quantity"]
+        engine.halt(True)
+        assert plan(10)["reason"] == "Emergency stop is active."
+    finally:
+        engine.book.db.close()
 
 
 def test_quote_latency_order_idempotency_and_fixed_point_fees(tmp_path):

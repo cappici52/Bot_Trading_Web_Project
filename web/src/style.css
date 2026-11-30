@@ -103,6 +103,10 @@ a { color: var(--mint); }
 .chart-area { height: clamp(275px, 39vh, 490px); position: relative; }
 .chart-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
 .trade-panel .panel-pad { padding: 14px; }
+.trade-plan-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); gap: 10px 16px; margin: 12px 0; }
+.trade-plan-levels > div { border-top: 1px solid var(--line); padding-top: 8px; }
+.trade-plan-levels dt { color: var(--muted); font-size: .82rem; }
+.trade-plan-levels dd { margin: 3px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .data-line { display: flex; justify-content: space-between; align-items: start; gap: 8px; margin: 8px 0; font-size: .85rem; }
 .data-line span { color: var(--muted); }
 .data-line strong { text-align: right; font-weight: 590; }

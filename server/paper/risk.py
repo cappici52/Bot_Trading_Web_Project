@@ -32,7 +32,7 @@ class RiskEngine:
     def events(self, limit):
         return [dict(row) for row in self.db.execute("SELECT * FROM system_events ORDER BY id DESC LIMIT ?", (limit,))]
 
-    def observe(self, currency, exposure, at):
+    def observe(self, currency, exposure, at, *, record=True):
         from .ledger import amount, units
 
         account = self.ledger.account(currency)
@@ -41,7 +41,7 @@ class RiskEngine:
         day = datetime.fromtimestamp(at / 1000, timezone).date().isoformat()
         daily = self.db.execute("SELECT * FROM paper_daily_risk WHERE currency=?", (currency,)).fetchone()
         baseline = equity if not daily else daily["baseline"] if daily["day"] == day else daily["last_equity"]
-        if not daily or daily["day"] != day or daily["last_equity"] != equity:
+        if record and (not daily or daily["day"] != day or daily["last_equity"] != equity):
             self.db.execute(
                 "INSERT INTO paper_daily_risk VALUES (?,?,?,?) ON CONFLICT(currency) DO UPDATE SET "
                 "day=excluded.day,baseline=excluded.baseline,last_equity=excluded.last_equity",
@@ -52,26 +52,27 @@ class RiskEngine:
         drawdown = bool(account["risk_halted"]) or peak > 0 and (
             Decimal(100) * (peak - equity) >= Decimal(str(settings.max_drawdown_pct)) * peak
         )
-        if (peak, int(drawdown)) != (account["high_water"], account["risk_halted"]):
+        if record and (peak, int(drawdown)) != (account["high_water"], account["risk_halted"]):
             self.db.execute("UPDATE paper_accounts SET high_water=?,risk_halted=? WHERE currency=?",
                             (peak, int(drawdown), currency))
-        self.db.execute("INSERT INTO paper_equity_points VALUES (?,?,?,?) ON CONFLICT(currency,time) DO UPDATE SET "
-                        "equity=excluded.equity,high_water=excluded.high_water "
-                        "WHERE equity<>excluded.equity OR high_water<>excluded.high_water",
-                        (currency, at // 60_000 * 60_000, equity, peak))
+        if record:
+            self.db.execute("INSERT INTO paper_equity_points VALUES (?,?,?,?) ON CONFLICT(currency,time) DO UPDATE SET "
+                            "equity=excluded.equity,high_water=excluded.high_water "
+                            "WHERE equity<>excluded.equity OR high_water<>excluded.high_water",
+                            (currency, at // 60_000 * 60_000, equity, peak))
         if drawdown:
             return "Account drawdown limit reached."
         if baseline and Decimal(100) * (baseline - equity) >= Decimal(str(settings.daily_loss_pct)) * baseline:
             return "Daily loss limit reached."
         return None
 
-    def entry(self, symbol, quote, exposure, at):
-        if self.engine.bot_mode != "RUNNING":
+    def entry(self, symbol, quote, exposure, at, *, preview=False):
+        if not preview and self.engine.bot_mode != "RUNNING":
             return "Paper bot is paused or stopped."
         if not self.engine.quote(symbol, at) or exposure is None:
             return "No fresh real-time quote for this asset."
         currency = ASSETS[symbol].currency
-        blocked = self.observe(currency, exposure, at)
+        blocked = self.observe(currency, exposure, at, record=not preview)
         if blocked:
             return blocked
         if not self.ledger.position(symbol):
