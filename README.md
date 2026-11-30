@@ -60,6 +60,10 @@ Technical signals use the first candle open at or after the modeled eligible tim
 
 The results show net return, portfolio and drawdown curves, realized trade metrics, and modeled fills and costs. SQLite stores each versioned report, the settings used, and a SHA-256 fingerprint of the evaluated candles. Retrieve a saved run with `GET /api/backtests/{run_id}`. For a CSV run, retain the original file to reproduce it.
 
+## Local model research
+
+Install the optional free CPU training stack with the project virtual environment: `python -m pip install -r requirements-ml.txt`. In **Research → Local model research**, choose a crypto asset and a candle interval and train on closed provider candles stored locally. Training is single-threaded and uses three chronological folds, a purge between training and calibration, and a separate 20% final holdout. Features, label definition, thresholds, cost settings, candle fingerprint and library version accompany each artifact. The label is a positive net open-to-open return over three bars after simulated costs. Scores estimate that label for the tested series. The pure technical engine runs without the training stack.
+
 ## Run checks
 
 **Windows**

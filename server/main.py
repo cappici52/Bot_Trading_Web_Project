@@ -19,6 +19,7 @@ from .engine import Engine, now_ms
 from .market_data.binance import run_binance
 from .market_data.types import INTERVALS
 from .models import ASSETS, Settings
+from .model_research import Models, train
 from .research import compare, parse_csv
 from .stream import desk_events
 from .walkforward import save_run, walk_forward
@@ -55,6 +56,11 @@ class WalkForward(Backtest):
     end_time: int | None = Field(None, gt=0)
 
 
+class ModelTraining(BaseModel):
+    symbol: str
+    timeframe: Literal["1h", "4h", "1d"] = "1h"
+
+
 def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = True) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -62,6 +68,7 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         engine = Engine(book, production=live)
         app.state.engine = engine
         app.state.research_lock = asyncio.Lock()
+        app.state.models = Models(book)
         workers = []
         if live:
             workers.append(asyncio.create_task(run_binance(engine)))
@@ -234,6 +241,37 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
             raise HTTPException(404, "Backtest run not found.")
         return {"id": row["id"], "symbol": row["symbol"], "configuration": json.loads(row["configuration"]),
                 **json.loads(row["report"])}
+
+    @app.get("/api/models")
+    async def models():
+        return app.state.models.list()
+
+    @app.get("/api/models/{version}")
+    async def model(version: str):
+        artifact = app.state.models.get(version)
+        if artifact is None:
+            raise HTTPException(404, "Model version not found.")
+        return artifact
+
+    @app.post("/api/models/train", status_code=201)
+    async def train_model(request: ModelTraining):
+        asset = ASSETS.get(request.symbol)
+        if not asset or asset.currency != "USDT":
+            raise HTTPException(422, "Local ML currently requires crypto candles.")
+        lock = app.state.research_lock
+        if lock.locked():
+            raise HTTPException(409, "Another research job is running.")
+        async with lock:
+            engine = app.state.engine
+            at = now_ms()
+            bars = engine.book.market_bars(asset.provider, asset.symbol, request.timeframe, 5_000,
+                                            before=at - INTERVALS[request.timeframe] + 1)
+            try:
+                artifact = await asyncio.to_thread(train, bars, engine.settings, asset.symbol, asset.currency, request.timeframe)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            app.state.models.store(artifact, at)
+            return artifact
 
     if (ROOT / "web" / "dist").is_dir():
         app.mount("/", StaticFiles(directory=ROOT / "web" / "dist", html=True), name="web")

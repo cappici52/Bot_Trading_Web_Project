@@ -3,6 +3,7 @@ import { FlaskConical } from 'lucide-react'
 import { api, type Asset, type WalkForwardReport } from './api'
 import { useLocale } from './locale'
 import { ResearchCurve } from './ResearchCurve'
+import { ResearchModels } from './ResearchModels'
 
 const labels: Record<string, string> = {
   buy_and_hold: 'Buy and hold', ema: 'Simple EMA', technical: 'Technical baseline',
@@ -148,5 +149,6 @@ export function ResearchPage({ assets, initial }: { assets: Asset[]; initial: st
         </details>
       </div>
     </section>}
+    <ResearchModels assets={assets} />
   </div>
 }

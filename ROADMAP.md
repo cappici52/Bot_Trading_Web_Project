@@ -48,3 +48,9 @@
 - The browser ran the research workflow on 500 actual Binance BTCUSDT hourly candles. All three baselines produced three validation-fold reports and a separate final holdout. The isolated ledger recorded zero paper fills.
 - Verified the insufficient-history message, Thai and English labels, the fill disclosure, and equity/drawdown charts. At a 390 px browser viewport the report tables scroll within their panels.
 - The final holdout is excluded from all validation folds. Tests verify that replacing all holdout prices leaves the fold results unchanged and check modeled latency, the stop-first rule, fees, and research input isolation.
+
+## Phase 7 verification
+
+- Optional scikit-learn training fits logistic regression and calibration on temporally separate samples. Label lookahead is purged at calibration and evaluation boundaries. The portable artifact stores numeric parameters as JSON.
+- A CPU run on 500 real BTCUSDT hourly Binance candles produced 99 labeled final-holdout samples and the same artifact ID on a repeat run. The first run, including imports, took 17.233 seconds and the warm run took 0.617 seconds on this host.
+- The offline suite passed 32 tests with one live smoke skipped. The production build and strict frontend audit passed.
