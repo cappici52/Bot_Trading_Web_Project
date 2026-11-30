@@ -37,6 +37,8 @@ function makeLocale(language: Language) {
     if (language === 'en') return message
     const line = message.match(/^Invalid candle at CSV line (\d+)\. Use ascending UTC epoch milliseconds\.$/)
     if (line) return t('Invalid candle at CSV line {line}. Use ascending UTC epoch milliseconds.', { line: line[1] })
+    const swingLine = message.match(/^Invalid swing candle at CSV line (\d+)\.$/)
+    if (swingLine) return t('Invalid swing candle at CSV line {line}.', { line: swingLine[1] })
     const capital = message.match(/^Insufficient unallocated (USD|USDT) to reduce capital\.$/)
     if (capital) return t('Insufficient unallocated {currency} to reduce capital.', { currency: capital[1] })
     const failed = message.match(/^Request failed \((\d+)\)$/)

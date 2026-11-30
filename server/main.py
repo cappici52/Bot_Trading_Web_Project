@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 from contextlib import asynccontextmanager
 from dataclasses import asdict
@@ -16,9 +17,11 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .book import Book
 from .engine import Engine, now_ms
 from .market_data.binance import run_binance
+from .market_data.types import INTERVALS
 from .models import ASSETS, Settings
 from .research import compare, parse_csv
 from .stream import desk_events
+from .walkforward import save_run, walk_forward
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
@@ -46,12 +49,19 @@ class Backtest(BaseModel):
     csv: str | None = Field(None, max_length=2_000_000)
 
 
+class WalkForward(Backtest):
+    timeframe: Literal["1h", "4h", "1d"] = "1h"
+    start_time: int | None = Field(None, gt=0)
+    end_time: int | None = Field(None, gt=0)
+
+
 def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = True) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         book = Book(path)
         engine = Engine(book, production=live)
         app.state.engine = engine
+        app.state.research_lock = asyncio.Lock()
         workers = []
         if live:
             workers.append(asyncio.create_task(run_binance(engine)))
@@ -181,6 +191,49 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
             return await asyncio.to_thread(compare, historical, engine.settings, asset.currency, request.test_pct)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/backtests", status_code=201)
+    async def walk_forward_run(request: WalkForward):
+        engine = app.state.engine
+        asset = ASSETS.get(request.symbol)
+        if not asset or not asset.provider:
+            raise HTTPException(404, "Asset has no supported market data source.")
+        if request.start_time and request.end_time and request.start_time >= request.end_time:
+            raise HTTPException(422, "Start date must precede end date.")
+        lock = app.state.research_lock
+        if lock.locked():
+            raise HTTPException(409, "Another backtest is running. Try again after it finishes.")
+        async with lock:
+            settings = engine.settings
+            at = now_ms()
+            step = INTERVALS[request.timeframe]
+            try:
+                historical = (await asyncio.to_thread(parse_csv, request.csv, at, request.timeframe)
+                              if request.csv is not None else engine.book.market_bars(
+                                  asset.provider, asset.symbol, request.timeframe, 5_000,
+                                  before=min(request.end_time or at, at) - step + 1,
+                              ))
+                report = await asyncio.to_thread(walk_forward, historical, settings, asset.currency,
+                                                 request.timeframe, request.test_pct, start_time=request.start_time,
+                                                 end_time=request.end_time)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            config = request.model_dump(exclude={"csv"}) | {
+                "settings": settings.model_dump(), "input": "csv" if request.csv is not None else asset.provider,
+            }
+            return {"id": save_run(engine.book, asset.symbol, at, config, report),
+                    "symbol": asset.symbol, "configuration": config, **report}
+
+    @app.get("/api/backtests/{run_id}")
+    async def saved_backtest(run_id: int):
+        book = app.state.engine.book
+        if not book.db.execute("SELECT 1 FROM sqlite_master WHERE name='backtest_runs'").fetchone():
+            raise HTTPException(404, "Backtest run not found.")
+        row = book.db.execute("SELECT * FROM backtest_runs WHERE id=?", (run_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Backtest run not found.")
+        return {"id": row["id"], "symbol": row["symbol"], "configuration": json.loads(row["configuration"]),
+                **json.loads(row["report"])}
 
     if (ROOT / "web" / "dist").is_dir():
         app.mount("/", StaticFiles(directory=ROOT / "web" / "dist", html=True), name="web")

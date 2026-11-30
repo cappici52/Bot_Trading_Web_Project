@@ -117,7 +117,7 @@ class BinanceSession:
             if self.sessions[symbol] != "OPEN":
                 continue
             for timeframe, step in INTERVALS.items():
-                rows = await get(client, "klines", symbol=symbol, interval=timeframe, limit=251)
+                rows = await get(client, "klines", symbol=symbol, interval=timeframe, limit=251 if timeframe == "1m" else 501)
                 at = now_ms()
                 expected = (at + self.offset) // step * step - step
                 bars = [candle(row[0], row[1:6], timeframe) for row in rows if int(row[0]) <= expected]

@@ -7,6 +7,7 @@ import numpy as np
 
 from .models import MINUTE, WARMUP, Bar, Settings
 from .feeds import valid_bar
+from .market_data.types import INTERVALS
 from .strategies import STRATEGIES, decision, indicators
 
 
@@ -17,7 +18,8 @@ class Holding:
     peak: float
 
 
-def parse_csv(source: str, at: int) -> list[Bar]:
+def parse_csv(source: str, at: int, timeframe: str = "1m") -> list[Bar]:
+    step = INTERVALS[timeframe]
     reader = csv.DictReader(StringIO(source.lstrip("\ufeff")))
     if reader.fieldnames != ["time", "open", "high", "low", "close", "volume"]:
         raise ValueError("CSV header must be time,open,high,low,close,volume.")
@@ -27,10 +29,13 @@ def parse_csv(source: str, at: int) -> list[Bar]:
             raise ValueError("CSV is limited to 20,000 candles.")
         try:
             bar = Bar(int(row["time"]), *(float(row[key]) for key in reader.fieldnames[1:]))
-            if None in row or not valid_bar(bar) or bar.time + MINUTE > at or (bars and bar.time <= bars[-1].time):
+            if (None in row or not valid_bar(bar) or bar.time % step or bar.time + step > at
+                    or (bars and bar.time <= bars[-1].time)):
                 raise ValueError
         except (ValueError, TypeError) as exc:
-            raise ValueError(f"Invalid candle at CSV line {line}. Use ascending UTC epoch milliseconds.") from exc
+            if timeframe == "1m":
+                raise ValueError(f"Invalid candle at CSV line {line}. Use ascending UTC epoch milliseconds.") from exc
+            raise ValueError(f"Invalid swing candle at CSV line {line}.") from exc
         bars.append(bar)
     return bars
 

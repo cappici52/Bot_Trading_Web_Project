@@ -39,5 +39,4 @@ Use the existing panel, tagged status and segmented controls. Let Thai labels wr
 The header switches between ไทย and English on every screen. The language selector names each language in its own script. Translate user-facing actions, feed states, feedback and risk labels. Preserve provider names, symbols, indicator abbreviations, currency codes and CSV field names. Use the browser's timezone for portfolio and research timestamps. The market chart uses UTC.
 
 Research and Settings use native selects for keyboard and system popup behavior. The application owns their option labels in both languages and presents field validation in the selected language.
-
-Research and Settings use native selects for keyboard and system popup behavior. The application owns their option labels in both languages and presents field validation in the selected language.
+Research uses native date inputs whose picker follows the operating system. Dates define UTC boundaries, and the product supplies translated labels and errors.

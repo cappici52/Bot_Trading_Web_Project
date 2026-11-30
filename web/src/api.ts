@@ -103,6 +103,38 @@ export interface Research {
   results: { strategy: string; earlier: Metrics; out_of_sample: Metrics; score: number }[]
 }
 
+export interface CurvePoint { time: number; equity: number; drawdown_pct: number }
+export interface FoldMetrics {
+  net_return_pct: number
+  max_drawdown_pct: number
+  sharpe: number | null
+  costs: number
+  trade_count: number
+  expectancy: number | null
+  profit_factor: number | null
+  small_sample: boolean
+  expectancy_interval: [number, number] | null
+  time_in_market_pct: number
+  turnover: number
+  win_rate: number | null
+  average_win: number | null
+  average_loss: number | null
+  fills: { time: number; side: string; price: number; quantity: number; fee: number; friction: number; reason: string }[]
+  curve: CurvePoint[]
+}
+export interface WalkForwardReport {
+  id: number
+  symbol: string
+  version: string
+  timeframe: string
+  currency: string
+  holdout_start: number
+  end: number
+  total_bars: number
+  interval_gaps: number
+  results: { strategy: string; folds: { start: number; end: number; metrics: FoldMetrics }[]; final: FoldMetrics }[]
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...init,

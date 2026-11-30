@@ -1,6 +1,7 @@
 {
   "sourceRoots": ["web/src"],
   "ownership": {
-    "Select/Listbox": "native"
+    "Select/Listbox": "native",
+    "Date": "native"
   }
 }

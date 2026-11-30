@@ -41,3 +41,10 @@
 - Every launch starts paused. Explicit Start permits entries after fresh quotes arrive. The automation switch defaults to off, and automatic orders are driven only by a confirmed live hourly close.
 - Pause releases pending buys and continues protective exits. Stop also stops generating protective orders. Emergency Stop blocks all fills and cancels pending entries. Releasing it returns the bot to Pause.
 - Risk uses the last verified equity across the day boundary and observes current realized plus bid-marked unrealized P&L. UTC defines the USDT day and New York time defines the USD day. Missing marks block new exposure. Tests cover daily loss, stop-distance sizing, kill, restart, protective exits, and concurrent duplicate requests.
+
+## Phase 6 verification
+
+- `python -m pytest -v` passed 30 offline tests with one opt-in live feed test skipped. `npm run build` and the strict frontend audit passed.
+- The browser ran the research workflow on 500 actual Binance BTCUSDT hourly candles. All three baselines produced three validation-fold reports and a separate final holdout. The isolated ledger recorded zero paper fills.
+- Verified the insufficient-history message, Thai and English labels, the fill disclosure, and equity/drawdown charts. At a 390 px browser viewport the report tables scroll within their panels.
+- The final holdout is excluded from all validation folds. Tests verify that replacing all holdout prices leaves the fold results unchanged and check modeled latency, the stop-first rule, fees, and research input isolation.
