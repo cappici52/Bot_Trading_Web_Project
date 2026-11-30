@@ -2,7 +2,6 @@ import asyncio
 import os
 from contextlib import asynccontextmanager
 from dataclasses import asdict
-from functools import partial
 from pathlib import Path
 from typing import Literal
 
@@ -13,10 +12,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .alpaca import ALPACA, alpaca_history, alpaca_session
 from .book import Book
 from .engine import Engine, now_ms
-from .feeds import BINANCE, binance_history, binance_session, reconnect
+from .market_data.binance import run_binance
 from .models import ASSETS, Settings
 from .research import compare, parse_csv
 
@@ -43,20 +41,11 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         book = Book(path)
-        engine = Engine(book)
+        engine = Engine(book, production=live)
         app.state.engine = engine
         workers = []
         if live:
-            workers.append(asyncio.create_task(reconnect(
-                engine, BINANCE, partial(binance_session, engine), partial(binance_history, engine)
-            )))
-            key, secret = os.getenv("ALPACA_KEY_ID", "").strip(), os.getenv("ALPACA_SECRET_KEY", "").strip()
-            if key and secret:
-                engine.status(ALPACA, "Connecting")
-                workers.append(asyncio.create_task(reconnect(
-                    engine, ALPACA, partial(alpaca_session, engine, key=key, secret=secret),
-                    partial(alpaca_history, engine, key, secret)
-                )))
+            workers.append(asyncio.create_task(run_binance(engine)))
         try:
             yield
         finally:
@@ -81,10 +70,16 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         return app.state.engine.snapshot(now_ms())
 
     @app.get("/api/bars")
-    async def bars(symbol: str, limit: int = Query(300, ge=1, le=1000)):
+    async def bars(symbol: str, limit: int = Query(300, ge=1, le=1000),
+                   timeframe: Literal["1m", "1h", "4h", "1d"] = "1m"):
         if symbol not in ASSETS:
             raise HTTPException(404, "Unknown asset.")
-        return [asdict(bar) for bar in app.state.engine.book.bars(symbol, limit)]
+        book = app.state.engine.book
+        asset = ASSETS[symbol]
+        records = book.market_bars(asset.provider, symbol, timeframe, limit)
+        if timeframe == "1m" and not records:
+            records = book.bars(symbol, limit)
+        return [asdict(bar) for bar in records]
 
     @app.put("/api/settings")
     async def settings(config: Settings):
@@ -117,7 +112,8 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         engine = app.state.engine
         try:
             historical = (await asyncio.to_thread(parse_csv, request.csv, now_ms()) if request.csv is not None
-                          else engine.book.bars(request.symbol, 20_000))
+                          else engine.book.market_bars(asset.provider, request.symbol, "1m", 20_000)
+                          or engine.book.bars(request.symbol, 20_000))
             return await asyncio.to_thread(compare, historical, engine.settings, asset.currency, request.test_pct)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc

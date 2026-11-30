@@ -27,6 +27,13 @@ CREATE TABLE IF NOT EXISTS bars (
     symbol TEXT NOT NULL, time INTEGER NOT NULL, open REAL NOT NULL, high REAL NOT NULL,
     low REAL NOT NULL, close REAL NOT NULL, volume REAL NOT NULL, PRIMARY KEY (symbol, time)
 );
+CREATE TABLE IF NOT EXISTS market_candles (
+    source TEXT NOT NULL, venue TEXT NOT NULL, currency TEXT NOT NULL, symbol TEXT NOT NULL,
+    timeframe TEXT NOT NULL, time INTEGER NOT NULL, received_at INTEGER NOT NULL,
+    closed INTEGER NOT NULL CHECK (closed = 1), open REAL NOT NULL, high REAL NOT NULL,
+    low REAL NOT NULL, close REAL NOT NULL, volume REAL NOT NULL,
+    PRIMARY KEY (source, symbol, timeframe, time)
+);
 """
 
 
@@ -101,3 +108,20 @@ class Book:
             "ORDER BY time DESC LIMIT ?", (symbol, before or 2**63 - 1, limit)
         ).fetchall()
         return [Bar(**dict(row)) for row in reversed(rows)]
+
+    def save_market_bars(self, source, venue, currency, symbol, timeframe, bars, at):
+        with self.db:
+            self.db.executemany(
+                "INSERT OR IGNORE INTO market_candles "
+                "VALUES (?,?,?,?,?,?,?,1,?,?,?,?,?)",
+                [(source, venue, currency, symbol, timeframe, bar.time, at,
+                  bar.open, bar.high, bar.low, bar.close, bar.volume) for bar in bars],
+            )
+
+    def market_bars(self, source, symbol, timeframe, limit, before=None) -> list[Bar]:
+        rows = self.db.execute(
+            "SELECT time,open,high,low,close,volume FROM market_candles "
+            "WHERE source=? AND symbol=? AND timeframe=? AND time<? ORDER BY time DESC LIMIT ?",
+            (source, symbol, timeframe, before or 2**63 - 1, limit),
+        )
+        return [Bar(**dict(row)) for row in reversed(list(rows))]

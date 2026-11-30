@@ -1,0 +1,21 @@
+# Master specification rollout
+
+| Phase | Scope |
+| --- | --- |
+| 0 | Repository audit and approval |
+| 1 | Timestamped public crypto quotes and candle recovery |
+| 2 | Streaming dashboard |
+| 3 | Persistent manual paper orders and ledger |
+| 4 | Swing technical baseline and decision audit |
+| 5 | Automated bot and independent risk controls |
+| 6 | Walk-forward backtesting |
+| 7 | Versioned local ML |
+| 8 | Retraining and shadow evaluation |
+| 9 | Eligible stocks and gold ETF feeds |
+| 10 | Reliability, measurement and documentation |
+
+## Phase 1 verification
+
+- Offline: `python -m pytest -q` passed 16 tests with the opt-in live smoke skipped.
+- Live: `PAPER_LIVE_SMOKE=1 python -m pytest tests/live/test_binance.py -q` received timestamped BTC/USDT and ETH/USDT bid/ask and recovered stored candles in all four intervals. No orders were sent during the smoke test.
+- The production order endpoint returns a conflict during the ledger upgrade. Existing cash, positions and fills stay in the database and quotes can still mark positions.

@@ -2,6 +2,7 @@ from dataclasses import asdict, dataclass
 from time import time_ns
 
 from .book import Book
+from .market_data.types import Quote
 from .models import ASSETS, MINUTE, Bar, Tick
 from .strategies import latest
 
@@ -22,7 +23,7 @@ class Intent:
 
 
 class Engine:
-    def __init__(self, book: Book):
+    def __init__(self, book: Book, *, production: bool = False):
         self.book = book
         self.settings = book.settings
         self.halted = book.halted
@@ -31,6 +32,10 @@ class Engine:
         self.signals: dict[str, dict] = {}
         self.intents: dict[str, Intent] = {}
         self.last_closed: dict[str, int] = {}
+        self.production = production
+        self.quotes: dict[str, Quote] = {}
+        self.sessions: dict[str, str] = {}
+        self.instrument_rules: dict[str, dict] = {}
 
     def status(self, provider: str, status: str):
         self.feeds[provider] = status
@@ -38,9 +43,23 @@ class Engine:
             for symbol, asset in ASSETS.items():
                 if asset.provider == provider:
                     self.ticks.pop(symbol, None)
+                    self.quotes.pop(symbol, None)
+                    self.sessions.pop(symbol, None)
                     self.intents.pop(symbol, None)
 
+    def quote(self, symbol: str, at: int) -> Quote | None:
+        quote = self.quotes.get(symbol)
+        if quote and quote.current(at) and self.sessions.get(symbol) == "OPEN":
+            return quote
+        return None
+
+    def on_quote(self, quote: Quote):
+        self.quotes[quote.symbol] = quote
+
     def mark(self, symbol: str, at: int) -> Tick | None:
+        if self.production:
+            quote = self.quote(symbol, at)
+            return Tick(symbol, quote.event_time, float(quote.bid)) if quote else None
         tick = self.ticks.get(symbol)
         if tick and -CLOCK_SKEW_MS <= at - tick.time <= FRESH_MS:
             return tick
@@ -58,6 +77,8 @@ class Engine:
         self.intents.clear()
 
     def queue(self, symbol: str, side: str, reason: str, at: int):
+        if self.production:
+            raise ValueError("Paper execution is paused pending the quote-based ledger upgrade.")
         if self.halted:
             raise ValueError("Emergency stop is active.")
         if not self.mark(symbol, at):
@@ -200,11 +221,19 @@ class Engine:
             tick = self.mark(symbol, at)
             status = self.feeds.get(asset.provider, "No authorized free real-time feed")
             intent = self.intents.get(symbol)
+            quote = self.quote(symbol, at)
+            feed_state = ("REALTIME" if quote else "STALE" if status == "Connected" else
+                          "DISCONNECTED" if asset.provider == "Binance" and status != "Provider access unavailable"
+                          else "UNAVAILABLE")
             assets.append(dict(asdict(asset), price=tick.price if tick else None,
                                time=tick.time if tick else None,
                                status="Live" if tick else "No recent trades" if status == "Connected" else status,
                                signal=self.signals.get(symbol) if tick else None,
-                               pending=asdict(intent) if intent and at <= intent.expires else None))
+                               pending=asdict(intent) if intent and at <= intent.expires else None,
+                               quote=asdict(quote) if quote else None, feed_state=feed_state,
+                               market_session=self.sessions.get(symbol, "UNKNOWN"),
+                               data_age_ms=at - quote.received_at if quote else None,
+                               entitlement="PUBLIC" if asset.provider == "Binance" else "UNAVAILABLE"))
         accounts = self.book.accounts()
         for account in accounts:
             value = self.valuation(account["currency"], at)
