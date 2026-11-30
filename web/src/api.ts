@@ -6,6 +6,9 @@ export interface Settings {
   allocation_pct: number
   max_exposure_pct: number
   max_drawdown_pct: number
+  risk_per_trade_pct: number
+  daily_loss_pct: number
+  max_positions: number
   stop_loss_pct: number
   take_profit_pct: number
   trailing_stop_pct: number
@@ -66,6 +69,8 @@ export interface State {
   settings: Settings
   halted: boolean
   execution_enabled: boolean
+  bot_mode?: 'RUNNING' | 'PAUSED' | 'STOPPED'
+  events?: { id: number; time: number; message: string; symbol: string | null }[]
 }
 
 export interface PaperOrder {

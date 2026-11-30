@@ -4,6 +4,7 @@ from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_HALF_EVEN, Decimal
 from pathlib import Path
 
 from ..models import ASSETS, Settings
+from .risk import RiskEngine
 
 SCALE = 100_000_000
 ACTIVE = ("PENDING", "PARTIAL")
@@ -50,6 +51,7 @@ class PaperLedger:
                 "UPDATE paper_orders SET status='CANCELLED',reserved=0,terminal_reason='Restart reconciliation' "
                 "WHERE status IN ('PENDING','PARTIAL')"
             )
+        self.risk = RiskEngine(self)
 
     def migrate_legacy(self):
         for row in self.book.accounts():
@@ -114,6 +116,8 @@ class PaperLedger:
                     "UPDATE paper_accounts SET cash=cash+?,high_water=max(0,high_water+?) WHERE currency=?",
                     (change, change, currency),
                 )
+                self.db.execute("UPDATE paper_daily_risk SET baseline=max(0,baseline+?),last_equity=max(0,last_equity+?) "
+                                "WHERE currency=?", (change, change, currency))
             self.db.execute("UPDATE control SET config=? WHERE id=1", (settings.model_dump_json(),))
 
     def terminate(self, order_id, status, reason):
@@ -135,6 +139,12 @@ class PaperLedger:
             for row in self.open_orders():
                 if row["side"] == "BUY":
                     self.terminate(row["id"], "CANCELLED", "Emergency stop")
+
+    def pause_entries(self, reason):
+        with self.book.transaction():
+            for row in self.open_orders():
+                if row["side"] == "BUY":
+                    self.terminate(row["id"], "CANCELLED", reason)
 
     def rules(self, symbol, kind):
         rules = self.engine.instrument_rules.get(symbol, {})
@@ -198,15 +208,16 @@ class PaperLedger:
             if side == "BUY":
                 exposure = self.value(currency, at)
                 cash = amount(account["cash"] - self.reserved(currency))
-                if exposure is None or account["risk_halted"]:
-                    raise ValueError("No buying capacity. Check available cash, live marks, and the exposure limit.")
+                blocked = self.risk.entry(symbol, quote, exposure, at)
+                if blocked:
+                    raise ValueError(blocked)
                 equity = amount(account["cash"]) + exposure
                 settings = self.engine.settings
                 held_value = amount(position["quantity"]) * quote.bid if position else Decimal(0)
+                price = reference if kind == "LIMIT" else self.adjusted(quote.ask, "BUY", tick)
                 room = min(equity * decimal(settings.allocation_pct) / 100 - held_value,
                            equity * decimal(settings.max_exposure_pct) / 100 - exposure,
-                           cash / (1 + rate))
-                price = reference if kind == "LIMIT" else self.adjusted(quote.ask, "BUY", tick)
+                           cash / (1 + rate), self.risk.trade_budget(equity, price, quote) - held_value)
                 qty = quantity if quantity is not None else min(maximum, floor_step(max(Decimal(0), room) / price, step))
                 if qty * price > room:
                     raise ValueError("Order exceeds available cash or risk limits.")
@@ -236,17 +247,50 @@ class PaperLedger:
         return (quote_price * multiplier / tick).to_integral_value(rounding=rounding) * tick
 
     def on_quote(self, quote, at):
-        if self.engine.halted or not self.engine.quote(quote.symbol, at):
+        if not self.engine.quote(quote.symbol, at):
+            return
+        exposure = self.value(quote.currency, at)
+        if exposure is not None:
+            with self.book.transaction():
+                self.risk.observe(quote.currency, exposure, at)
+        if self.engine.halted:
             return
         queue = self.db.execute("SELECT id FROM paper_orders WHERE symbol=? AND status IN ('PENDING','PARTIAL')",
                                 (quote.symbol,)).fetchall()
-        if not queue:
+        if queue:
+            with self.book.transaction():
+                for item in queue:
+                    order = self.db.execute("SELECT * FROM paper_orders WHERE id=?", (item["id"],)).fetchone()
+                    if order["status"] in ACTIVE:
+                        self.match(order, quote, at)
+        if self.engine.bot_mode != "STOPPED":
+            self.protect(quote, at)
+
+    def protect(self, quote, at):
+        position = self.position(quote.symbol)
+        if position is None:
             return
-        with self.book.transaction():
-            for item in queue:
-                order = self.db.execute("SELECT * FROM paper_orders WHERE id=?", (item["id"],)).fetchone()
-                if order["status"] in ACTIVE:
-                    self.match(order, quote, at)
+        peak = max(position["peak"], units(quote.bid))
+        if peak != position["peak"]:
+            with self.db:
+                self.db.execute("UPDATE paper_positions SET peak=? WHERE symbol=?", (peak, quote.symbol))
+        entry = amount(position["cost"]) / amount(position["quantity"])
+        reason = self.engine.settings.exit_reason(float(quote.bid), float(entry), float(amount(peak)))
+        if not reason:
+            return
+        existing = next((order for order in self.open_orders() if order["symbol"] == quote.symbol), None)
+        if existing and existing["side"] == "SELL" and existing["kind"] == "MARKET":
+            return
+        if existing:
+            self.cancel(existing["id"], reason)
+        try:
+            self.submit(quote.symbol, "SELL", "MARKET", None, None,
+                        f"protect:{quote.symbol}:{quote.event_time}:{quote.sequence}", at, reason)
+        except ValueError as exc:
+            latest = self.db.execute("SELECT time FROM system_events WHERE event_type='PROTECTIVE_REJECTION' "
+                                     "AND symbol=? ORDER BY id DESC LIMIT 1", (quote.symbol,)).fetchone()
+            if not latest or at - latest["time"] >= 30_000:
+                self.risk.event(at, "PROTECTIVE_REJECTION", str(exc), quote.symbol)
 
     def match(self, order, quote, at):
         if order["expires_at"] is not None and at > order["expires_at"]:
@@ -271,15 +315,17 @@ class PaperLedger:
         if buy:
             account = self.account(order["currency"])
             exposure = self.value(order["currency"], at)
-            if exposure is None or account["risk_halted"]:
-                self.terminate(order["id"], "REJECTED", "Risk limit")
+            blocked = self.risk.entry(order["symbol"], quote, exposure, at)
+            if blocked:
+                self.terminate(order["id"], "REJECTED", blocked)
                 return
             equity = amount(account["cash"]) + exposure
             position = self.position(order["symbol"])
             held_value = amount(position["quantity"]) * quote.bid if position else Decimal(0)
             settings = self.engine.settings
             room = min(equity * decimal(settings.max_exposure_pct) / 100 - exposure,
-                       equity * decimal(settings.allocation_pct) / 100 - held_value)
+                       equity * decimal(settings.allocation_pct) / 100 - held_value,
+                       self.risk.trade_budget(equity, price, quote) - held_value)
             capacity = min(capacity, room / price, amount(order["reserved"]) / (price * (1 + rate)))
         qty = floor_step(max(Decimal(0), capacity), step)
         if qty < minimum or qty * price < minimum_notional:

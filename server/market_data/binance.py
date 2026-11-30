@@ -150,6 +150,7 @@ class BinanceSession:
             self.engine.book.save_market_bars(SOURCE, VENUE, "USDT", symbol, timeframe, [bar], received_at)
             self.closed[symbol, timeframe] = bar.time
             self.engine.candles_closed[symbol, timeframe] = bar.time
+            self.engine.live_candles[symbol, timeframe] = bar.time
 
     async def run(self):
         # Buffer events received while the REST snapshots are being reconciled.

@@ -8,6 +8,8 @@ const fields: Record<string, [NumericKey, string, number, number][]> = {
   'Virtual capital': [['usdt_capital', 'USDT capital', 100, 1e9], ['usd_capital', 'USD capital', 100, 1e9]],
   'Position and account risk': [
     ['allocation_pct', 'Order allocation (%)', 0.01, 100], ['max_exposure_pct', 'Max account exposure (%)', 0.01, 100],
+    ['risk_per_trade_pct', 'Risk per trade (%)', 0.01, 100], ['daily_loss_pct', 'Daily loss limit (%)', 0.01, 100],
+    ['max_positions', 'Maximum open positions', 1, 100],
     ['max_drawdown_pct', 'Account drawdown limit (%)', 0.01, 100], ['stop_loss_pct', 'Stop loss (%)', 0.01, 100],
     ['take_profit_pct', 'Take profit (%)', 0.01, 1000], ['trailing_stop_pct', 'Trailing stop (%)', 0, 100],
   ],
@@ -16,6 +18,7 @@ const fields: Record<string, [NumericKey, string, number, number][]> = {
     ['slippage_bps', 'Slippage (bps)', 0, 500], ['latency_ms', 'Latency (ms)', 0, 30_000],
   ],
 }
+const wholeNumbers: NumericKey[] = ['latency_ms', 'max_positions']
 
 export function SettingsPage({ settings, save, busy }: { settings: Settings; save: (next: Settings) => Promise<boolean>; busy: boolean }) {
   const { t, format } = useLocale()
@@ -24,7 +27,7 @@ export function SettingsPage({ settings, save, busy }: { settings: Settings; sav
   const dirty = JSON.stringify(draft) !== JSON.stringify(settings)
   const invalid = Object.values(fields).flat().find(([key, , min, max]) =>
     !Number.isFinite(draft[key]) || draft[key] < min || draft[key] > max ||
-    (key === 'latency_ms' && !Number.isInteger(draft[key])))
+    (wholeNumbers.includes(key) && !Number.isInteger(draft[key])))
   async function submit(event: FormEvent) {
     event.preventDefault()
     setValidated(true)
@@ -52,13 +55,13 @@ export function SettingsPage({ settings, save, busy }: { settings: Settings; sav
       <h2>{t(group)}</h2>
       <div className="form-grid mt-4">
         {inputs.map(([key, label, min, max]) => <label className="field" key={key}>{t(label)}
-          <input id={key} required type="number" min={min} max={max} step={key === 'latency_ms' ? 1 : 'any'}
+          <input id={key} required type="number" min={min} max={max} step={wholeNumbers.includes(key) ? 1 : 'any'}
             aria-invalid={validated && invalid?.[0] === key || undefined}
             aria-describedby={validated && invalid?.[0] === key ? `${key}-error` : undefined}
             value={Number.isNaN(draft[key]) ? '' : draft[key]}
             onChange={event => setDraft({ ...draft, [key]: event.currentTarget.valueAsNumber })} />
           {validated && invalid?.[0] === key && <span id={`${key}-error`} className="negative" role="alert">{t(
-            key === 'latency_ms' ? 'Enter a whole number from {min} to {max}.' : 'Enter a value from {min} to {max}.',
+            wholeNumbers.includes(key) ? 'Enter a whole number from {min} to {max}.' : 'Enter a value from {min} to {max}.',
             { min: format(min, Number.isInteger(min) ? 0 : 2), max: format(max, 0) },
           )}</span>}
         </label>)}

@@ -113,6 +113,22 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         app.state.engine.halt(control.halted)
         return control
 
+    @app.post("/api/paper/bot/{action}")
+    async def bot(action: Literal["start", "resume", "pause", "stop"]):
+        engine = app.state.engine
+        if not engine.paper:
+            raise HTTPException(409, "Paper execution is paused.")
+        modes = {"start": "RUNNING", "resume": "RUNNING", "pause": "PAUSED", "stop": "STOPPED"}
+        try:
+            return engine.set_bot(modes[action], now_ms())
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.get("/api/system/events")
+    async def system_events(limit: int = Query(50, ge=1, le=500)):
+        paper = app.state.engine.paper
+        return paper.risk.events(limit) if paper else []
+
     @app.post("/api/orders", status_code=202)
     async def order(request: Order):
         if request.symbol not in ASSETS:
@@ -139,6 +155,7 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
             return paper.submit(request.symbol, request.side, request.kind, request.quantity, request.limit_price,
                                 request.request_key, now_ms(), "Manual paper order")
         except ValueError as exc:
+            paper.risk.event(now_ms(), "MANUAL_ORDER_REJECTION", str(exc), request.symbol)
             raise HTTPException(409, str(exc)) from exc
 
     @app.post("/api/paper/orders/{order_id}/cancel")

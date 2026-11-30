@@ -40,6 +40,8 @@ class Engine:
         self.sessions: dict[str, str] = {}
         self.instrument_rules: dict[str, dict] = {}
         self.candles_closed: dict[tuple[str, str], int] = {}
+        self.live_candles: dict[tuple[str, str], int] = {}
+        self.bot_mode = "PAUSED"
         self.paper = PaperLedger(self) if production else None
         self.decisions = Decisions(book) if production else None
         self.swing_seen: dict[tuple[str, str], int] = {}
@@ -56,6 +58,7 @@ class Engine:
                     self.signals.pop(symbol, None)
                     for timeframe in SWING_TIMEFRAMES:
                         self.swing_seen.pop((symbol, timeframe), None)
+                        self.live_candles.pop((symbol, timeframe), None)
 
     def quote(self, symbol: str, at: int) -> Quote | None:
         quote = self.quotes.get(symbol)
@@ -90,6 +93,17 @@ class Engine:
                    "signal_reasons": reasons, "technical_features": features, "indicators": features,
                    "ml_score": None, "news_summary_status": "UNAVAILABLE",
                    "risk_checks": {"passed": False, "reasons": ["Signal only"]}, "data_quality": quality}
+        if (timeframe == "1h" and self.live_candles.pop(key, None) == closed and
+                self.bot_mode == "RUNNING" and self.settings.auto_trade and action != "HOLD"):
+            position = self.paper.position(symbol)
+            if (action == "BUY" and not position) or (action == "SELL" and position):
+                try:
+                    self.paper.submit(symbol, action, "MARKET", None, None,
+                                      f"swing:{symbol}:{timeframe}:{closed}", at, self.settings.strategy)
+                    payload["risk_checks"] = {"passed": True, "reasons": []}
+                except ValueError as exc:
+                    payload["risk_checks"] = {"passed": False, "reasons": [str(exc)]}
+                    self.paper.risk.event(at, "AUTO_ORDER_REJECTION", str(exc), symbol)
         self.decisions.store(source, payload, self.settings.strategy)
         self.swing_seen[key] = closed
         if timeframe == "1h":
@@ -121,6 +135,21 @@ class Engine:
             self.book.set_halt(value)
         self.halted = value
         self.intents.clear()
+        if self.paper:
+            self.bot_mode = "PAUSED"
+            self.paper.risk.event(now_ms(), "BOT_STATE", "Emergency stop" if value else "Emergency stop released",
+                                  severity="INFO")
+
+    def set_bot(self, mode: str, at: int):
+        if self.halted and mode == "RUNNING":
+            raise ValueError("Emergency stop is active.")
+        if mode == "RUNNING" and not any(self.quote(symbol, at) for symbol in self.quotes):
+            raise ValueError("No fresh real-time quote for this asset.")
+        self.bot_mode = mode
+        if mode != "RUNNING":
+            self.paper.pause_entries("Paper bot is paused or stopped.")
+        self.paper.risk.event(at, "BOT_STATE", mode, severity="INFO")
+        return {"mode": mode}
 
     def queue(self, symbol: str, side: str, reason: str, at: int):
         if self.production:
@@ -288,6 +317,7 @@ class Engine:
             accounts, positions, fills = self.paper.snapshot(at)
             return {"assets": assets, "accounts": accounts, "positions": positions, "orders": orders,
                     "fills": fills, "halted": self.halted, "execution_enabled": True,
+                    "bot_mode": self.bot_mode, "events": self.paper.risk.events(20),
                     "settings": self.settings.model_dump()}
         accounts = self.book.accounts()
         for account in accounts:

@@ -35,3 +35,9 @@
 
 - The technical baseline evaluates completed 1h, 4h and 1d candles, adds EMA 20/50/200 and volume features, and persists decisions by venue, timeframe, strategy and version. The dashboard shows the hourly baseline; 4h and daily decisions are available from the signals API.
 - The deterministic suite checks prefix invariance, gap and stale-data HOLD behavior, and signal deduplication. The swing baseline does not submit orders in this milestone.
+
+## Phase 5 verification
+
+- Every launch starts paused. Explicit Start permits entries after fresh quotes arrive. The automation switch defaults to off, and automatic orders are driven only by a confirmed live hourly close.
+- Pause releases pending buys and continues protective exits. Stop also stops generating protective orders. Emergency Stop blocks all fills and cancels pending entries. Releasing it returns the bot to Pause.
+- Risk uses the last verified equity across the day boundary and observes current realized plus bid-marked unrealized P&L. UTC defines the USDT day and New York time defines the USD day. Missing marks block new exposure. Tests cover daily loss, stop-distance sizing, kill, restart, protective exits, and concurrent duplicate requests.

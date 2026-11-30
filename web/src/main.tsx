@@ -113,8 +113,8 @@ function App() {
           <span className="tag">{t('Paper trading only')}</span>
           <span className={`tag ${liveCount && !connectionError ? 'tag-live' : ''}`}>{connectionError ? t('Backend offline') : t('{count} live feeds', { count: format(liveCount, 0) })}</span>
           <button className="button emergency" disabled={!state || busy || !!connectionError}
-            onClick={() => state && void mutate('/halt', 'POST', { halted: !state.halted }, state.halted ? 'Paper trading resumed.' : 'Emergency stop is active.')}>
-            <CircleStop size={17} />{t(state?.halted ? 'Resume trading' : 'Emergency stop')}
+            onClick={() => state && void mutate('/halt', 'POST', { halted: !state.halted }, state.halted ? 'Emergency stop released' : 'Emergency stop is active.')}>
+            <CircleStop size={17} />{t(state?.halted ? 'Release emergency stop' : 'Emergency stop')}
           </button>
         </div>
       </header>
@@ -124,6 +124,17 @@ function App() {
       </p>}
       {!state && !connectionError && <p className="panel empty" role="status">{t('Connecting to the local backend…')}</p>}
       {state && !connectionError && <>
+        {(tab === 'Markets' || tab === 'Settings') && <section className="panel panel-pad bot-controls">
+          <div><h2>{t('Paper bot')}</h2><p className="hint">{t(state.halted ? 'HALTED' : state.bot_mode ?? 'PAUSED')}</p></div>
+          <div className="flex flex-wrap gap-2">
+            <button className="button primary" disabled={busy || state.halted || state.bot_mode === 'RUNNING' || !liveCount}
+              onClick={() => void mutate('/paper/bot/start', 'POST', {}, 'Paper bot started.')}>{t('Start')}</button>
+            <button className="button outline" disabled={busy || state.halted || state.bot_mode !== 'RUNNING'}
+              onClick={() => void mutate('/paper/bot/pause', 'POST', {}, 'New entries paused.')}>{t('Pause')}</button>
+            <button className="button outline" disabled={busy || state.halted || state.bot_mode === 'STOPPED'}
+              onClick={() => void mutate('/paper/bot/stop', 'POST', {}, 'Paper bot stopped.')}>{t('Stop')}</button>
+          </div>
+        </section>}
         {(tab === 'Markets' || tab === 'Portfolio') && <AccountCards state={state} />}
         {tab === 'Markets' && selected && <>
           <div className="market-grid">
@@ -165,7 +176,14 @@ function App() {
           </div>
           <Positions state={state} />
         </>}
-        {tab === 'Portfolio' && <><Positions state={state} /><OrderHistory state={state} /><Fills state={state} /></>}
+        {tab === 'Portfolio' && <><Positions state={state} /><OrderHistory state={state} /><Fills state={state} />
+          {!!state.events?.length && <section className="panel">
+            <div className="panel-heading"><h2>{t('Risk and bot events')}</h2></div>
+            <ul className="panel-pad grid gap-2">{state.events.map(event => <li key={event.id} className="hint">
+              <time dateTime={new Date(event.time).toISOString()}>{timestamp(event.time)}</time> · {event.symbol && `${event.symbol} · `}{t(event.message)}
+            </li>)}</ul>
+          </section>}
+        </>}
         {tab === 'Research' && <ResearchPage assets={state.assets} initial={symbol} />}
         {tab === 'Settings' && <SettingsPage settings={state.settings} busy={busy}
           save={(next: Settings) => mutate('/settings', 'PUT', next, 'Settings saved locally.')} />}

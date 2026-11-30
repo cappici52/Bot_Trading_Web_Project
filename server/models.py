@@ -55,8 +55,11 @@ class Settings(BaseModel):
     strategy: Strategy = "regime"
     auto_trade: bool = False
     allocation_pct: float = Field(10, gt=0, le=100)
-    max_exposure_pct: float = Field(40, gt=0, le=100)
-    max_drawdown_pct: float = Field(15, gt=0, le=100)
+    max_exposure_pct: float = Field(50, gt=0, le=100)
+    max_drawdown_pct: float = Field(10, gt=0, le=100)
+    risk_per_trade_pct: float = Field(0.5, gt=0, le=100)
+    daily_loss_pct: float = Field(2, gt=0, le=100)
+    max_positions: int = Field(5, ge=1, le=100)
     stop_loss_pct: float = Field(2, gt=0, le=100)
     take_profit_pct: float = Field(4, gt=0, le=1000)
     trailing_stop_pct: float = Field(2, ge=0, le=100)

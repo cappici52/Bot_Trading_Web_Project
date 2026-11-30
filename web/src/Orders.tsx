@@ -32,7 +32,7 @@ export function Orders({ asset, state, busy, submit, cancel }: {
         <input type="number" min="0" step="any" value={limit} onChange={event => setLimit(event.target.value)} />
       </label>}
       <div className="grid grid-cols-2 gap-2 pt-3">
-        <button className="button button-buy" disabled={blocked || !!position || !!account?.risk_halted} onClick={() => submitSide('BUY')}>{t('Buy')}</button>
+        <button className="button button-buy" disabled={blocked || state.bot_mode !== 'RUNNING' || !!position || !!account?.risk_halted} onClick={() => submitSide('BUY')}>{t('Buy')}</button>
         <button className="button button-sell" disabled={blocked || !position} onClick={() => submitSide('SELL')}>{t('Sell')}</button>
       </div>
       {asset.pending?.id != null && <button className="button outline mt-2" disabled={busy}
@@ -40,7 +40,8 @@ export function Orders({ asset, state, busy, submit, cancel }: {
       <p className="hint mt-3" aria-live="polite">{asset.pending ? t('{side} queued. Waiting for an eligible quote.', { side: t(asset.pending.side) }) :
         state.halted ? t('Emergency stop is active.') : !state.execution_enabled ? t('Paper execution is paused.') :
         asset.price === null ? status(asset.status) :
-        t(account?.risk_halted ? 'Account drawdown limit reached.' : 'Orders settle in your local simulated portfolio.')}</p>
+        t(account?.risk_halted ? 'Account drawdown limit reached.' : state.bot_mode !== 'RUNNING' ? 'Paper bot is paused or stopped.' :
+          'Orders settle in your local simulated portfolio.')}</p>
     </div>
     <div className="panel-heading border-top"><ShieldCheck size={17} /><h2>{t('Strategy signal')}</h2></div>
     <div className="panel-pad">

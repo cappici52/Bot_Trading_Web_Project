@@ -1,9 +1,12 @@
+import asyncio
 from decimal import Decimal
 
+import httpx
 import pytest
 
 from server.book import Book
 from server.engine import Engine
+from server.main import create_app
 from server.market_data.types import Quote
 from server.models import Settings
 from server.paper.ledger import SCALE
@@ -24,6 +27,8 @@ def tick(engine, offset, *, bid="99", ask="100", size="100", sequence=None, even
 def start(path):
     book = Book(path)
     engine = Engine(book, production=True)
+    assert engine.bot_mode == "PAUSED"
+    engine.bot_mode = "RUNNING"
     engine.status("Binance", "Connected")
     engine.sessions[SYMBOL] = "OPEN"
     engine.instrument_rules[SYMBOL] = {
@@ -88,7 +93,7 @@ def test_restart_reconciles_legacy_and_pending_without_replay(tmp_path):
     book = Book(path)
     with book.db:
         book.db.execute("UPDATE accounts SET cash=9000.67 WHERE currency='USDT'")
-        book.db.execute("INSERT INTO positions VALUES ('BTCUSDT',0.5,100,0.1,110)")
+        book.db.execute("INSERT INTO positions VALUES ('BTCUSDT',0.5,100,0.1,100)")
     book.db.close()
     engine = start(path)
     try:
@@ -107,3 +112,78 @@ def test_restart_reconciles_legacy_and_pending_without_replay(tmp_path):
             place(reopened, "stale", offset=6000)
     finally:
         reopened.book.db.close()
+
+
+def test_pause_preserves_protection_and_kill_blocks_fills(tmp_path):
+    engine = start(tmp_path / "risk.db")
+    try:
+        engine.configure(Settings(slippage_bps=0, latency_ms=100))
+        tick(engine, 0)
+        buy = place(engine, "first")
+        tick(engine, 100)
+        assert engine.paper.order(buy["id"])["status"] == "FILLED"
+        engine.set_bot("PAUSED", AT + 100)
+        with pytest.raises(ValueError, match="paused"):
+            place(engine, "blocked", offset=101)
+        tick(engine, 200, bid="95", ask="96")
+        stop = engine.paper.history()[0]
+        assert stop["reason"] == "Stop loss" and stop["status"] == "PENDING"
+        engine.halt(True)
+        tick(engine, 400, bid="94", ask="95")
+        assert engine.paper.order(stop["id"])["status"] == "PENDING"
+        assert engine.paper.position(SYMBOL)
+        engine.halt(False)
+        assert engine.bot_mode == "PAUSED"
+        tick(engine, 500, bid="94", ask="95")
+        assert engine.paper.order(stop["id"])["status"] == "FILLED"
+    finally:
+        engine.book.db.close()
+
+
+def test_daily_loss_and_stop_distance_are_enforced(tmp_path):
+    engine = start(tmp_path / "daily.db")
+    try:
+        engine.configure(Settings(slippage_bps=0, latency_ms=0, daily_loss_pct=0.1))
+        tick(engine, 0)
+        with pytest.raises(ValueError, match="cash or risk"):
+            place(engine, "too-large", quantity="50")
+        place(engine, "valid", quantity="5")
+        tick(engine, 1)
+        tick(engine, 2, bid="97", ask="98")
+        assert engine.paper.risk.entry(SYMBOL, engine.quote(SYMBOL, AT + 2),
+                                       engine.paper.value("USDT", AT + 2), AT + 2) == "Daily loss limit reached."
+    finally:
+        engine.book.db.close()
+
+
+def test_concurrent_requests_cannot_duplicate_order(tmp_path, monkeypatch):
+    async def feed(_):
+        await asyncio.Future()
+
+    async def run():
+        app = create_app(tmp_path / "api.sqlite3", live=True)
+        async with app.router.lifespan_context(app), httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://localhost"
+        ) as client:
+            engine = app.state.engine
+            engine.status("Binance", "Connected")
+            engine.sessions[SYMBOL] = "OPEN"
+            engine.instrument_rules[SYMBOL] = {
+                "LOT_SIZE": {"minQty": "0.01", "maxQty": "10000", "stepSize": "0.01"},
+                "PRICE_FILTER": {"tickSize": "0.01"},
+                "MIN_NOTIONAL": {"minNotional": "5"},
+            }
+            from server.engine import now_ms
+
+            tick(engine, now_ms() - AT)
+            assert (await client.post("/api/paper/bot/start")).status_code == 200
+            payload = {"symbol": SYMBOL, "side": "BUY", "quantity": "2", "request_key": "same-request-key-123"}
+            responses = await asyncio.gather(*(
+                client.post("/api/paper/orders", json=payload) for _ in range(4)
+            ))
+            assert all(response.status_code == 202 for response in responses)
+            assert len({response.json()["id"] for response in responses}) == 1
+            assert len(engine.paper.history()) == 1
+
+    monkeypatch.setattr("server.main.run_binance", feed)
+    asyncio.run(run())

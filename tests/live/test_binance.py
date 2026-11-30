@@ -30,6 +30,8 @@ def test_public_binance_depth_and_candles(tmp_path):
                 for timeframe in INTERVALS:
                     assert len(book.market_bars("Binance", symbol, timeframe, 100)) == 100
             assert book.fills() == []
+            assert engine.bot_mode == "PAUSED"
+            engine.set_bot("RUNNING", now_ms())
             for side in ("BUY", "SELL"):
                 order = engine.paper.submit("BTCUSDT", side, "MARKET", Decimal("0.00020"), None,
                                             f"live-smoke-{side}", now_ms(), "Isolated paper smoke")
