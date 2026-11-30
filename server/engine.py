@@ -36,6 +36,7 @@ class Engine:
         self.quotes: dict[str, Quote] = {}
         self.sessions: dict[str, str] = {}
         self.instrument_rules: dict[str, dict] = {}
+        self.candles_closed: dict[tuple[str, str], int] = {}
 
     def status(self, provider: str, status: str):
         self.feeds[provider] = status
@@ -233,6 +234,7 @@ class Engine:
                                quote=asdict(quote) if quote else None, feed_state=feed_state,
                                market_session=self.sessions.get(symbol, "UNKNOWN"),
                                data_age_ms=at - quote.received_at if quote else None,
+                               last_candle=self.candles_closed.get((symbol, "1m")),
                                entitlement="PUBLIC" if asset.provider == "Binance" else "UNAVAILABLE"))
         accounts = self.book.accounts()
         for account in accounts:
@@ -245,4 +247,5 @@ class Engine:
             position["unrealized"] = ((mark.price - position["entry"]) * position["quantity"] -
                                       position["entry_fee"]) if mark else None
         return {"assets": assets, "accounts": accounts, "positions": positions,
-                "fills": self.book.fills(), "halted": self.halted, "settings": self.settings.model_dump()}
+                "fills": self.book.fills(), "halted": self.halted, "execution_enabled": not self.production,
+                "settings": self.settings.model_dump()}

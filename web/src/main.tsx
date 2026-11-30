@@ -43,18 +43,21 @@ function App() {
   }, [])
 
   useEffect(() => {
-    const controller = new AbortController()
-    let timer: number
-    async function poll() {
-      await refresh(controller.signal)
-      if (!controller.signal.aborted) timer = window.setTimeout(poll, 1000)
+    const stream = new EventSource('/api/stream')
+    stream.addEventListener('state', event => {
+      requestGeneration.current += 1
+      setState(JSON.parse((event as MessageEvent<string>).data) as State)
+      setConnectionError('')
+    })
+    stream.onerror = () => {
+      requestGeneration.current += 1
+      setConnectionError('Live connection interrupted. Reconnecting…')
     }
-    void poll()
-    return () => { controller.abort(); window.clearTimeout(timer) }
-  }, [refresh])
+    return () => stream.close()
+  }, [])
 
   const selected = state?.assets.find(asset => asset.symbol === symbol)
-  const candleTime = selected?.signal?.time
+  const candleTime = selected?.last_candle ?? selected?.signal?.time
   useEffect(() => {
     if (tab !== 'Markets') return
     const controller = new AbortController()
@@ -107,6 +110,7 @@ function App() {
             <button type="button" lang="th" className={language === 'th' ? 'selected' : ''} aria-pressed={language === 'th'} onClick={() => setLanguage('th')}>ไทย</button>
             <button type="button" lang="en" className={language === 'en' ? 'selected' : ''} aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>English</button>
           </div>
+          <span className="tag">{t('Paper trading only')}</span>
           <span className={`tag ${liveCount && !connectionError ? 'tag-live' : ''}`}>{connectionError ? t('Backend offline') : t('{count} live feeds', { count: format(liveCount, 0) })}</span>
           <button className="button emergency" disabled={!state || busy || !!connectionError}
             onClick={() => state && void mutate('/halt', 'POST', { halted: !state.halted }, state.halted ? 'Paper trading resumed.' : 'Emergency stop is active.')}>
@@ -143,8 +147,16 @@ function App() {
                   <p className="hint" title={selected.time ? timestamp(selected.time) : undefined}>{status(selected.status)}</p></div>
               </div>
               <div className="chart-caption"><span>{t('Closed 1-minute candles · UTC')}</span><span>{t('Volume')}</span></div>
+              <dl className="chart-caption feed-details">
+                <div><dt>{t('Feed status')}</dt><dd>{t(selected.feed_state)}</dd></div>
+                <div><dt>{t('Market session')}</dt><dd>{t(selected.market_session)}</dd></div>
+                <div><dt>{t('Data access')}</dt><dd>{t(selected.entitlement)}</dd></div>
+                <div><dt>{t('Quote age')}</dt><dd>{selected.data_age_ms == null ? '—' : `${format(selected.data_age_ms / 1000, 1)} s`}</dd></div>
+                <div><dt>{t('Last updated')}</dt><dd>{selected.time == null ? '—' : timestamp(selected.time)}</dd></div>
+                <div><dt>{t('Bid / ask')}</dt><dd>{format(selected.quote?.bid)} / {format(selected.quote?.ask)}</dd></div>
+              </dl>
               <MarketChart symbol={symbol} mark={selected.price} bars={history?.symbol === symbol ? history.bars : []} />
-              <div className="chart-footer hint"><span>{t('Live line reflects the latest fresh trade')}</span><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™ © 2025 TradingView, Inc.</a></div>
+              <div className="chart-footer hint"><span>{t('Live line shows the current bid')}</span><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™ © 2025 TradingView, Inc.</a></div>
             </section>
             <Orders asset={selected} state={state} busy={busy}
               submit={side => void mutate('/orders', 'POST', { symbol, side }, '{side} paper order accepted.', side)} />

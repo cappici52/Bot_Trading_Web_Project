@@ -24,6 +24,12 @@ export interface Asset {
   price: number | null
   status: string
   time: number | null
+  quote: { bid: number; ask: number; bid_size: number; ask_size: number; venue: string; received_at: number } | null
+  feed_state: string
+  market_session: string
+  data_age_ms: number | null
+  last_candle: number | null
+  entitlement: string
   signal: { action: string; regime: string; bars: number; time: number; indicators: Record<string, number> } | null
   pending: { side: string; reason: string; due: number; expires: number } | null
 }
@@ -56,6 +62,7 @@ export interface State {
   fills: Fill[]
   settings: Settings
   halted: boolean
+  execution_enabled: boolean
 }
 export interface Metrics {
   net_return_pct: number

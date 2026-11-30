@@ -10,7 +10,7 @@ export function Orders({ asset, state, busy, submit }: {
   const position = state.positions.find(row => row.symbol === asset.symbol)
   const config = state.settings
   const signal = asset.signal
-  const blocked = asset.price === null || state.halted || busy || !!asset.pending
+  const blocked = asset.price === null || state.halted || !state.execution_enabled || busy || !!asset.pending
   return <aside className="panel trade-panel">
     <div className="panel-heading"><Activity size={17} /><h2>{t('Paper order')}</h2></div>
     <div className="panel-pad">
@@ -22,7 +22,8 @@ export function Orders({ asset, state, busy, submit }: {
         <button className="button button-sell" disabled={blocked || !position} onClick={() => submit('SELL')}>{t('Sell')}</button>
       </div>
       <p className="hint mt-3" aria-live="polite">{asset.pending ? t('{side} queued. Waiting for a fresh trade.', { side: t(asset.pending.side) }) :
-        state.halted ? t('Emergency stop is active.') : asset.price === null ? status(asset.status) :
+        state.halted ? t('Emergency stop is active.') : !state.execution_enabled ? t('Paper execution is paused.') :
+        asset.price === null ? status(asset.status) :
         t(account?.risk_halted ? 'Account drawdown limit reached.' : 'Orders settle in your local simulated portfolio.')}</p>
     </div>
     <div className="panel-heading border-top"><ShieldCheck size={17} /><h2>{t('Strategy signal')}</h2></div>

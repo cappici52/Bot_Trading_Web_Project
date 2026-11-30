@@ -7,7 +7,7 @@ from typing import Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -17,6 +17,7 @@ from .engine import Engine, now_ms
 from .market_data.binance import run_binance
 from .models import ASSETS, Settings
 from .research import compare, parse_csv
+from .stream import desk_events
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
@@ -68,6 +69,11 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
     @app.get("/api/state")
     async def state():
         return app.state.engine.snapshot(now_ms())
+
+    @app.get("/api/stream")
+    async def stream(request: Request):
+        return StreamingResponse(desk_events(app.state.engine, request.is_disconnected),
+                                 media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/bars")
     async def bars(symbol: str, limit: int = Query(300, ge=1, le=1000),

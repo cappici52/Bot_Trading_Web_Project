@@ -125,6 +125,7 @@ class BinanceSession:
                     raise RecoveryRequired(f"{symbol} {timeframe} candle gap")
                 self.engine.book.save_market_bars(SOURCE, VENUE, "USDT", symbol, timeframe, bars, at)
                 self.closed[symbol, timeframe] = bars[-1].time
+                self.engine.candles_closed[symbol, timeframe] = bars[-1].time
         for symbol in SYMBOLS:
             if self.sessions[symbol] == "OPEN":
                 self.books[symbol] = OrderBook(await get(client, "depth", symbol=symbol, limit=1000))
@@ -148,6 +149,8 @@ class BinanceSession:
                 raise RecoveryRequired("Missing closed candle")
             self.engine.book.save_market_bars(SOURCE, VENUE, "USDT", symbol, timeframe, [bar], received_at)
             self.closed[symbol, timeframe] = bar.time
+            self.engine.candles_closed[symbol, timeframe] = bar.time
+
     async def run(self):
         # Buffer events received while the REST snapshots are being reconciled.
         streams = "/".join(f"{symbol.lower()}@{channel}" for symbol in SYMBOLS

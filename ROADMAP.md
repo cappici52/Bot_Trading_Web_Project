@@ -19,3 +19,8 @@
 - Offline: `python -m pytest -q` passed 16 tests with the opt-in live smoke skipped.
 - Live: `PAPER_LIVE_SMOKE=1 python -m pytest tests/live/test_binance.py -q` received timestamped BTC/USDT and ETH/USDT bid/ask and recovered stored candles in all four intervals. No orders were sent during the smoke test.
 - The production order endpoint returns a conflict during the ledger upgrade. Existing cash, positions and fills stay in the database and quotes can still mark positions.
+
+## Phase 2 verification
+
+- `python -m pytest -q` passed 17 tests with one optional live smoke skipped. `npm run build` and the strict frontend audit passed.
+- Verified live bid/ask and timestamps in the browser on an isolated loopback server. The timestamp advanced in the same tab and the UI labels switched between Thai and English.
