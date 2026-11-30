@@ -26,13 +26,13 @@ Open [Paper Desk](http://127.0.0.1:8765) once the server starts. Closing the bro
 | Market | Symbols | Production source | Access |
 | --- | --- | --- | --- |
 | Crypto spot | BTCUSDT, ETHUSDT, SOLUSDT | Binance public market-data WebSocket | No credentials |
-| US stocks and ETFs | AAPL, SPY | Alpaca Basic IEX market-data WebSocket | Optional free paper-account API keys |
+| US stocks and ETFs | AAPL, SPY | Alpaca Basic IEX market-data WebSocket | Optional authorized data-only paper OAuth token |
 | Gold ETFs | GLD, IAU | Alpaca Basic IEX market-data WebSocket | Same Alpaca connection |
 | Spot gold and Thai stocks | XAU/USD, SET example PTT | No configured authorized free real-time feed | Unavailable |
 
-Binance uses one WebSocket with trade and closed one-minute candle streams. On startup and eligible reconnects it seeds up to 1,000 closed historical one-minute bars per symbol from Binance’s public market-data REST endpoint. Alpaca subscribes to trades and minute bars for four symbols over one IEX connection. IEX historical requests are capped at five pages per warm-up, at least one second apart, and warm-ups are spaced by at least 15 minutes. IEX is a single-exchange feed and can be sparse during quiet periods or outside its session. Historical data stays in the chart and strategy paths. The latest-trade readout, live marks, and fills require a fresh production WebSocket trade. An asset with no recent trade, no credentials, or a provider access restriction is unavailable.
+Binance uses one timestamped depth WebSocket with closed candle streams and read-only REST warm-up. Alpaca uses one IEX WebSocket for quotes, bars and halt status on four symbols. Live valuation and paper execution require fresh bid/ask and a verified open session. Historic and delayed prices stay in the chart and research paths.
 
-For **optional Alpaca IEX**, create a free Alpaca paper-only account, generate API keys in its dashboard, copy `.env.example` to `.env`, and set `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY`. Restart the backend. Keep the keys server-side and out of Git. Use only the Basic entitlement and where the provider permits use. No alternate feed or delayed-price fallback is configured. The platform uses these credentials only for market data.
+For **optional Alpaca IEX**, configure an approved OAuth application for the free paper environment using exactly `env=paper` and `scope=data` and confirm the provider returned scope `data`. Copy `.env.example` to `.env` and set `ALPACA_DATA_OAUTH_TOKEN` and `ALPACA_DATA_OAUTH_SCOPE=data` locally. Never share or commit the token. Without a qualifying token and acknowledgement of the free quote, candle and trading-status channels, equities stay unavailable. Pricing, usage limits and licensing are in [PROVIDERS.md](PROVIDERS.md).
 
 [Binance market-data documentation](https://developers.binance.com/docs/binance-spot-api-docs/faqs/market_data_only) · [Alpaca Basic market data](https://docs.alpaca.markets/us/docs/about-market-data-api) · [Alpaca paper-only accounts](https://docs.alpaca.markets/us/docs/paper-trading) · [Alpaca IEX WebSocket](https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data)
 

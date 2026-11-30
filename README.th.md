@@ -38,9 +38,9 @@ sh ./start.sh
 | ETF ทองคำ | GLD, IAU | Alpaca Basic IEX WebSocket |
 | ทองคำสปอตและหุ้นไทย | XAU/USD และตัวอย่าง SET:PTT | แสดงว่าไม่พร้อมใช้งาน |
 
-Binance ใช้งานได้ทันทีโดยไม่ต้องตั้งคีย์ ส่วน Alpaca เป็นตัวเลือกสำหรับข้อมูล IEX ให้สร้างบัญชีฟรีแบบ Paper Only สร้าง API keys จากแดชบอร์ด แล้วคัดลอก `.env.example` เป็น `.env` ตั้งค่า `ALPACA_KEY_ID` กับ `ALPACA_SECRET_KEY` จากนั้นเปิดเซิร์ฟเวอร์ใหม่ เก็บคีย์ไว้ในเครื่องและอย่าส่งขึ้น Git
+Binance ใช้งานได้ทันทีโดยไม่ต้องตั้งคีย์ หากมี OAuth แอปที่ได้รับอนุญาตจาก Alpaca ในสภาพแวดล้อม Paper ฟรี ให้ขอสิทธิ์ด้วย `env=paper` และ `scope=data` เท่านั้น แล้วตรวจว่าผู้ให้บริการคืน scope `data` คัดลอก `.env.example` เป็น `.env` ตั้ง `ALPACA_DATA_OAUTH_TOKEN` และ `ALPACA_DATA_OAUTH_SCOPE=data` เฉพาะบนเครื่อง เก็บโทเคนไว้นอก Git
 
-ราคาสดและการจับคู่คำสั่งอาศัยรายการซื้อขายล่าสุดจาก WebSocket เท่านั้น ราคาสดหมดอายุหลัง 15 วินาที หากไม่มีรายการใหม่ ฟีดขาดการเชื่อมต่อ หรือผู้ให้บริการจำกัดสิทธิ์ แอปจะแสดงว่าไม่พร้อมใช้งาน IEX ครอบคลุมตลาดเดียวจึงอาจไม่มีรายการซื้อขายในบางช่วง ข้อมูลย้อนหลังใช้กับกราฟ สัญญาณ และการทดสอบกลยุทธ์
+การจับคู่ต้องใช้ bid/ask ล่าสุดจาก WebSocket และตลาดต้องเปิด ราคาหมดอายุหลัง 5 วินาที หากไม่มีสิทธิ์รับข้อมูลและสถานะหยุดซื้อขายของ IEX ให้คงสถานะไม่พร้อมใช้งาน IEX ครอบคลุมตลาดเดียวและอาจมีข้อมูลบางช่วงไม่ครบ GLD และ IAU เป็น ETF ทองคำในหน่วย USD รายละเอียดข้อจำกัดอยู่ใน [PROVIDERS.md](PROVIDERS.md)
 
 [เอกสาร Binance](https://developers.binance.com/docs/binance-spot-api-docs/faqs/market_data_only) · [บัญชี Alpaca Paper Only](https://docs.alpaca.markets/us/docs/paper-trading) · [ฟีด IEX](https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data)
 

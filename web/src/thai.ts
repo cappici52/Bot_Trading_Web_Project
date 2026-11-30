@@ -74,6 +74,7 @@ export const thai: Record<string, string> = {
   'Bid / ask': 'ราคาเสนอซื้อ / ขาย',
   'Recovering': 'กำลังกู้ข้อมูล',
   'PUBLIC': 'สาธารณะ',
+  'IEX_BASIC': 'Alpaca Basic · IEX เท่านั้น',
   'REALTIME': 'สด',
   'DELAYED': 'ล่าช้า',
   'STALE': 'ข้อมูลหมดอายุ',

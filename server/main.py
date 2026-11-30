@@ -17,6 +17,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .book import Book
 from .engine import Engine, now_ms
 from .market_data.binance import run_binance
+from .market_data.iex import ALPACA, oauth_token, run_iex
+from .market_data.iex_calendar import equities_session
 from .market_data.types import INTERVALS
 from .models import ASSETS, Settings
 from .model_research import Models, train
@@ -85,9 +87,13 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         app.state.models = Models(book)
         app.state.shadow = ShadowRegistry(book, app.state.models)
         engine.models, engine.shadow = app.state.models, app.state.shadow
+        engine.session_guards[ALPACA] = equities_session
         workers = []
         if live:
             workers.append(asyncio.create_task(run_binance(engine)))
+            token = oauth_token(os.environ)
+            if token:
+                workers.append(asyncio.create_task(run_iex(engine, token)))
         try:
             yield
         finally:

@@ -39,6 +39,8 @@ class Engine:
         self.production = production
         self.quotes: dict[str, Quote] = {}
         self.sessions: dict[str, str] = {}
+        self.session_guards = {}
+        self.entitlements = {"Binance": "PUBLIC"}
         self.instrument_rules: dict[str, dict] = {}
         self.candles_closed: dict[tuple[str, str], int] = {}
         self.live_candles: dict[tuple[str, str], int] = {}
@@ -63,9 +65,17 @@ class Engine:
                         self.swing_seen.pop((symbol, timeframe), None)
                         self.live_candles.pop((symbol, timeframe), None)
 
+    def market_session(self, symbol, at):
+        guard = self.session_guards.get(ASSETS[symbol].provider)
+        if guard:
+            scheduled = guard(symbol, at)
+            if scheduled != "OPEN":
+                return scheduled
+        return self.sessions.get(symbol, "UNKNOWN")
+
     def quote(self, symbol: str, at: int) -> Quote | None:
         quote = self.quotes.get(symbol)
-        if quote and quote.current(at) and self.sessions.get(symbol) == "OPEN":
+        if quote and quote.current(at) and self.market_session(symbol, at) == "OPEN":
             return quote
         return None
 
@@ -310,7 +320,7 @@ class Engine:
             pending = active.get(symbol) or (asdict(intent) if intent and at <= intent.expires else None)
             quote = self.quote(symbol, at)
             feed_state = ("REALTIME" if quote else "STALE" if status == "Connected" else
-                          "DISCONNECTED" if asset.provider == "Binance" and status != "Provider access unavailable"
+                          "DISCONNECTED" if status in {"Connecting", "Recovering", "Disconnected · reconnecting"}
                           else "UNAVAILABLE")
             assets.append(dict(asdict(asset), price=tick.price if tick else None,
                                time=tick.time if tick else None,
@@ -318,10 +328,10 @@ class Engine:
                                signal=self.signals.get(symbol) if tick else None,
                                pending=pending,
                                quote=asdict(quote) if quote else None, feed_state=feed_state,
-                               market_session=self.sessions.get(symbol, "UNKNOWN"),
+                               market_session=self.market_session(symbol, at),
                                data_age_ms=at - quote.received_at if quote else None,
                                last_candle=self.candles_closed.get((symbol, "1m")),
-                               entitlement="PUBLIC" if asset.provider == "Binance" else "UNAVAILABLE"))
+                               entitlement=self.entitlements.get(asset.provider, "UNAVAILABLE")))
         if self.paper:
             accounts, positions, fills = self.paper.snapshot(at)
             return {"assets": assets, "accounts": accounts, "positions": positions, "orders": orders,

@@ -59,3 +59,8 @@
 
 - Shadow evaluations compare the exact same unseen closed-candle window with separate simulated portfolios and an auditable set of fixed criteria. Model changes require explicit version confirmation and support rollback.
 - Tests cover holdout isolation from shadow evaluation, threshold checks, rejected and successful activation, one-time use of promotion evidence, rollback, and hybrid entry HOLD when no model is available.
+
+## Phase 9 verification
+
+- The optional Alpaca IEX data-only OAuth adapter covers AAPL, SPY, GLD and IAU. Tests cover scope restrictions, stale and duplicate quotes, early closes, holidays, market halt and resume, and separate candle storage.
+- Live authorization and entitlement remain unverified because this workspace has no data-only OAuth token. IEX is unavailable by default. No delayed or paid fallback is used.
