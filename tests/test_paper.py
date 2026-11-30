@@ -156,6 +156,21 @@ def test_daily_loss_and_stop_distance_are_enforced(tmp_path):
         engine.book.db.close()
 
 
+def test_order_expiration_releases_reserve_and_records_verified_equity(tmp_path):
+    engine = start(tmp_path / "expiry.db")
+    try:
+        tick(engine, 0)
+        order = place(engine, "expires")
+        assert engine.paper.reserved("USDT") > 0
+        engine.paper.expire(AT + 60_000)
+        assert engine.paper.order(order["id"])["status"] == "CANCELLED"
+        assert engine.paper.reserved("USDT") == 0
+        assert engine.paper.equity_history("USDT", 10) == [{"time": AT, "equity": 10_000.0, "drawdown_pct": 0.0}]
+        assert not engine.paper.equity_history("USD", 10)
+    finally:
+        engine.book.db.close()
+
+
 def test_concurrent_requests_cannot_duplicate_order(tmp_path, monkeypatch):
     async def feed(_):
         await asyncio.Future()

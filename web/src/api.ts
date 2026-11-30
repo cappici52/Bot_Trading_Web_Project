@@ -17,6 +17,7 @@ export interface Settings {
   spread_bps: number
   slippage_bps: number
   latency_ms: number
+  refresh_interval_ms: number
 }
 
 export interface Asset {
@@ -46,6 +47,8 @@ export interface Account {
   available?: number
   equity: number | null
   high_water: number
+  realized?: number
+  drawdown_pct?: number | null
   risk_halted: number
 }
 export interface Position { symbol: string; entry: number; quantity: number; mark: number | null; unrealized: number | null }

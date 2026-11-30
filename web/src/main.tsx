@@ -6,6 +6,7 @@ import { LocaleProvider, useLocale } from './locale'
 import { MarketChart } from './MarketChart'
 import { Orders } from './Orders'
 import { AccountCards, Fills, OrderHistory, Positions } from './Portfolio'
+import { PortfolioEquity } from './PortfolioEquity'
 import { ResearchPage } from './Research'
 import { SettingsPage } from './Settings'
 import './style.css'
@@ -17,11 +18,21 @@ const tabs = [
   { label: 'Settings', Icon: Settings2, description: 'Virtual capital, automation and risk controls' },
 ] as const
 
+function savedWatchlist(): string[] | null {
+  try {
+    const value = JSON.parse(localStorage.getItem('paper-desk-watchlist') ?? 'null')
+    return Array.isArray(value) && value.every(item => typeof item === 'string') ? value : null
+  } catch { return null }
+}
+
 function App() {
   const { language, setLanguage, t, format, timestamp, status, error } = useLocale()
   const [tab, setTab] = useState<typeof tabs[number]['label']>('Markets')
   const [state, setState] = useState<State | null>(null)
   const [symbol, setSymbol] = useState('BTCUSDT')
+  const [watchlist, setWatchlist] = useState(savedWatchlist)
+  const [filter, setFilter] = useState('')
+  const [groupFilter, setGroupFilter] = useState('')
   const [history, setHistory] = useState<{ symbol: string; bars: Bar[] } | null>(null)
   const [connectionError, setConnectionError] = useState('')
   const [feedback, setFeedback] = useState<{ text: string; error: boolean; side?: string } | null>(null)
@@ -93,6 +104,17 @@ function App() {
 
   const active = tabs.find(item => item.label === tab)!
   const liveCount = state?.assets.filter(asset => asset.price !== null).length ?? 0
+  const groups = [...new Set(state?.assets.map(asset => asset.category))]
+  const visibleAssets = state?.assets.filter(asset =>
+    (!watchlist || watchlist.includes(asset.symbol)) && (!groupFilter || asset.category === groupFilter) &&
+    (`${asset.symbol} ${t(asset.label)}`).toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())
+  ) ?? []
+  function toggleWatch(symbol: string) {
+    const current = watchlist ?? state?.assets.map(asset => asset.symbol) ?? []
+    const next = current.includes(symbol) ? current.filter(item => item !== symbol) : [...current, symbol]
+    setWatchlist(next)
+    try { localStorage.setItem('paper-desk-watchlist', JSON.stringify(next)) } catch { /* The tab still retains the selection. */ }
+  }
   return <div className="app">
     <aside className="sidebar">
       <div className="brand"><div className="brand-icon"><Activity size={24} /></div><div><strong>Paper Desk</strong><span>{t('Local trading terminal')}</span></div></div>
@@ -140,9 +162,22 @@ function App() {
           <div className="market-grid">
             <section className="panel watchlist">
               <div className="panel-heading"><h2>{t('Watchlist')}</h2></div>
-              {[...new Set(state.assets.map(asset => asset.category))].map(group => <div key={group} className="watch-group">
+              <div className="panel-pad grid gap-2">
+                <label className="field">{t('Asset class')}
+                  <select value={groupFilter} onChange={event => setGroupFilter(event.target.value)}>
+                    <option value="">{t('All markets')}</option>
+                    {groups.map(group => <option key={group} value={group}>{t(group)}</option>)}
+                  </select>
+                </label>
+                <label className="field">{t('Find a symbol')}
+                  <input type="search" value={filter} onChange={event => setFilter(event.target.value)} />
+                </label>
+                {filter && <button className="button outline" onClick={() => setFilter('')}>{t('Clear search')}</button>}
+              </div>
+              {!visibleAssets.length && <p className="empty">{t('No matching watchlist assets.')}</p>}
+              {[...new Set(visibleAssets.map(asset => asset.category))].map(group => <div key={group} className="watch-group">
                 <h3>{t(group)}</h3>
-                {state.assets.filter(asset => asset.category === group).map(asset => <button
+                {visibleAssets.filter(asset => asset.category === group).map(asset => <button
                   key={asset.symbol} onClick={() => { setSymbol(asset.symbol); setFeedback(null) }}
                   className={`watch-row ${asset.symbol === symbol ? 'selected' : ''}`} aria-pressed={asset.symbol === symbol}>
                   <span><strong>{asset.symbol}</strong><small>{t(asset.label)}</small></span>
@@ -176,7 +211,7 @@ function App() {
           </div>
           <Positions state={state} />
         </>}
-        {tab === 'Portfolio' && <><Positions state={state} /><OrderHistory state={state} /><Fills state={state} />
+        {tab === 'Portfolio' && <><PortfolioEquity state={state} /><Positions state={state} /><OrderHistory state={state} /><Fills state={state} />
           {!!state.events?.length && <section className="panel">
             <div className="panel-heading"><h2>{t('Risk and bot events')}</h2></div>
             <ul className="panel-pad grid gap-2">{state.events.map(event => <li key={event.id} className="hint">
@@ -185,8 +220,17 @@ function App() {
           </section>}
         </>}
         {tab === 'Research' && <ResearchPage assets={state.assets} initial={symbol} />}
-        {tab === 'Settings' && <SettingsPage settings={state.settings} busy={busy}
-          save={(next: Settings) => mutate('/settings', 'PUT', next, 'Settings saved locally.')} />}
+        {tab === 'Settings' && <>
+          <SettingsPage settings={state.settings} busy={busy}
+            save={(next: Settings) => mutate('/settings', 'PUT', next, 'Settings saved locally.')} />
+          <section className="panel panel-pad">
+            <h2>{t('Watchlist assets')}</h2>
+            <div className="form-grid mt-3">{state.assets.map(asset => <label key={asset.symbol} className="check-field">
+              <input type="checkbox" checked={!watchlist || watchlist.includes(asset.symbol)} onChange={() => toggleWatch(asset.symbol)} />
+              {asset.symbol} · {t(asset.label)}
+            </label>)}</div>
+          </section>
+        </>}
       </>}
     </main>
   </div>

@@ -18,6 +18,10 @@ class RiskEngine:
             id INTEGER PRIMARY KEY, time INTEGER NOT NULL, severity TEXT NOT NULL,
             event_type TEXT NOT NULL, message TEXT NOT NULL, symbol TEXT
         );
+        CREATE TABLE IF NOT EXISTS paper_equity_points (
+            currency TEXT NOT NULL, time INTEGER NOT NULL, equity INTEGER NOT NULL,
+            high_water INTEGER NOT NULL, PRIMARY KEY (currency,time)
+        );
         """)
 
     def event(self, at, category, message, symbol=None, *, severity="WARNING"):
@@ -51,6 +55,10 @@ class RiskEngine:
         if (peak, int(drawdown)) != (account["high_water"], account["risk_halted"]):
             self.db.execute("UPDATE paper_accounts SET high_water=?,risk_halted=? WHERE currency=?",
                             (peak, int(drawdown), currency))
+        self.db.execute("INSERT INTO paper_equity_points VALUES (?,?,?,?) ON CONFLICT(currency,time) DO UPDATE SET "
+                        "equity=excluded.equity,high_water=excluded.high_water "
+                        "WHERE equity<>excluded.equity OR high_water<>excluded.high_water",
+                        (currency, at // 60_000 * 60_000, equity, peak))
         if drawdown:
             return "Account drawdown limit reached."
         if baseline and Decimal(100) * (baseline - equity) >= Decimal(str(settings.daily_loss_pct)) * baseline:

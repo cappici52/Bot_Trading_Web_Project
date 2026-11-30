@@ -64,3 +64,11 @@
 
 - The optional Alpaca IEX data-only OAuth adapter covers AAPL, SPY, GLD and IAU. Tests cover scope restrictions, stale and duplicate quotes, early closes, holidays, market halt and resume, and separate candle storage.
 - Live authorization and entitlement remain unverified because this workspace has no data-only OAuth token. IEX is unavailable by default. No delayed or paid fallback is used.
+
+## Phase 10 verification
+
+- `python -m pytest -q` passed 40 offline tests with two opt-in provider smokes skipped. Tests cover local API origin restrictions, a second process lock attempt, order expiry without a quote, and stored equity sampling. The production build and strict frontend audit passed.
+- `PAPER_LIVE_SMOKE=1 python -m pytest tests/live -q -rs` passed the Binance production smoke. It received timestamped bid/ask and used it in an isolated simulated BUY and SELL. The separate IEX opt-in probe skipped because the environment has no authorized data-only token.
+- A fresh Python 3.12 virtual environment installed the 34 locked dependencies for runtime, tests and optional training. Dependency compatibility and imports passed. Windows PowerShell and POSIX shell script syntax passed on the Windows host. Native macOS and Linux execution was not tested.
+- In the browser, Binance quotes updated, the Gold ETF filter returned only GLD for that search, and the Thai portfolio and model reports rendered. The model trained from stored provider candles. The shadow comparison rejected the newly trained model because it had fewer than 60 unseen candles.
+- With Binance connected and the browser closed, the isolated backend used 106.49 MiB working set and averaged 3.55% of one logical core over 10.03 seconds on this Windows host. This sample describes the paused bot with market workers running. It excludes model training and browser memory.

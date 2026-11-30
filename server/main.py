@@ -1,7 +1,7 @@
 import asyncio
 import json
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from dataclasses import asdict
 from decimal import Decimal
 from pathlib import Path
@@ -23,6 +23,7 @@ from .market_data.types import INTERVALS
 from .models import ASSETS, Settings
 from .model_research import Models, train
 from .research import compare, parse_csv
+from .runtime import execution_lock, maintain_orders
 from .stream import desk_events
 from .shadow import ShadowRegistry, compare_models
 from .walkforward import save_run, walk_forward
@@ -80,38 +81,58 @@ class ModelRollback(ModelConfirmation, ModelTraining):
 def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = True) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        book = Book(path)
-        engine = Engine(book, production=live)
-        app.state.engine = engine
-        app.state.research_lock = asyncio.Lock()
-        app.state.models = Models(book)
-        app.state.shadow = ShadowRegistry(book, app.state.models)
-        engine.models, engine.shadow = app.state.models, app.state.shadow
-        engine.session_guards[ALPACA] = equities_session
-        workers = []
-        if live:
-            workers.append(asyncio.create_task(run_binance(engine)))
-            token = oauth_token(os.environ)
-            if token:
-                workers.append(asyncio.create_task(run_iex(engine, token)))
-        try:
-            yield
-        finally:
-            for worker in workers:
-                worker.cancel()
-            await asyncio.gather(*workers, return_exceptions=True)
-            book.db.close()
+        with execution_lock(path) if live else nullcontext():
+            book = Book(path)
+            workers = []
+            try:
+                engine = Engine(book, production=live)
+                app.state.engine = engine
+                app.state.research_lock = asyncio.Lock()
+                app.state.models = Models(book)
+                app.state.shadow = ShadowRegistry(book, app.state.models)
+                engine.models, engine.shadow = app.state.models, app.state.shadow
+                engine.session_guards[ALPACA] = equities_session
+                if live:
+                    workers.extend([asyncio.create_task(run_binance(engine), name="binance"),
+                                    asyncio.create_task(maintain_orders(engine, now_ms), name="paper-maintenance")])
+                    token = oauth_token(os.environ)
+                    if token:
+                        workers.append(asyncio.create_task(run_iex(engine, token), name="iex"))
+                app.state.workers = workers
+                yield
+            finally:
+                for worker in workers:
+                    worker.cancel()
+                await asyncio.gather(*workers, return_exceptions=True)
+                book.db.close()
 
-    app = FastAPI(title="Paper Trading Desk", lifespan=lifespan)
+    app = FastAPI(title="Paper Trading Desk", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
     @app.middleware("http")
     async def local_mutations(request: Request, call_next):
         origin = request.headers.get("origin")
         expected = f"{request.url.scheme}://{request.headers.get('host')}"
-        if request.method not in {"GET", "HEAD", "OPTIONS"} and origin is not None and origin != expected:
+        cross_site = request.headers.get("sec-fetch-site") == "cross-site"
+        if request.url.path.startswith("/api/") and (cross_site or
+                request.method not in {"GET", "HEAD", "OPTIONS"} and origin is not None and origin != expected):
             return JSONResponse({"detail": "Use the local trading desk origin."}, status_code=403)
-        return await call_next(request)
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+            "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+        )
+        return response
+
+    @app.get("/api/health")
+    async def health():
+        engine = app.state.engine
+        workers = {task.get_name(): "stopped" if task.done() else "running" for task in app.state.workers}
+        return {"status": "ok" if "stopped" not in workers.values() else "degraded", "paper_only": True,
+                "bot_mode": "HALTED" if engine.halted else engine.bot_mode,
+                "feeds": engine.feeds, "workers": workers}
 
     @app.get("/api/state")
     async def state():
@@ -182,6 +203,11 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
     async def paper_orders():
         paper = app.state.engine.paper
         return paper.history() if paper else []
+
+    @app.get("/api/paper/equity")
+    async def paper_equity(currency: Literal["USDT", "USD"], limit: int = Query(480, ge=1, le=1440)):
+        paper = app.state.engine.paper
+        return paper.equity_history(currency, limit) if paper else []
 
     @app.post("/api/paper/orders", status_code=202)
     async def create_paper_order(request: PaperOrder):

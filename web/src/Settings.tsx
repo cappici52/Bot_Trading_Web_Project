@@ -17,8 +17,9 @@ const fields: Record<string, [NumericKey, string, number, number][]> = {
     ['fee_bps', 'Fee (bps)', 0, 500], ['spread_bps', 'Spread (bps)', 0, 500],
     ['slippage_bps', 'Slippage (bps)', 0, 500], ['latency_ms', 'Latency (ms)', 0, 30_000],
   ],
+  'Dashboard updates': [['refresh_interval_ms', 'Update interval (ms)', 250, 5000]],
 }
-const wholeNumbers: NumericKey[] = ['latency_ms', 'max_positions']
+const wholeNumbers: NumericKey[] = ['latency_ms', 'max_positions', 'refresh_interval_ms']
 
 export function SettingsPage({ settings, save, busy }: { settings: Settings; save: (next: Settings) => Promise<boolean>; busy: boolean }) {
   const { t, format } = useLocale()

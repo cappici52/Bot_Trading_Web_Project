@@ -146,6 +146,11 @@ class PaperLedger:
                 if row["side"] == "BUY":
                     self.terminate(row["id"], "CANCELLED", reason)
 
+    def expire(self, at):
+        with self.db:
+            self.db.execute("UPDATE paper_orders SET status='CANCELLED',reserved=0,terminal_reason='Order expired' "
+                            "WHERE status IN ('PENDING','PARTIAL') AND expires_at < ?", (at,))
+
     def rules(self, symbol, kind):
         rules = self.engine.instrument_rules.get(symbol, {})
         lot = rules.get("MARKET_LOT_SIZE", {}) if kind == "MARKET" else {}
@@ -376,9 +381,18 @@ class PaperLedger:
         accounts = []
         for row in self.accounts():
             cash, exposure = amount(row["cash"]), self.value(row["currency"], at)
+            equity = cash + exposure if exposure is not None else None
+            high = amount(row["high_water"])
+            symbols = tuple(symbol for symbol, asset in ASSETS.items() if asset.currency == row["currency"])
+            placeholders = ",".join("?" for _ in symbols)
+            realized = self.db.execute(f"SELECT COALESCE(SUM(pnl),0) FROM paper_fills WHERE symbol IN ({placeholders})",
+                                       symbols).fetchone()[0]
             accounts.append(dict(row) | {"cash": float(cash), "high_water": float(amount(row["high_water"])),
                                         "available": float(cash - amount(self.reserved(row["currency"]))),
-                                        "equity": float(cash + exposure) if exposure is not None else None})
+                                        "equity": float(equity) if equity is not None else None,
+                                        "realized": float(amount(realized)),
+                                        "drawdown_pct": float(100 * max(Decimal(0), high - equity) / high)
+                                        if equity is not None and high else None})
         positions = []
         for row in self.positions():
             quote = self.engine.quote(row["symbol"], at)
@@ -394,3 +408,10 @@ class PaperLedger:
                     row[field] = float(amount(row[field]))
             fills.append(row)
         return accounts, positions, fills
+
+    def equity_history(self, currency, limit):
+        rows = self.db.execute("SELECT time,equity,high_water FROM paper_equity_points "
+                               "WHERE currency=? ORDER BY time DESC LIMIT ?", (currency, limit)).fetchall()
+        return [{"time": row["time"], "equity": float(amount(row["equity"])),
+                 "drawdown_pct": 100 * max(0, row["high_water"] - row["equity"]) / row["high_water"]
+                 if row["high_water"] else 0.0} for row in reversed(rows)]

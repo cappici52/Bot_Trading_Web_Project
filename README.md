@@ -38,15 +38,15 @@ For **optional Alpaca IEX**, configure an approved OAuth application for the fre
 
 ## Paper trading
 
-1. Open **Markets** and select an asset with a fresh trade. Use **Buy** or **Sell** to place a local simulated order.
+1. Open **Markets**, select an asset with a fresh bid and ask, and click **Start**. Use **Buy** or **Sell** to place a local simulated market or limit order. The market tab filters by symbol and asset class and remembers your watchlist in the browser.
 2. In **Settings**, set the virtual USDT and USD capital, position size, risk limits and execution costs. Capital changes adjust unallocated cash. Stocks and gold ETFs share the USD book, while crypto uses USDT.
-3. Select a strategy and enable **Automatic paper orders** to allow the backend to act on BUY and SELL signals. HOLD never creates an order. New installs start with automatic orders disabled.
-4. Use **Portfolio** for valuations, open positions, and the latest 100 fills. The SQLite ledger retains all fills.
-5. Use **Emergency stop** to cancel queued orders and suspend all execution, including protective exits. Open positions remain in the ledger. **Resume trading** restores execution. The stop remains active across restarts until resumed.
+3. Enable **Automatic paper orders** to let the backend act on confirmed hourly crypto BUY and SELL signals. HOLD creates no order. The switch defaults to off, and each backend launch starts paused.
+4. Use **Portfolio** to see fresh valuations, sampled equity and drawdown by currency, open positions, and recent fills. The SQLite ledger retains all fills.
+5. **Pause** cancels outstanding buys and allows exits. **Stop** also stops generating protective orders. **Emergency stop** blocks all execution and cancels pending buys. Open positions stay in the ledger. Releasing the persistent emergency stop returns the bot to Pause.
 
-The simulator is long-only with one position per asset and no leverage. Orders wait for the configured latency and a fresh trade, then apply half the configured spread, adverse slippage, and a fee. The model assumes a complete fill at the adjusted price. It does not reproduce exchange queue priority, depth, or partial fills. A feed disconnect, stale order, settings change, or process restart discards pending orders. The live mark expires after 15 seconds. System clocks should be synchronized.
+The simulator is long-only with one position per asset and no leverage. After the configured latency, market orders start from the observed ask for buys or bid for sells, then apply adverse slippage and fees. Limit orders require a crossed price and respect the limit. Each quote contributes at most 10% of its displayed size to a given order, so execution may be partial. The simulator omits exchange queue priority. Quotes expire after five seconds. Orders cannot fill during a data outage, and pending orders are cancelled on expiry or restart. Keep the system clock synchronized.
 
-Entries are constrained by unallocated cash, per-order allocation, combined exposure, and a persistent drawdown circuit breaker for each currency. The circuit breaker blocks new buys while allowing exits. Stop loss, take profit, and trailing stop watch fresh WebSocket trades while execution is enabled. They are exposed to gaps and feed interruptions. Accounts with an unpriced holding cannot accept new exposure until that holding has a fresh mark.
+Entries are constrained by unallocated cash, per-order allocation, combined exposure, and persistent loss limits for each currency. Limits block new buys while allowing exits. Stop loss, take profit, and trailing stop watch fresh WebSocket bids while protection is enabled. They are exposed to gaps and feed interruptions. Accounts with an unpriced holding cannot accept new exposure until that holding has a fresh mark.
 
 Your settings, halt state, cash, positions, high-water marks, closed candles, and fills persist in `data/paper.sqlite3`. Stop the backend before copying the database or opening an alternate ledger. To start a clean simulation without deleting the existing ledger, set the `PAPER_DB` environment variable to another local database file before launch.
 
@@ -62,7 +62,7 @@ The results show net return, portfolio and drawdown curves, realized trade metri
 
 ## Local model research
 
-Install the optional free CPU training stack with the project virtual environment: `python -m pip install -r requirements-ml.txt`. In **Research → Local model research**, choose a crypto asset and a candle interval and train on closed provider candles stored locally. Training is single-threaded and uses three chronological folds, a purge between training and calibration, and a separate 20% final holdout. Features, label definition, thresholds, cost settings, candle fingerprint and library version accompany each artifact. The label is a positive net open-to-open return over three bars after simulated costs. Scores estimate that label for the tested series. The pure technical engine runs without the training stack.
+Install the optional free CPU training stack with the project virtual environment: `python -m pip install -c requirements.lock -r requirements-ml.txt`. In **Research → Local model research**, choose a crypto asset and a candle interval and train on closed provider candles stored locally. Training is single-threaded and uses three chronological folds, a purge between training and calibration, and a separate 20% final holdout. Features, label definition, thresholds, cost settings, candle fingerprint and library version accompany each artifact. The label is a positive net open-to-open return over three bars after simulated costs. Scores estimate that label for the tested series. The pure technical engine runs without the training stack.
 
 Retrain using the same button after more provider candles arrive. Select a model version and compare it in **Shadow portfolio**. The champion and challenger both start with fresh balances in separate simulations on the same new period. When there is no champion the technical rules serve as the comparison. The evaluation requires 200 warm-up candles and at least 60 continuous closed candles after both artifacts' full datasets. Promotion requires five or more completed trades, positive net expectancy, better net return than the champion, and drawdown no higher than the configured limit or the champion plus one percentage point. Confirmation records the exact version and comparison. Rollback restores the previous version or the technical selection and is logged.
 
@@ -72,12 +72,12 @@ Retrain using the same button after more provider candles arrive. Select a model
 
 **Windows**
 
-    .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+    .\.venv\Scripts\python.exe -m pip install -c requirements.lock -r requirements-dev.txt -r requirements-ml.txt
     .\.venv\Scripts\python.exe -m pytest -q
 
 **macOS and Linux**
 
-    .venv/bin/python -m pip install -r requirements-dev.txt
+    .venv/bin/python -m pip install -c requirements.lock -r requirements-dev.txt -r requirements-ml.txt
     .venv/bin/python -m pytest -q
 
 **Frontend type check and production build**
@@ -86,4 +86,6 @@ Retrain using the same button after more provider candles arrive. Select a model
     npm ci
     npm run build
 
-The automated backend tests use isolated temporary databases and fixture messages. The API docs are available at [localhost](http://127.0.0.1:8765/docs) when the backend is running.
+The offline backend tests use isolated temporary databases and fixture messages. To run the Binance production smoke test separately, set `PAPER_LIVE_SMOKE=1` and run `python -m pytest tests/live/test_binance.py -q` in the virtual environment. The optional IEX smoke requires `PAPER_LIVE_IEX=1`, authorized credentials in the test process environment, and an open IEX session.
+
+See the [health status](http://127.0.0.1:8765/api/health) and [local API schema](http://127.0.0.1:8765/openapi.json). The server binds to loopback and takes an OS lock for each database. See [ARCHITECTURE.md](ARCHITECTURE.md) for storage and process boundaries.

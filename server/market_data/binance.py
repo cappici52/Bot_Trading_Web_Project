@@ -18,6 +18,7 @@ VENUE = "Binance Spot"
 SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT")
 WS = "wss://data-stream.binance.vision/stream"
 REST = "https://data-api.binance.vision/api/v3"
+SESSION_CHECK_MS = 30_000
 log = logging.getLogger(__name__)
 
 
@@ -95,6 +96,27 @@ class BinanceSession:
         self.sessions = {}
         self.closed = {}
         self.offset = 0
+        self.verified_at = 0
+
+    async def refresh_sessions(self, client):
+        info = await get(client, "exchangeInfo", symbols=json.dumps(SYMBOLS, separators=(",", ":")))
+        if {row["symbol"] for row in info["symbols"]} != set(SYMBOLS):
+            raise RecoveryRequired("Exchange metadata is incomplete")
+        sessions, rules = {}, {}
+        for row in info["symbols"]:
+            symbol = row["symbol"]
+            sessions[symbol] = ("OPEN" if row["status"] == "TRADING" and row["quoteAsset"] == "USDT"
+                                else "HALTED" if row["status"] == "HALT" else "CLOSED")
+            rules[symbol] = {item["filterType"]: item for item in row["filters"]}
+        if self.sessions and self.sessions != sessions:
+            raise RecoveryRequired("Instrument session changed")
+        self.sessions = sessions
+        self.engine.sessions.update(sessions)
+        self.engine.instrument_rules.update(rules)
+        self.verified_at = now_ms()
+
+    def session_guard(self, symbol, at):
+        return self.sessions.get(symbol, "UNKNOWN") if 0 <= at - self.verified_at <= SESSION_CHECK_MS + 10_000 else "UNKNOWN"
 
     async def recover(self, client):
         start = now_ms()
@@ -103,15 +125,7 @@ class BinanceSession:
         if end - start > 3_000:
             raise RecoveryRequired("Cannot validate venue clock")
         self.offset = int(clock["serverTime"]) - (start + end) // 2
-        info = await get(client, "exchangeInfo", symbols=json.dumps(SYMBOLS, separators=(",", ":")))
-        if {row["symbol"] for row in info["symbols"]} != set(SYMBOLS):
-            raise RecoveryRequired("Exchange metadata is incomplete")
-        for row in info["symbols"]:
-            symbol = row["symbol"]
-            self.sessions[symbol] = ("OPEN" if row["status"] == "TRADING" and row["quoteAsset"] == "USDT"
-                                     else "HALTED" if row["status"] == "HALT" else "CLOSED")
-            self.engine.sessions[symbol] = self.sessions[symbol]
-            self.engine.instrument_rules[symbol] = {item["filterType"]: item for item in row["filters"]}
+        await self.refresh_sessions(client)
         # Recover candles before the depth snapshot so the sequence buffer stays short.
         for symbol in SYMBOLS:
             if self.sessions[symbol] != "OPEN":
@@ -180,6 +194,8 @@ class BinanceSession:
                 self.engine.status(SOURCE, "Connected")
                 async with asyncio.timeout(3500):
                     while not reader.done():
+                        if now_ms() - self.verified_at >= SESSION_CHECK_MS:
+                            await self.refresh_sessions(client)
                         payload, at = await asyncio.wait_for(buffer.get(), timeout=8)
                         # The snapshot discards old depth sequences. Do not process any
                         # eligible event whose receive time is already stale.
@@ -206,8 +222,10 @@ async def run_binance(engine):
     while True:
         start = now_ms()
         engine.status(SOURCE, "Recovering")
+        session = BinanceSession(engine)
+        engine.session_guards[SOURCE] = session.session_guard
         try:
-            await BinanceSession(engine).run()
+            await session.run()
         except (WebSocketException, httpx.HTTPError, RecoveryRequired, OSError, TimeoutError,
                 ValueError, KeyError, TypeError, InvalidOperation, AttributeError) as exc:
             response = getattr(exc, "response", None)

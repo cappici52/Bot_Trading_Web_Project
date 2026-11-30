@@ -68,6 +68,7 @@ class Settings(BaseModel):
     spread_bps: float = Field(4, ge=0, le=500)
     slippage_bps: float = Field(3, ge=0, le=500)
     latency_ms: int = Field(250, ge=0, le=30_000)
+    refresh_interval_ms: int = Field(500, ge=250, le=5_000)
 
     def capital(self, currency: str) -> float:
         return self.usdt_capital if currency == "USDT" else self.usd_capital

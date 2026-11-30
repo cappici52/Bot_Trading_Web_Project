@@ -22,7 +22,7 @@ if (!(Test-Path -LiteralPath $python)) {
 & $python -c 'import sys; sys.exit(sys.version_info < (3, 12))'
 if ($LASTEXITCODE -ne 0) { throw 'Python 3.12 or later is required.' }
 if ($Setup -or !(Test-Path -LiteralPath '.venv/paper-desk-installed')) {
-    Invoke-Step $python @('-m', 'pip', 'install', '-r', 'requirements.txt')
+    Invoke-Step $python @('-m', 'pip', 'install', '-r', 'requirements.txt', '-c', 'requirements.lock')
     New-Item -ItemType File -Force -Path '.venv/paper-desk-installed' | Out-Null
 }
 

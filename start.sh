@@ -7,7 +7,7 @@ if [ ! -x .venv/bin/python ]; then
 fi
 .venv/bin/python -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else "Python 3.12 or later is required.")'
 if [ "${1:-}" = "--setup" ] || [ ! -f .venv/paper-desk-installed ]; then
-  .venv/bin/python -m pip install -r requirements.txt
+  .venv/bin/python -m pip install -r requirements.txt -c requirements.lock
   touch .venv/paper-desk-installed
 fi
 
