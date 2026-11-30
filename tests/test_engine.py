@@ -1,10 +1,10 @@
-from time import time_ns
+import asyncio
 
+import httpx
 import pytest
-from fastapi.testclient import TestClient
 
 from server.book import Book
-from server.engine import Engine
+from server.engine import Engine, now_ms
 from server.feeds import parse_binance
 from server.main import create_app
 from server.models import MINUTE, Bar, Settings, Tick
@@ -104,15 +104,22 @@ def test_closed_bar_runs_algorithm_and_skips_gapped_warmup(engine):
 
 
 def test_api_local_controls_and_unavailable_asset(tmp_path):
-    with TestClient(create_app(tmp_path / "api.db", live=False), base_url="http://localhost") as client:
-        assert client.get("/api/state").status_code == 200
-        assert client.post("/api/halt", json={"halted": True},
-                           headers={"Origin": "https://example.com"}).status_code == 403
-        assert client.post("/api/orders", json={"symbol": "XAU/USD", "side": "BUY"}).status_code == 409
-        assert client.post("/api/orders", json={"symbol": SYMBOL, "side": "SHORT"}).status_code == 422
-        assert client.put("/api/settings", json={"usdt_capital": 500}).status_code == 200
-        assert client.get("/api/state").json()["accounts"][0]["cash"] == 500
-        at = time_ns() // 1_000_000
-        client.portal.call(client.app.state.engine.on_tick, Tick(SYMBOL, at, 100), at)
-        assert client.post("/api/orders", json={"symbol": SYMBOL, "side": "BUY"}).status_code == 202
+    async def run():
+        app = create_app(tmp_path / "api.db", live=False)
+        async with app.router.lifespan_context(app), httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://localhost"
+        ) as client:
+            assert (await client.get("/api/state")).status_code == 200
+            assert (await client.post("/api/halt", json={"halted": True},
+                                      headers={"Origin": "https://example.com"})).status_code == 403
+            assert (await client.post("/api/orders", json={"symbol": "XAU/USD", "side": "BUY"})).status_code == 409
+            assert (await client.post("/api/orders", json={"symbol": SYMBOL, "side": "SHORT"})).status_code == 422
+            assert (await client.put("/api/settings", json={"usdt_capital": 500})).status_code == 200
+            assert (await client.get("/api/state")).json()["accounts"][0]["cash"] == 500
+            at = now_ms()
+            app.state.engine.on_tick(Tick(SYMBOL, at, 100), at)
+            assert (await client.post("/api/orders", json={"symbol": SYMBOL, "side": "BUY"})).status_code == 202
+            assert (await client.post("/api/backtest", json={"symbol": SYMBOL})).status_code == 422
+
+    asyncio.run(run())
 

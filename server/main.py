@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .alpaca import ALPACA, alpaca_history, alpaca_session
@@ -18,6 +18,7 @@ from .book import Book
 from .engine import Engine, now_ms
 from .feeds import BINANCE, binance_history, binance_session, reconnect
 from .models import ASSETS, Settings
+from .research import compare, parse_csv
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
@@ -30,6 +31,12 @@ class Order(BaseModel):
 
 class Halt(BaseModel):
     halted: bool
+
+
+class Backtest(BaseModel):
+    symbol: str
+    test_pct: int = Field(30, ge=20, le=45)
+    csv: str | None = Field(None, max_length=2_000_000)
 
 
 def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = True) -> FastAPI:
@@ -101,6 +108,19 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
         return {"status": "queued"}
+
+    @app.post("/api/backtest")
+    async def backtest(request: Backtest):
+        asset = ASSETS.get(request.symbol)
+        if not asset or not asset.provider:
+            raise HTTPException(404, "Asset has no supported market data source.")
+        engine = app.state.engine
+        try:
+            historical = (await asyncio.to_thread(parse_csv, request.csv, now_ms()) if request.csv is not None
+                          else engine.book.bars(request.symbol, 20_000))
+            return await asyncio.to_thread(compare, historical, engine.settings, asset.currency, request.test_pct)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     if (ROOT / "web" / "dist").is_dir():
         app.mount("/", StaticFiles(directory=ROOT / "web" / "dist", html=True), name="web")

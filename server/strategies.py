@@ -39,8 +39,8 @@ def indicators(bars: list[Bar]) -> pd.DataFrame:
     return frame
 
 
-def decision(row: pd.Series, strategy: str) -> tuple[str, str]:
-    if row[["rsi", "adx", "atr", "macd_signal", "bb_mid", "momentum"]].isna().any():
+def decision(row, strategy: str) -> tuple[str, str]:
+    if not all(np.isfinite(value) for value in (row.rsi, row.adx, row.atr, row.macd_signal, row.bb_mid, row.momentum)):
         return "HOLD", "Warm-up"
     regime = "Trending" if row.adx >= 25 else "Ranging"
     if row.atr / row.close > 0.04:
