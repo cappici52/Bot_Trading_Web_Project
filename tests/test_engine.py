@@ -42,7 +42,7 @@ def test_binance_uses_only_fresh_trade_events(engine):
     assert engine.mark(SYMBOL, AT) is None
 
 
-def test_latency_costs_protective_exit_and_persistence(engine):
+def test_latency_costs_protective_exit_and_persistence(engine, tmp_path):
     engine.configure(Settings(usdt_capital=2000, latency_ms=250))
     market(engine)
     engine.queue(SYMBOL, "BUY", "Manual", AT)
@@ -53,6 +53,14 @@ def test_latency_costs_protective_exit_and_persistence(engine):
     assert fill["price"] == pytest.approx(102.051)
     assert fill["fee"] == pytest.approx(0.2)
     assert fill["friction"] > 0
+    reopened = Book(tmp_path / "paper.db")
+    try:
+        assert reopened.settings.usdt_capital == 2000
+        assert reopened.positions()[0]["entry"] == fill["price"]
+        assert reopened.accounts()[0]["cash"] == pytest.approx(1799.8)
+        assert reopened.fills() == engine.book.fills()
+    finally:
+        reopened.db.close()
     market(engine, 101, 300)
     market(engine, 98, 400)
     market(engine, 97, 650)
@@ -83,7 +91,8 @@ def test_risk_breaker_and_stale_other_position(engine):
     engine.queue(SYMBOL, "BUY", "Manual", AT)
     market(engine, offset=250)
     market(engine, offset=16_000, symbol="ETHUSDT")
-    engine.queue("ETHUSDT", "BUY", "Manual", AT + 16_000)
+    with pytest.raises(ValueError, match="No buying capacity"):
+        engine.queue("ETHUSDT", "BUY", "Manual", AT + 16_000)
     market(engine, offset=16_250, symbol="ETHUSDT")
     assert len(engine.book.fills()) == 1
     assert engine.snapshot(AT + 16_250)["accounts"][0]["equity"] is None
@@ -101,6 +110,17 @@ def test_closed_bar_runs_algorithm_and_skips_gapped_warmup(engine):
     later = Bar(AT + 81 * MINUTE, 100, 100, 100, 100, 2)
     engine.on_bar(SYMBOL, later, AT + 82 * MINUTE)
     assert engine.signals[SYMBOL]["regime"] == "Warm-up"
+
+
+def test_auto_signals_turn_into_paper_orders(engine, monkeypatch):
+    engine.configure(Settings(auto_trade=True, latency_ms=250))
+    actions = iter(["BUY", "HOLD", "SELL"])
+    monkeypatch.setattr("server.engine.latest", lambda bars, strategy: {"action": next(actions)})
+    for offset in (0, MINUTE, 2 * MINUTE):
+        market(engine, offset=offset)
+        engine.on_bar(SYMBOL, Bar(AT + offset - MINUTE, 100, 100, 100, 100, 2), AT + offset)
+        market(engine, offset=offset + 250)
+    assert [fill["side"] for fill in engine.book.fills()] == ["SELL", "BUY"]
 
 
 def test_api_local_controls_and_unavailable_asset(tmp_path):

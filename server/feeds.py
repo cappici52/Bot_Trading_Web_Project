@@ -36,7 +36,11 @@ def accept_bar(engine: Engine, symbol: str, bar: Bar, at: int):
 
 
 def parse_binance(engine: Engine, message: dict, at: int):
+    if not isinstance(message, dict):
+        return
     data = message.get("data", {})
+    if not isinstance(data, dict):
+        return
     symbol = data.get("s")
     if symbol not in BINANCE_SYMBOLS:
         return
@@ -55,13 +59,6 @@ async def binance_history(engine: Engine):
             at = now_ms()
             bars = [Bar(row[0], *map(float, row[1:6])) for row in response.json() if row[6] < at]
             engine.book.save_bars(symbol, [bar for bar in bars if valid_bar(bar)], historical=True)
-
-
-async def history_safely(load, provider: str):
-    try:
-        await load()
-    except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
-        log.warning("%s historical warm-up unavailable (%s)", provider, type(exc).__name__)
 
 
 def binance_streams() -> str:
@@ -90,12 +87,26 @@ async def reconnect(engine: Engine, provider: str, session, history):
     history_task = None
     next_history = 0
 
+    async def warm_up():
+        nonlocal next_history
+        try:
+            await history()
+        except httpx.HTTPStatusError as exc:
+            code = exc.response.status_code
+            log.warning("%s historical warm-up unavailable (HTTP %s)", provider, code)
+            if code in {418, 429}:
+                retry = exc.response.headers.get("Retry-After", "")
+                seconds = int(retry) if retry.isdecimal() else 900
+                next_history = max(next_history, now_ms() + seconds * 1000)
+        except (httpx.HTTPError, ValueError, TypeError, LookupError, AttributeError) as exc:
+            log.warning("%s historical warm-up unavailable (%s)", provider, type(exc).__name__)
+
     def ready():
         nonlocal delay, history_task, next_history
         delay = 2
         engine.status(provider, "Connected")
         if now_ms() >= next_history and (history_task is None or history_task.done()):
-            history_task = asyncio.create_task(history_safely(history, provider))
+            history_task = asyncio.create_task(warm_up())
             next_history = now_ms() + (300_000 if provider == BINANCE else 900_000)
 
     try:

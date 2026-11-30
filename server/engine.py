@@ -69,6 +69,8 @@ class Engine:
             account = next(row for row in self.book.accounts() if row["currency"] == ASSETS[symbol].currency)
             if account["risk_halted"]:
                 raise ValueError("New buys are blocked by the account drawdown limit.")
+            if self.buy_budget(account, at) <= 0:
+                raise ValueError("No buying capacity. Check available cash, live marks, and the exposure limit.")
         pending = self.intents.get(symbol)
         if pending and pending.expires >= at:
             if pending.side == side:
@@ -146,6 +148,16 @@ class Engine:
             self.book.db.execute("UPDATE accounts SET high_water=?,risk_halted=? WHERE currency=?",
                                  (high, blocked, currency))
 
+    def buy_budget(self, account: dict, at: int) -> float:
+        exposure = self.valuation(account["currency"], at)
+        if exposure is None:
+            return 0.0
+        cash = account["cash"]
+        equity = cash + exposure
+        fee_multiplier = 1 + self.settings.fee_bps / 10_000
+        room = equity * self.settings.max_exposure_pct / 100 - exposure
+        return min(equity * self.settings.allocation_pct / 100, cash / fee_multiplier, room)
+
     def execute(self, tick: Tick, intent: Intent, at: int):
         symbol, side = tick.symbol, intent.side
         currency = ASSETS[symbol].currency
@@ -156,14 +168,7 @@ class Engine:
             position = next((row for row in self.book.positions() if row["symbol"] == symbol), None)
             pnl = None
             if side == "BUY" and not position and not account["risk_halted"]:
-                exposure = self.valuation(currency, at)
-                if exposure is None:
-                    return
-                cash = account["cash"]
-                equity = cash + exposure
-                fee_multiplier = 1 + self.settings.fee_bps / 10_000
-                room = equity * self.settings.max_exposure_pct / 100 - exposure
-                budget = min(equity * self.settings.allocation_pct / 100, cash / fee_multiplier, room)
+                budget = self.buy_budget(account, at)
                 if budget <= 0:
                     return
                 quantity = budget / price

@@ -1,0 +1,102 @@
+export interface Settings {
+  usdt_capital: number
+  usd_capital: number
+  strategy: string
+  auto_trade: boolean
+  allocation_pct: number
+  max_exposure_pct: number
+  max_drawdown_pct: number
+  stop_loss_pct: number
+  take_profit_pct: number
+  trailing_stop_pct: number
+  fee_bps: number
+  spread_bps: number
+  slippage_bps: number
+  latency_ms: number
+}
+
+export interface Asset {
+  symbol: string
+  label: string
+  category: string
+  provider: string | null
+  currency: string
+  price: number | null
+  status: string
+  time: number | null
+  signal: { action: string; regime: string; bars: number; time: number; indicators: Record<string, number> } | null
+  pending: { side: string; reason: string; due: number; expires: number } | null
+}
+
+export interface Bar { time: number; open: number; high: number; low: number; close: number; volume: number }
+export interface Account {
+  currency: string
+  cash: number
+  equity: number | null
+  high_water: number
+  risk_halted: number
+}
+export interface Position { symbol: string; entry: number; quantity: number; mark: number | null; unrealized: number | null }
+export interface Fill {
+  id: number
+  symbol: string
+  side: string
+  time: number
+  price: number
+  quantity: number
+  fee: number
+  friction: number
+  pnl: number | null
+  reason: string
+}
+export interface State {
+  assets: Asset[]
+  accounts: Account[]
+  positions: Position[]
+  fills: Fill[]
+  settings: Settings
+  halted: boolean
+}
+export interface Metrics {
+  net_return_pct: number
+  max_drawdown_pct: number
+  sharpe_per_bar: number | null
+  costs: number
+  fills: number
+  ending_equity: number
+  open_position: boolean
+}
+export interface Research {
+  total_bars: number
+  test_bars: number
+  test_start: number
+  end: number
+  currency: string
+  results: { strategy: string; earlier: Metrics; out_of_sample: Metrics; score: number }[]
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    ...init,
+    headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
+    cache: 'no-store',
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    const detail = Array.isArray(body.detail)
+      ? body.detail.map((error: { loc: string[]; msg: string }) => `${error.loc.at(-1)}: ${error.msg}`).join('. ')
+      : body.detail
+    throw new Error(detail || `Request failed (${response.status})`)
+  }
+  return response.json() as Promise<T>
+}
+
+export const strategies: Record<string, string> = {
+  regime: 'Market regime', trend: 'Trend following', momentum: 'Momentum', reversion: 'Mean reversion',
+}
+
+export const format = (value: number | null | undefined, digits = 2) => value == null
+  ? '—'
+  : new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value)
+
+export const timestamp = (time: number) => new Date(time).toLocaleString()

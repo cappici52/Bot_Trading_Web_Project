@@ -1,0 +1,75 @@
+# Paper Desk
+
+Paper Desk is a local paper-trading terminal. The mandatory additional monthly operating cost is **$0**. It uses React, Vite, TypeScript, Tailwind CSS and TradingView Lightweight Charts for the dashboard, and FastAPI, SQLite, asyncio, Pandas and NumPy for market data, execution and research. All balances and fills are simulated in the local database. No broker order, paid service, cloud deployment, subscription upgrade, credit card, or AI API is required.
+
+## Install and start
+
+Install Node.js 22.12+ with npm, Python 3.12+ with pip and venv, and Git if cloning. Some Linux distributions package venv separately (for example, `python3-venv`). The first startup downloads the free dependencies. An internet connection is required for production market data.
+
+    git clone https://github.com/cappici52/Bot_Trading_Web_Project.git
+    cd Bot_Trading_Web_Project
+
+**Windows PowerShell**
+
+    powershell -ExecutionPolicy Bypass -File .\start.ps1
+
+**macOS and Linux**
+
+    sh ./start.sh
+
+Open [Paper Desk](http://127.0.0.1:8765) once the server starts. Closing the browser leaves the asyncio workers running. Keep the startup terminal and computer running. Ctrl+C stops the backend. Start one instance per database, and keep the listener on loopback. After pulling dependency changes, use `powershell -ExecutionPolicy Bypass -File .\start.ps1 -Setup` or `sh ./start.sh --setup`.
+
+## Market data
+
+| Market | Symbols | Production source | Access |
+| --- | --- | --- | --- |
+| Crypto spot | BTCUSDT, ETHUSDT, SOLUSDT | Binance public market-data WebSocket | No credentials |
+| US stocks and ETFs | AAPL, SPY | Alpaca Basic IEX market-data WebSocket | Optional free paper-account API keys |
+| Gold ETFs | GLD, IAU | Alpaca Basic IEX market-data WebSocket | Same Alpaca connection |
+| Spot gold and Thai stocks | XAU/USD, SET example PTT | No configured authorized free real-time feed | Unavailable |
+
+Binance uses one WebSocket with trade and closed one-minute candle streams. On startup and eligible reconnects it seeds up to 1,000 closed historical one-minute bars per symbol from Binance’s public market-data REST endpoint. Alpaca subscribes to trades and minute bars for four symbols over one IEX connection. IEX historical requests are capped at five pages per warm-up, at least one second apart, and warm-ups are spaced by at least 15 minutes. IEX is a single-exchange feed and can be sparse during quiet periods or outside its session. Historical data stays in the chart and strategy paths. The latest-trade readout, live marks, and fills require a fresh production WebSocket trade. An asset with no recent trade, no credentials, or a provider access restriction is unavailable.
+
+For **optional Alpaca IEX**, create a free Alpaca paper-only account, generate API keys in its dashboard, copy `.env.example` to `.env`, and set `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY`. Restart the backend. Keep the keys server-side and out of Git. Use only the Basic entitlement and where the provider permits use. No alternate feed or delayed-price fallback is configured. The platform uses these credentials only for market data.
+
+[Binance market-data documentation](https://developers.binance.com/docs/binance-spot-api-docs/faqs/market_data_only) · [Alpaca Basic market data](https://docs.alpaca.markets/us/docs/about-market-data-api) · [Alpaca paper-only accounts](https://docs.alpaca.markets/us/docs/paper-trading) · [Alpaca IEX WebSocket](https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data)
+
+## Paper trading
+
+1. Open **Markets** and select an asset with a fresh trade. Use **Buy** or **Sell** to place a local simulated order.
+2. In **Settings**, set the virtual USDT and USD capital, position size, risk limits and execution costs. Capital changes adjust unallocated cash. Stocks and gold ETFs share the USD book, while crypto uses USDT.
+3. Select a strategy and enable **Automatic paper orders** to allow the backend to act on BUY and SELL signals. HOLD never creates an order. New installs start with automatic orders disabled.
+4. Use **Portfolio** for valuations, open positions, and the latest 100 fills. The SQLite ledger retains all fills.
+5. Use **Emergency stop** to cancel queued orders and suspend all execution, including protective exits. Open positions remain in the ledger. **Resume trading** restores execution. The stop remains active across restarts until resumed.
+
+The simulator is long-only with one position per asset and no leverage. Orders wait for the configured latency and a fresh trade, then apply half the configured spread, adverse slippage, and a fee. The model assumes a complete fill at the adjusted price. It does not reproduce exchange queue priority, depth, or partial fills. A feed disconnect, stale order, settings change, or process restart discards pending orders. The live mark expires after 15 seconds. System clocks should be synchronized.
+
+Entries are constrained by unallocated cash, per-order allocation, combined exposure, and a persistent drawdown circuit breaker for each currency. The circuit breaker blocks new buys while allowing exits. Stop loss, take profit, and trailing stop watch fresh WebSocket trades while execution is enabled. They are exposed to gaps and feed interruptions. Accounts with an unpriced holding cannot accept new exposure until that holding has a fresh mark.
+
+Your settings, halt state, cash, positions, high-water marks, closed candles, and fills persist in `data/paper.sqlite3`. Stop the backend before copying the database or opening an alternate ledger. To start a clean simulation without deleting the existing ledger, set the `PAPER_DB` environment variable to another local database file before launch.
+
+## Historical backtests
+
+Open **Research**, choose an asset and the size of the chronological holdout, then click **Run comparison**. Use stored provider candles or optionally load an authorized historical CSV. Use the header `time,open,high,low,close,volume`, ascending UTC epoch milliseconds aligned to the minute, and at least 160 closed bars. The evaluator accepts at most 20,000 bars and a 2 MB CSV. CSV data is used only for that backtest and cannot enter the live execution engine.
+
+The four fixed rule sets combine EMA, RSI, MACD, Bollinger Bands, ATR, ADX, momentum, mean reversion, trend following and market regime detection. Earlier and holdout simulations start flat with identical settings. Feature warm-up uses preceding candles. The simulator evaluates signals and risk exits at the close and fills at the first eligible later open. Positive intraminute latency is rounded up to the next available minute boundary. Results expose net return after costs, max drawdown, per-bar unannualized Sharpe ratio, gross modeled costs, and fill count. Ending open positions are marked at the last close. Holdout score is `100 × per-bar Sharpe + net return (%) − max drawdown (%)`. A missing Sharpe contributes zero. Historical performance does not guarantee future results.
+
+## Run checks
+
+**Windows**
+
+    .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+    .\.venv\Scripts\python.exe -m pytest -q
+
+**macOS and Linux**
+
+    .venv/bin/python -m pip install -r requirements-dev.txt
+    .venv/bin/python -m pytest -q
+
+**Frontend type check and production build**
+
+    cd web
+    npm ci
+    npm run build
+
+The automated backend tests use isolated temporary databases and fixture messages. The API docs are available at [localhost](http://127.0.0.1:8765/docs) when the backend is running.
