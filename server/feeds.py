@@ -70,7 +70,7 @@ def binance_streams() -> str:
 
 async def binance_session(engine: Engine, ready):
     async with connect(f"{BINANCE_SOCKET}?streams={binance_streams()}", open_timeout=10,
-                       ping_interval=None, close_timeout=3) as socket:
+                       ping_interval=30, ping_timeout=15, close_timeout=3) as socket:
         ready()
         async for message in socket:
             try:

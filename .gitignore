@@ -5,6 +5,7 @@
 .npm-cache/
 __pycache__/
 .pytest_cache/
+.desk-test-*/
 data/
 node_modules/
 dist/

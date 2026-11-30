@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .alpaca import ALPACA, alpaca_history, alpaca_session
 from .book import Book
 from .engine import Engine, now_ms
 from .feeds import BINANCE, binance_history, binance_session, reconnect
@@ -42,6 +43,13 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
             workers.append(asyncio.create_task(reconnect(
                 engine, BINANCE, partial(binance_session, engine), partial(binance_history, engine)
             )))
+            key, secret = os.getenv("ALPACA_KEY_ID", "").strip(), os.getenv("ALPACA_SECRET_KEY", "").strip()
+            if key and secret:
+                engine.status(ALPACA, "Connecting")
+                workers.append(asyncio.create_task(reconnect(
+                    engine, ALPACA, partial(alpaca_session, engine, key=key, secret=secret),
+                    partial(alpaca_history, engine, key, secret)
+                )))
         try:
             yield
         finally:
