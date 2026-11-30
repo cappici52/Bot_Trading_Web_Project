@@ -14,12 +14,16 @@
   --muted: #a2b3b7;
   --mint: #75ebc0;
   --red: #f19aa0;
+  --scrollbar-thumb: #537075;
   color: var(--text);
   background: var(--bg);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 
+:root:lang(th) { font-family: "Leelawadee UI", "Noto Sans Thai", Tahoma, system-ui, sans-serif; line-height: 1.55; }
+* { scrollbar-color: var(--scrollbar-thumb) var(--surface); }
+@media (forced-colors: active) { * { scrollbar-color: auto; } }
 body { margin: 0; min-width: 320px; }
 button:not(:disabled) { cursor: pointer; }
 button:disabled { opacity: .5; }
@@ -109,13 +113,22 @@ tbody tr:last-child td { border-bottom: 0; }
 .settings-layout { display: grid; gap: 15px; max-width: 880px; }
 .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .field { display: grid; gap: 6px; color: var(--muted); font-size: .88rem; }
-.field input, .field select { width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid #35474e; border-radius: 6px; background: #0f171a; color: var(--text); }
+.field input:not([type="file"]), .field select { width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid #35474e; border-radius: 6px; background: #0f171a; color: var(--text); }
 .field select { appearance: none; padding-right: 27px; background-image: linear-gradient(45deg, transparent 50%, #a2b3b7 50%), linear-gradient(135deg, #a2b3b7 50%, transparent 50%); background-position: calc(100% - 15px) 17px, calc(100% - 10px) 17px; background-size: 5px 5px; background-repeat: no-repeat; }
 .check-field { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .88rem; }
 .check-field input { accent-color: var(--mint); }
 .segmented { display: flex; gap: 4px; }
 .segmented button { color: var(--muted); padding: 5px 8px; font-size: .84rem; border-radius: 5px; }
 .segmented button.selected { background: #1a352e; color: var(--mint); }
+.segmented button:not(.selected):hover { background: var(--raised); color: var(--text); }
+.language-switch { flex: none; border: 1px solid var(--line); border-radius: 7px; padding: 2px; }
+.language-switch button { min-height: 32px; }
+.header-actions .emergency { white-space: nowrap; }
+.csv-picker { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.csv-button { cursor: pointer; flex: none; }
+.csv-picker input:focus-visible + .csv-button { outline: 2px solid var(--mint); outline-offset: 2px; }
+.csv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.form-grid:disabled .csv-button { opacity: .5; cursor: default; }
 
 @media (max-width: 1180px) {
   .app { grid-template-columns: 166px minmax(0, 1fr); }
@@ -145,4 +158,8 @@ tbody tr:last-child td { border-bottom: 0; }
   .watch-group { display: grid; grid-template-columns: 1fr 1fr; }
   .watch-group h3 { grid-column: 1 / -1; }
   .form-grid { grid-template-columns: 1fr; }
+}
+
+@media (min-width: 521px) and (max-width: 950px) {
+  .csv-picker { flex-wrap: wrap; }
 }

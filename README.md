@@ -1,5 +1,7 @@
 # Paper Desk
 
+[คู่มือภาษาไทย](README.th.md)
+
 Paper Desk is a local paper-trading terminal. The mandatory additional monthly operating cost is **$0**. It uses React, Vite, TypeScript, Tailwind CSS and TradingView Lightweight Charts for the dashboard, and FastAPI, SQLite, asyncio, Pandas and NumPy for market data, execution and research. All balances and fills are simulated in the local database. No broker order, paid service, cloud deployment, subscription upgrade, credit card, or AI API is required.
 
 ## Install and start

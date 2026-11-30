@@ -4,8 +4,10 @@ import {
   type IChartApi, type IPriceLine, type ISeriesApi, type UTCTimestamp,
 } from 'lightweight-charts'
 import type { Bar } from './api'
+import { useLocale } from './locale'
 
 export function MarketChart({ bars, symbol, mark }: { bars: Bar[]; symbol: string; mark: number | null }) {
+  const { locale, t } = useLocale()
   const container = useRef<HTMLDivElement>(null)
   const chart = useRef<IChartApi | null>(null)
   const candles = useRef<ISeriesApi<'Candlestick'> | null>(null)
@@ -43,6 +45,10 @@ export function MarketChart({ bars, symbol, mark }: { bars: Bar[]; symbol: strin
   }, [])
 
   useEffect(() => {
+    chart.current?.applyOptions({ localization: { locale } })
+  }, [locale])
+
+  useEffect(() => {
     candles.current?.setData(bars.map(bar => ({ ...bar, time: (bar.time / 1000) as UTCTimestamp })))
     volume.current?.setData(bars.map(bar => ({
       time: (bar.time / 1000) as UTCTimestamp, value: bar.volume,
@@ -61,14 +67,14 @@ export function MarketChart({ bars, symbol, mark }: { bars: Bar[]; symbol: strin
       series.removePriceLine(priceLine.current)
       priceLine.current = null
     } else if (mark !== null) {
-      if (priceLine.current) priceLine.current.applyOptions({ price: mark })
+      if (priceLine.current) priceLine.current.applyOptions({ price: mark, title: t('Live') })
       else priceLine.current = series.createPriceLine({ price: mark, color: '#62e8bb',
-        lineWidth: 1, lineStyle: LineStyle.SparseDotted, axisLabelVisible: true, title: 'Live' })
+        lineWidth: 1, lineStyle: LineStyle.SparseDotted, axisLabelVisible: true, title: t('Live') })
     }
-  }, [mark, symbol])
+  }, [mark, symbol, t])
 
   return <div className="chart-area">
     <div ref={container} className="h-full w-full" />
-    {!bars.length && <div className="chart-empty">No historical candles for {symbol}</div>}
+    {!bars.length && <div className="chart-empty">{t('No historical candles for {symbol}', { symbol })}</div>}
   </div>
 }

@@ -94,9 +94,3 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 export const strategies: Record<string, string> = {
   regime: 'Market regime', trend: 'Trend following', momentum: 'Momentum', reversion: 'Mean reversion',
 }
-
-export const format = (value: number | null | undefined, digits = 2) => value == null
-  ? '—'
-  : new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value)
-
-export const timestamp = (time: number) => new Date(time).toLocaleString()
