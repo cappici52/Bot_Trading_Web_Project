@@ -1,0 +1,214 @@
+from dataclasses import asdict, dataclass
+from time import time_ns
+
+from .book import Book
+from .models import ASSETS, MINUTE, Bar, Tick
+from .strategies import latest
+
+FRESH_MS = 15_000
+CLOCK_SKEW_MS = 10_000
+
+
+def now_ms() -> int:
+    return time_ns() // 1_000_000
+
+
+@dataclass(frozen=True)
+class Intent:
+    side: str
+    reason: str
+    due: int
+    expires: int
+
+
+class Engine:
+    def __init__(self, book: Book):
+        self.book = book
+        self.settings = book.settings
+        self.halted = book.halted
+        self.ticks: dict[str, Tick] = {}
+        self.feeds = {"Binance": "Connecting", "Alpaca IEX": "Credentials required"}
+        self.signals: dict[str, dict] = {}
+        self.intents: dict[str, Intent] = {}
+        self.last_closed: dict[str, int] = {}
+
+    def status(self, provider: str, status: str):
+        self.feeds[provider] = status
+        if status != "Connected":
+            for symbol, asset in ASSETS.items():
+                if asset.provider == provider:
+                    self.ticks.pop(symbol, None)
+                    self.intents.pop(symbol, None)
+
+    def mark(self, symbol: str, at: int) -> Tick | None:
+        tick = self.ticks.get(symbol)
+        if tick and -CLOCK_SKEW_MS <= at - tick.time <= FRESH_MS:
+            return tick
+        return None
+
+    def configure(self, settings):
+        self.book.configure(settings)
+        self.settings = settings
+        self.intents.clear()
+        self.signals.clear()
+
+    def halt(self, value: bool):
+        self.book.set_halt(value)
+        self.halted = value
+        self.intents.clear()
+
+    def queue(self, symbol: str, side: str, reason: str, at: int):
+        if self.halted:
+            raise ValueError("Emergency stop is active.")
+        if not self.mark(symbol, at):
+            raise ValueError("No fresh real-time trade for this asset.")
+        position = next((row for row in self.book.positions() if row["symbol"] == symbol), None)
+        if (side == "BUY" and position) or (side == "SELL" and not position):
+            raise ValueError("Order requires an empty position for BUY or an open position for SELL.")
+        if side == "BUY":
+            account = next(row for row in self.book.accounts() if row["currency"] == ASSETS[symbol].currency)
+            if account["risk_halted"]:
+                raise ValueError("New buys are blocked by the account drawdown limit.")
+        pending = self.intents.get(symbol)
+        if pending and pending.expires >= at:
+            if pending.side == side:
+                return
+            raise ValueError("A conflicting simulated order is already queued.")
+        due = at + self.settings.latency_ms
+        self.intents[symbol] = Intent(side, reason, due, due + FRESH_MS)
+
+    def on_bar(self, symbol: str, bar: Bar, at: int):
+        self.book.save_bars(symbol, [bar])
+        if bar.time <= self.last_closed.get(symbol, 0) or not -CLOCK_SKEW_MS <= at - (bar.time + MINUTE) <= 90_000:
+            return
+        self.last_closed[symbol] = bar.time
+        bars = self.book.bars(symbol, 500, bar.time + MINUTE)
+        # Binance has continuous trading. A missing candle invalidates earlier warm-up bars.
+        if ASSETS[symbol].provider == "Binance":
+            start = 0
+            for index in range(1, len(bars)):
+                if bars[index].time - bars[index - 1].time != MINUTE:
+                    start = index
+            bars = bars[start:]
+        signal = latest(bars, self.settings.strategy)
+        self.signals[symbol] = dict(signal, time=bar.time)
+        if self.settings.auto_trade and signal["action"] != "HOLD":
+            try:
+                self.queue(symbol, signal["action"], self.settings.strategy, at)
+            except ValueError:
+                pass
+
+    def on_tick(self, tick: Tick, at: int):
+        previous = self.ticks.get(tick.symbol)
+        if not -CLOCK_SKEW_MS <= at - tick.time <= FRESH_MS or (previous and tick.time < previous.time):
+            return
+        self.ticks[tick.symbol] = tick
+        positions = self.book.positions()
+        position = next((row for row in positions if row["symbol"] == tick.symbol), None)
+        if position:
+            with self.book.db:
+                self.book.db.execute("UPDATE positions SET peak=? WHERE symbol=? AND peak<?",
+                                     (tick.price, tick.symbol, tick.price))
+            reason = self.settings.exit_reason(tick.price, position["entry"], max(position["peak"], tick.price))
+            if reason and not self.halted:
+                self.queue(tick.symbol, "SELL", reason, at)
+        intent = self.intents.get(tick.symbol)
+        if not self.halted and intent and at >= intent.due:
+            if at > intent.expires:
+                self.intents.pop(tick.symbol)
+            elif tick.time >= intent.due:
+                self.intents.pop(tick.symbol)
+                self.execute(tick, intent, at)
+        if positions:
+            with self.book.db:
+                self.update_risk(ASSETS[tick.symbol].currency, at)
+
+    def valuation(self, currency: str, at: int) -> float | None:
+        value = 0.0
+        for position in self.book.positions():
+            symbol = position["symbol"]
+            if ASSETS[symbol].currency == currency:
+                tick = self.mark(symbol, at)
+                if not tick:
+                    return None
+                value += position["quantity"] * tick.price
+        return value
+
+    def update_risk(self, currency: str, at: int):
+        exposure = self.valuation(currency, at)
+        if exposure is None:
+            return
+        account = next(row for row in self.book.accounts() if row["currency"] == currency)
+        equity = account["cash"] + exposure
+        high = max(account["high_water"], equity)
+        blocked = account["risk_halted"] or equity <= high * (1 - self.settings.max_drawdown_pct / 100)
+        if high != account["high_water"] or blocked != account["risk_halted"]:
+            self.book.db.execute("UPDATE accounts SET high_water=?,risk_halted=? WHERE currency=?",
+                                 (high, blocked, currency))
+
+    def execute(self, tick: Tick, intent: Intent, at: int):
+        symbol, side = tick.symbol, intent.side
+        currency = ASSETS[symbol].currency
+        price = self.settings.fill_price(tick.price, side)
+        with self.book.transaction():
+            self.update_risk(currency, at)
+            account = next(row for row in self.book.accounts() if row["currency"] == currency)
+            position = next((row for row in self.book.positions() if row["symbol"] == symbol), None)
+            pnl = None
+            if side == "BUY" and not position and not account["risk_halted"]:
+                exposure = self.valuation(currency, at)
+                if exposure is None:
+                    return
+                cash = account["cash"]
+                equity = cash + exposure
+                fee_multiplier = 1 + self.settings.fee_bps / 10_000
+                room = equity * self.settings.max_exposure_pct / 100 - exposure
+                budget = min(equity * self.settings.allocation_pct / 100, cash / fee_multiplier, room)
+                if budget <= 0:
+                    return
+                quantity = budget / price
+                fee = self.settings.fee(budget)
+                cash_change = -budget - fee
+                self.book.db.execute("INSERT INTO positions VALUES (?,?,?,?,?)",
+                                     (symbol, quantity, price, fee, tick.price))
+            elif side == "SELL" and position:
+                quantity = position["quantity"]
+                notional = quantity * price
+                fee = self.settings.fee(notional)
+                cash_change = notional - fee
+                pnl = cash_change - quantity * position["entry"] - position["entry_fee"]
+                self.book.db.execute("DELETE FROM positions WHERE symbol=?", (symbol,))
+            else:
+                return
+            friction = abs(price - tick.price) * quantity
+            self.book.db.execute("UPDATE accounts SET cash=max(0,cash+?) WHERE currency=?",
+                                 (cash_change, currency))
+            self.book.db.execute(
+                "INSERT INTO fills(symbol,time,side,quantity,price,fee,friction,pnl,reason) VALUES (?,?,?,?,?,?,?,?,?)",
+                (symbol, tick.time, side, quantity, price, fee, friction, pnl, intent.reason),
+            )
+            self.update_risk(currency, at)
+
+    def snapshot(self, at: int) -> dict:
+        assets = []
+        for symbol, asset in ASSETS.items():
+            tick = self.mark(symbol, at)
+            status = self.feeds.get(asset.provider, "No authorized free real-time feed")
+            intent = self.intents.get(symbol)
+            assets.append(dict(asdict(asset), price=tick.price if tick else None,
+                               time=tick.time if tick else None,
+                               status="Live" if tick else "No recent trades" if status == "Connected" else status,
+                               signal=self.signals.get(symbol) if tick else None,
+                               pending=asdict(intent) if intent and at <= intent.expires else None))
+        accounts = self.book.accounts()
+        for account in accounts:
+            value = self.valuation(account["currency"], at)
+            account["equity"] = account["cash"] + value if value is not None else None
+        positions = self.book.positions()
+        for position in positions:
+            mark = self.mark(position["symbol"], at)
+            position["mark"] = mark.price if mark else None
+            position["unrealized"] = ((mark.price - position["entry"]) * position["quantity"] -
+                                      position["entry_fee"]) if mark else None
+        return {"assets": assets, "accounts": accounts, "positions": positions,
+                "fills": self.book.fills(), "halted": self.halted, "settings": self.settings.model_dump()}
