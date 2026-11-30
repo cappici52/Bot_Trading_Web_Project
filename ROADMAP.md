@@ -30,3 +30,8 @@
 - `python -m pytest -q` passed 20 tests with one live smoke skipped. The frontend build passed.
 - `PAPER_LIVE_SMOKE=1 python -m pytest tests/live/test_binance.py -q` completed a paper BUY and SELL from fresh bid/ask in an isolated ledger.
 - The paper ledger stores eight decimal places as integers. It copies the legacy ledger once, creates a sibling backup for an existing database, and cancels pending orders on restart. Limit execution requires a crossed limit and consumes at most 10% of displayed size per quote. Slippage is applied to bid/ask without adding a second spread.
+
+## Phase 4 verification
+
+- The technical baseline evaluates completed 1h, 4h and 1d candles, adds EMA 20/50/200 and volume features, and persists decisions by venue, timeframe, strategy and version. The dashboard shows the hourly baseline; 4h and daily decisions are available from the signals API.
+- The deterministic suite checks prefix invariance, gap and stale-data HOLD behavior, and signal deduplication. The swing baseline does not submit orders in this milestone.

@@ -1,8 +1,10 @@
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from time import time_ns
 
 from .book import Book
-from .market_data.types import Quote
+from .decisions import SWING_TIMEFRAMES, VERSION, Decisions, swing_signal
+from .market_data.types import INTERVALS, Quote
 from .models import ASSETS, MINUTE, Bar, Tick
 from .paper.ledger import PaperLedger
 from .strategies import latest
@@ -39,6 +41,8 @@ class Engine:
         self.instrument_rules: dict[str, dict] = {}
         self.candles_closed: dict[tuple[str, str], int] = {}
         self.paper = PaperLedger(self) if production else None
+        self.decisions = Decisions(book) if production else None
+        self.swing_seen: dict[tuple[str, str], int] = {}
 
     def status(self, provider: str, status: str):
         self.feeds[provider] = status
@@ -49,6 +53,9 @@ class Engine:
                     self.quotes.pop(symbol, None)
                     self.sessions.pop(symbol, None)
                     self.intents.pop(symbol, None)
+                    self.signals.pop(symbol, None)
+                    for timeframe in SWING_TIMEFRAMES:
+                        self.swing_seen.pop((symbol, timeframe), None)
 
     def quote(self, symbol: str, at: int) -> Quote | None:
         quote = self.quotes.get(symbol)
@@ -59,7 +66,34 @@ class Engine:
     def on_quote(self, quote: Quote, at: int | None = None):
         self.quotes[quote.symbol] = quote
         if self.paper:
-            self.paper.on_quote(quote, now_ms() if at is None else at)
+            at = now_ms() if at is None else at
+            self.paper.on_quote(quote, at)
+            if self.quote(quote.symbol, at):
+                for timeframe in SWING_TIMEFRAMES:
+                    closed = self.candles_closed.get((quote.symbol, timeframe))
+                    if closed is not None:
+                        self.evaluate_swing(quote.symbol, timeframe, closed, at)
+
+    def evaluate_swing(self, symbol, timeframe, closed, at):
+        key = symbol, timeframe
+        if not self.decisions or self.swing_seen.get(key) == closed:
+            return
+        source = ASSETS[symbol].provider
+        duration = INTERVALS[timeframe]
+        bars = self.book.market_bars(source, symbol, timeframe, 250, closed + duration)
+        quality = "OK" if self.quote(symbol, at) and bars and bars[-1].time == closed else "STALE"
+        action, regime, reasons, features = swing_signal(bars, self.settings.strategy, timeframe, quality)
+        payload = {"symbol": symbol, "asset_class": ASSETS[symbol].category,
+                   "timestamp": datetime.fromtimestamp((closed + duration) / 1000, UTC).isoformat(),
+                   "recorded_at": at, "time": closed, "timeframe": timeframe,
+                   "action": action, "regime": regime, "bars": len(bars), "model_version": VERSION,
+                   "signal_reasons": reasons, "technical_features": features, "indicators": features,
+                   "ml_score": None, "news_summary_status": "UNAVAILABLE",
+                   "risk_checks": {"passed": False, "reasons": ["Signal only"]}, "data_quality": quality}
+        self.decisions.store(source, payload, self.settings.strategy)
+        self.swing_seen[key] = closed
+        if timeframe == "1h":
+            self.signals[symbol] = payload
 
     def mark(self, symbol: str, at: int) -> Tick | None:
         if self.production:
@@ -78,6 +112,7 @@ class Engine:
         self.settings = settings
         self.intents.clear()
         self.signals.clear()
+        self.swing_seen.clear()
 
     def halt(self, value: bool):
         if value and self.paper:

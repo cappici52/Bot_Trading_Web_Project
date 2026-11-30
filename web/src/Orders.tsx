@@ -47,9 +47,11 @@ export function Orders({ asset, state, busy, submit, cancel }: {
       <div className="signal-title"><strong>{t(strategies[config.strategy])}</strong><span className={`tag ${signal?.action === 'BUY' ? 'tag-live' : ''}`}>{t(signal?.action ?? 'Waiting')}</span></div>
       <div className="data-line"><span>{t('Market regime')}</span><strong>{signal ? t(signal.regime) : '—'}</strong></div>
       <div className="data-line"><span>RSI / ADX</span><strong>{format(signal?.indicators.rsi, 1)} / {format(signal?.indicators.adx, 1)}</strong></div>
-      <div className="data-line"><span>EMA 12 / 26</span><strong>{format(signal?.indicators.ema_fast)} / {format(signal?.indicators.ema_slow)}</strong></div>
+      <div className="data-line"><span>EMA 20 / 50 / 200</span><strong>{format(signal?.indicators.ema_20)} / {format(signal?.indicators.ema_50)} / {format(signal?.indicators.ema_200)}</strong></div>
       <div className="data-line"><span>MACD / ATR</span><strong>{format(signal?.indicators.macd)} / {format(signal?.indicators.atr)}</strong></div>
-      <p className="hint mt-4 flex items-start gap-2"><CircleHelp size={15} className="shrink-0" />{t('Signals use closed one-minute candles.')}</p>
+      {signal?.model_version && <div className="data-line"><span>{t('Model version')}</span><strong>{signal.model_version}</strong></div>}
+      {signal?.signal_reasons?.map(reason => <p className="hint mt-2" key={reason}>{t(reason)}</p>)}
+      <p className="hint mt-4 flex items-start gap-2"><CircleHelp size={15} className="shrink-0" />{t('Signals use completed swing candles ({timeframe}).', { timeframe: signal?.timeframe ?? '1h' })}</p>
     </div>
   </aside>
 }

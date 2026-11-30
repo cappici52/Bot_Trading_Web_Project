@@ -83,6 +83,11 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         return StreamingResponse(desk_events(app.state.engine, request.is_disconnected),
                                  media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
+    @app.get("/api/signals")
+    async def signals(limit: int = Query(50, ge=1, le=1000)):
+        decisions = app.state.engine.decisions
+        return decisions.recent(limit) if decisions else []
+
     @app.get("/api/bars")
     async def bars(symbol: str, limit: int = Query(300, ge=1, le=1000),
                    timeframe: Literal["1m", "1h", "4h", "1d"] = "1m"):

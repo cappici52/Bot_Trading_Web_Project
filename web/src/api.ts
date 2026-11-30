@@ -30,7 +30,8 @@ export interface Asset {
   data_age_ms: number | null
   last_candle: number | null
   entitlement: string
-  signal: { action: string; regime: string; bars: number; time: number; indicators: Record<string, number> } | null
+  signal: { action: string; regime: string; bars: number; time: number; indicators: Record<string, number>;
+    timeframe?: string; model_version?: string; signal_reasons?: string[]; ml_score?: number | null } | null
   pending: { id?: number; side: string; reason: string; status?: string } | null
 }
 
