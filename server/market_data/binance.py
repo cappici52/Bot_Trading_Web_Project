@@ -66,7 +66,7 @@ class OrderBook:
         if not -1_000 <= venue_at - timestamp <= QUOTE_TTL_MS:
             raise RecoveryRequired("Depth event timestamp is stale or outside the clock tolerance")
         return Quote(event["s"], SOURCE, VENUE, "USDT", timestamp, received_at,
-                     final, bid, self.bids[bid], ask, self.asks[ask])
+                     final, bid, self.bids[bid], ask, self.asks[ask], venue_at - received_at)
 
 
 async def get(client, path, **params):

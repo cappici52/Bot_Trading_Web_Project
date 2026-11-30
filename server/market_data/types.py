@@ -18,6 +18,7 @@ class Quote:
     bid_size: Decimal
     ask: Decimal
     ask_size: Decimal
+    clock_offset_ms: int = 0
 
     def current(self, now: int) -> bool:
         return 0 <= now - self.received_at <= QUOTE_TTL_MS

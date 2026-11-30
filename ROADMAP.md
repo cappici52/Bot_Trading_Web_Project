@@ -24,3 +24,9 @@
 
 - `python -m pytest -q` passed 17 tests with one optional live smoke skipped. `npm run build` and the strict frontend audit passed.
 - Verified live bid/ask and timestamps in the browser on an isolated loopback server. The timestamp advanced in the same tab and the UI labels switched between Thai and English.
+
+## Phase 3 verification
+
+- `python -m pytest -q` passed 20 tests with one live smoke skipped. The frontend build passed.
+- `PAPER_LIVE_SMOKE=1 python -m pytest tests/live/test_binance.py -q` completed a paper BUY and SELL from fresh bid/ask in an isolated ledger.
+- The paper ledger stores eight decimal places as integers. It copies the legacy ledger once, creates a sibling backup for an existing database, and cancels pending orders on restart. Limit execution requires a crossed limit and consumes at most 10% of displayed size per quote. Slippage is applied to bid/ask without adding a second spread.

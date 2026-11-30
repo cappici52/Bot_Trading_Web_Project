@@ -55,3 +55,21 @@ export function Fills({ state }: { state: State }) {
     </div> : <p className="empty">{t('No fills yet. Filled orders will appear here.')}</p>}
   </section>
 }
+
+export function OrderHistory({ state }: { state: State }) {
+  const { t, format, timestamp } = useLocale()
+  const orders = state.orders ?? []
+  return <section className="panel">
+    <div className="panel-heading"><h2>{t('Paper order history')}</h2></div>
+    {orders.length ? <div className="table-scroll">
+      <table><thead><tr>{['Time', 'Asset', 'Side', 'Order type', 'Quantity', 'Remaining', 'Limit price', 'Status', 'Reason']
+        .map(label => <th scope="col" key={label}>{t(label)}</th>)}</tr></thead>
+        <tbody>{orders.map(order => <tr key={order.id}>
+          <td>{timestamp(order.created_at)}</td><td>{order.symbol}</td><td>{t(order.side)}</td><td>{t(order.kind)}</td>
+          <td>{format(order.quantity, 8)}</td><td>{format(order.remaining, 8)}</td><td>{format(order.limit_price, 8)}</td>
+          <td>{t(order.status)}</td><td>{order.terminal_reason ? t(order.terminal_reason) : '—'}</td>
+        </tr>)}</tbody>
+      </table>
+    </div> : <p className="empty">{t('No paper orders yet.')}</p>}
+  </section>
+}

@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS market_candles (
 class Book:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
+        self.path = path
+        self.existed = path.is_file()
         self.db = sqlite3.connect(path)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode = WAL")

@@ -1,27 +1,43 @@
 import { Activity, CircleHelp, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
 import { type Asset, type State, strategies } from './api'
 import { useLocale } from './locale'
 
-export function Orders({ asset, state, busy, submit }: {
-  asset: Asset; state: State; busy: boolean; submit: (side: 'BUY' | 'SELL') => void
+export function Orders({ asset, state, busy, submit, cancel }: {
+  asset: Asset; state: State; busy: boolean
+  submit: (side: 'BUY' | 'SELL', kind: 'MARKET' | 'LIMIT', limit: string | null) => void
+  cancel: (id: number) => void
 }) {
   const { t, format, status } = useLocale()
+  const [kind, setKind] = useState<'MARKET' | 'LIMIT'>('MARKET')
+  const [limit, setLimit] = useState('')
   const account = state.accounts.find(row => row.currency === asset.currency)
   const position = state.positions.find(row => row.symbol === asset.symbol)
   const config = state.settings
   const signal = asset.signal
-  const blocked = asset.price === null || state.halted || !state.execution_enabled || busy || !!asset.pending
+  const blocked = asset.price === null || state.halted || !state.execution_enabled || busy || !!asset.pending ||
+    (kind === 'LIMIT' && (!Number.isFinite(Number(limit)) || Number(limit) <= 0))
+  const submitSide = (side: 'BUY' | 'SELL') => submit(side, kind, kind === 'LIMIT' ? limit : null)
   return <aside className="panel trade-panel">
     <div className="panel-heading"><Activity size={17} /><h2>{t('Paper order')}</h2></div>
     <div className="panel-pad">
-      <div className="data-line"><span>{t('Available cash')}</span><strong>{format(account?.cash)} {account?.currency}</strong></div>
+      <div className="data-line"><span>{t('Available cash')}</span><strong>{format(account?.available ?? account?.cash)} {account?.currency}</strong></div>
       <div className="data-line"><span>{t('Order allocation')}</span><strong>{t('{value}% of equity', { value: config.allocation_pct })}</strong></div>
       <div className="data-line"><span>{t('Simulated fee')}</span><strong>{config.fee_bps} bps</strong></div>
-      <div className="grid grid-cols-2 gap-2 pt-4">
-        <button className="button button-buy" disabled={blocked || !!position || !!account?.risk_halted} onClick={() => submit('BUY')}>{t('Buy')}</button>
-        <button className="button button-sell" disabled={blocked || !position} onClick={() => submit('SELL')}>{t('Sell')}</button>
+      <div className="segmented mt-3" role="group" aria-label={t('Order type')}>
+        {(['MARKET', 'LIMIT'] as const).map(option => <button key={option} aria-pressed={kind === option}
+          className={kind === option ? 'selected' : ''} onClick={() => setKind(option)}>{t(option)}</button>)}
       </div>
-      <p className="hint mt-3" aria-live="polite">{asset.pending ? t('{side} queued. Waiting for a fresh trade.', { side: t(asset.pending.side) }) :
+      {kind === 'LIMIT' && <label className="field mt-2">{t('Limit price')}
+        <input type="number" min="0" step="any" value={limit} onChange={event => setLimit(event.target.value)} />
+      </label>}
+      <div className="grid grid-cols-2 gap-2 pt-3">
+        <button className="button button-buy" disabled={blocked || !!position || !!account?.risk_halted} onClick={() => submitSide('BUY')}>{t('Buy')}</button>
+        <button className="button button-sell" disabled={blocked || !position} onClick={() => submitSide('SELL')}>{t('Sell')}</button>
+      </div>
+      {asset.pending?.id != null && <button className="button outline mt-2" disabled={busy}
+        onClick={() => cancel(asset.pending!.id!)}>{t('Cancel order')}</button>}
+      <p className="hint mt-3" aria-live="polite">{asset.pending ? t('{side} queued. Waiting for an eligible quote.', { side: t(asset.pending.side) }) :
         state.halted ? t('Emergency stop is active.') : !state.execution_enabled ? t('Paper execution is paused.') :
         asset.price === null ? status(asset.status) :
         t(account?.risk_halted ? 'Account drawdown limit reached.' : 'Orders settle in your local simulated portfolio.')}</p>

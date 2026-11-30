@@ -5,7 +5,7 @@ import { api, type Bar, type Settings, type State } from './api'
 import { LocaleProvider, useLocale } from './locale'
 import { MarketChart } from './MarketChart'
 import { Orders } from './Orders'
-import { AccountCards, Fills, Positions } from './Portfolio'
+import { AccountCards, Fills, OrderHistory, Positions } from './Portfolio'
 import { ResearchPage } from './Research'
 import { SettingsPage } from './Settings'
 import './style.css'
@@ -158,12 +158,14 @@ function App() {
               <MarketChart symbol={symbol} mark={selected.price} bars={history?.symbol === symbol ? history.bars : []} />
               <div className="chart-footer hint"><span>{t('Live line shows the current bid')}</span><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™ © 2025 TradingView, Inc.</a></div>
             </section>
-            <Orders asset={selected} state={state} busy={busy}
-              submit={side => void mutate('/orders', 'POST', { symbol, side }, '{side} paper order accepted.', side)} />
+            <Orders key={symbol} asset={selected} state={state} busy={busy}
+              submit={(side, kind, limit_price) => void mutate('/paper/orders', 'POST',
+                { symbol, side, kind, limit_price, request_key: crypto.randomUUID() }, '{side} paper order accepted.', side)}
+              cancel={id => void mutate(`/paper/orders/${id}/cancel`, 'POST', {}, 'Paper order cancelled.')} />
           </div>
           <Positions state={state} />
         </>}
-        {tab === 'Portfolio' && <><Positions state={state} /><Fills state={state} /></>}
+        {tab === 'Portfolio' && <><Positions state={state} /><OrderHistory state={state} /><Fills state={state} /></>}
         {tab === 'Research' && <ResearchPage assets={state.assets} initial={symbol} />}
         {tab === 'Settings' && <SettingsPage settings={state.settings} busy={busy}
           save={(next: Settings) => mutate('/settings', 'PUT', next, 'Settings saved locally.')} />}

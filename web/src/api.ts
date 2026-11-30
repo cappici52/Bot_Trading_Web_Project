@@ -31,13 +31,14 @@ export interface Asset {
   last_candle: number | null
   entitlement: string
   signal: { action: string; regime: string; bars: number; time: number; indicators: Record<string, number> } | null
-  pending: { side: string; reason: string; due: number; expires: number } | null
+  pending: { id?: number; side: string; reason: string; status?: string } | null
 }
 
 export interface Bar { time: number; open: number; high: number; low: number; close: number; volume: number }
 export interface Account {
   currency: string
   cash: number
+  available?: number
   equity: number | null
   high_water: number
   risk_halted: number
@@ -60,9 +61,23 @@ export interface State {
   accounts: Account[]
   positions: Position[]
   fills: Fill[]
+  orders?: PaperOrder[]
   settings: Settings
   halted: boolean
   execution_enabled: boolean
+}
+
+export interface PaperOrder {
+  id: number
+  symbol: string
+  side: string
+  kind: string
+  quantity: number
+  remaining: number
+  limit_price: number | null
+  status: string
+  terminal_reason: string | null
+  created_at: number
 }
 export interface Metrics {
   net_return_pct: number

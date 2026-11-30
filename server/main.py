@@ -2,6 +2,7 @@ import asyncio
 import os
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
@@ -26,6 +27,13 @@ load_dotenv(ROOT / ".env")
 class Order(BaseModel):
     symbol: str
     side: Literal["BUY", "SELL"]
+
+
+class PaperOrder(Order):
+    kind: Literal["MARKET", "LIMIT"] = "MARKET"
+    quantity: Decimal | None = Field(None, gt=0, le=1e9, decimal_places=8)
+    limit_price: Decimal | None = Field(None, gt=0, le=1e9, decimal_places=8)
+    request_key: str = Field(min_length=16, max_length=100)
 
 
 class Halt(BaseModel):
@@ -109,6 +117,34 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
         return {"status": "queued"}
+
+    @app.get("/api/paper/orders")
+    async def paper_orders():
+        paper = app.state.engine.paper
+        return paper.history() if paper else []
+
+    @app.post("/api/paper/orders", status_code=202)
+    async def create_paper_order(request: PaperOrder):
+        if request.symbol not in ASSETS:
+            raise HTTPException(404, "Unknown asset.")
+        paper = app.state.engine.paper
+        if not paper:
+            raise HTTPException(409, "Paper execution is paused.")
+        try:
+            return paper.submit(request.symbol, request.side, request.kind, request.quantity, request.limit_price,
+                                request.request_key, now_ms(), "Manual paper order")
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.post("/api/paper/orders/{order_id}/cancel")
+    async def cancel_paper_order(order_id: int):
+        paper = app.state.engine.paper
+        if not paper:
+            raise HTTPException(409, "Paper execution is paused.")
+        try:
+            return paper.cancel(order_id)
+        except KeyError as exc:
+            raise HTTPException(404, "Unknown paper order.") from exc
 
     @app.post("/api/backtest")
     async def backtest(request: Backtest):

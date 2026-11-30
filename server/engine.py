@@ -4,6 +4,7 @@ from time import time_ns
 from .book import Book
 from .market_data.types import Quote
 from .models import ASSETS, MINUTE, Bar, Tick
+from .paper.ledger import PaperLedger
 from .strategies import latest
 
 FRESH_MS = 15_000
@@ -37,6 +38,7 @@ class Engine:
         self.sessions: dict[str, str] = {}
         self.instrument_rules: dict[str, dict] = {}
         self.candles_closed: dict[tuple[str, str], int] = {}
+        self.paper = PaperLedger(self) if production else None
 
     def status(self, provider: str, status: str):
         self.feeds[provider] = status
@@ -54,8 +56,10 @@ class Engine:
             return quote
         return None
 
-    def on_quote(self, quote: Quote):
+    def on_quote(self, quote: Quote, at: int | None = None):
         self.quotes[quote.symbol] = quote
+        if self.paper:
+            self.paper.on_quote(quote, now_ms() if at is None else at)
 
     def mark(self, symbol: str, at: int) -> Tick | None:
         if self.production:
@@ -67,19 +71,25 @@ class Engine:
         return None
 
     def configure(self, settings):
-        self.book.configure(settings)
+        if self.paper:
+            self.paper.configure(settings)
+        else:
+            self.book.configure(settings)
         self.settings = settings
         self.intents.clear()
         self.signals.clear()
 
     def halt(self, value: bool):
-        self.book.set_halt(value)
+        if value and self.paper:
+            self.paper.kill()
+        else:
+            self.book.set_halt(value)
         self.halted = value
         self.intents.clear()
 
     def queue(self, symbol: str, side: str, reason: str, at: int):
         if self.production:
-            raise ValueError("Paper execution is paused pending the quote-based ledger upgrade.")
+            raise ValueError("Use the quote-based paper order endpoint.")
         if self.halted:
             raise ValueError("Emergency stop is active.")
         if not self.mark(symbol, at):
@@ -218,10 +228,13 @@ class Engine:
 
     def snapshot(self, at: int) -> dict:
         assets = []
+        orders = self.paper.history() if self.paper else []
+        active = {row["symbol"]: row for row in orders if row["status"] in ("PENDING", "PARTIAL")}
         for symbol, asset in ASSETS.items():
             tick = self.mark(symbol, at)
             status = self.feeds.get(asset.provider, "No authorized free real-time feed")
             intent = self.intents.get(symbol)
+            pending = active.get(symbol) or (asdict(intent) if intent and at <= intent.expires else None)
             quote = self.quote(symbol, at)
             feed_state = ("REALTIME" if quote else "STALE" if status == "Connected" else
                           "DISCONNECTED" if asset.provider == "Binance" and status != "Provider access unavailable"
@@ -230,12 +243,17 @@ class Engine:
                                time=tick.time if tick else None,
                                status="Live" if tick else "No recent trades" if status == "Connected" else status,
                                signal=self.signals.get(symbol) if tick else None,
-                               pending=asdict(intent) if intent and at <= intent.expires else None,
+                               pending=pending,
                                quote=asdict(quote) if quote else None, feed_state=feed_state,
                                market_session=self.sessions.get(symbol, "UNKNOWN"),
                                data_age_ms=at - quote.received_at if quote else None,
                                last_candle=self.candles_closed.get((symbol, "1m")),
                                entitlement="PUBLIC" if asset.provider == "Binance" else "UNAVAILABLE"))
+        if self.paper:
+            accounts, positions, fills = self.paper.snapshot(at)
+            return {"assets": assets, "accounts": accounts, "positions": positions, "orders": orders,
+                    "fills": fills, "halted": self.halted, "execution_enabled": True,
+                    "settings": self.settings.model_dump()}
         accounts = self.book.accounts()
         for account in accounts:
             value = self.valuation(account["currency"], at)

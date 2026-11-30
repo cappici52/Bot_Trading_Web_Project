@@ -1,5 +1,6 @@
 import asyncio
 import os
+from decimal import Decimal
 
 import pytest
 
@@ -29,6 +30,15 @@ def test_public_binance_depth_and_candles(tmp_path):
                 for timeframe in INTERVALS:
                     assert len(book.market_bars("Binance", symbol, timeframe, 100)) == 100
             assert book.fills() == []
+            for side in ("BUY", "SELL"):
+                order = engine.paper.submit("BTCUSDT", side, "MARKET", Decimal("0.00020"), None,
+                                            f"live-smoke-{side}", now_ms(), "Isolated paper smoke")
+                async with asyncio.timeout(25):
+                    while engine.paper.order(order["id"])["status"] != "FILLED":
+                        await asyncio.sleep(0.25)
+            _, positions, fills = engine.paper.snapshot(now_ms())
+            assert not positions
+            assert [fill["side"] for fill in fills[:2]] == ["SELL", "BUY"]
         finally:
             worker.cancel()
             await asyncio.gather(worker, return_exceptions=True)
