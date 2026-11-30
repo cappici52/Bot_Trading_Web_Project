@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, type Asset } from './api'
 import { useLocale } from './locale'
+import { ModelControls } from './ModelControls'
 
 interface Evaluation {
   start: number
@@ -106,6 +107,7 @@ export function ResearchModels({ assets }: { assets: Asset[] }) {
             </tr>)}</tbody>
           </table>
         </div>
+        <ModelControls key={current.version} model={current} />
       </>}
     </div>
   </section>

@@ -53,6 +53,7 @@ class Settings(BaseModel):
     usdt_capital: float = Field(10_000, ge=100, le=1e9)
     usd_capital: float = Field(10_000, ge=100, le=1e9)
     strategy: Strategy = "regime"
+    signal_mode: Literal["technical", "hybrid"] = "technical"
     auto_trade: bool = False
     allocation_pct: float = Field(10, gt=0, le=100)
     max_exposure_pct: float = Field(50, gt=0, le=100)

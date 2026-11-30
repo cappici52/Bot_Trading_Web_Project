@@ -54,3 +54,8 @@
 - Optional scikit-learn training fits logistic regression and calibration on temporally separate samples. Label lookahead is purged at calibration and evaluation boundaries. The portable artifact stores numeric parameters as JSON.
 - A CPU run on 500 real BTCUSDT hourly Binance candles produced 99 labeled final-holdout samples and the same artifact ID on a repeat run. The first run, including imports, took 17.233 seconds and the warm run took 0.617 seconds on this host.
 - The offline suite passed 32 tests with one live smoke skipped. The production build and strict frontend audit passed.
+
+## Phase 8 verification
+
+- Shadow evaluations compare the exact same unseen closed-candle window with separate simulated portfolios and an auditable set of fixed criteria. Model changes require explicit version confirmation and support rollback.
+- Tests cover holdout isolation from shadow evaluation, threshold checks, rejected and successful activation, one-time use of promotion evidence, rollback, and hybrid entry HOLD when no model is available.

@@ -51,6 +51,7 @@ export function Orders({ asset, state, busy, submit, cancel }: {
       <div className="data-line"><span>EMA 20 / 50 / 200</span><strong>{format(signal?.indicators.ema_20)} / {format(signal?.indicators.ema_50)} / {format(signal?.indicators.ema_200)}</strong></div>
       <div className="data-line"><span>MACD / ATR</span><strong>{format(signal?.indicators.macd)} / {format(signal?.indicators.atr)}</strong></div>
       {signal?.model_version && <div className="data-line"><span>{t('Model version')}</span><strong>{signal.model_version}</strong></div>}
+      {signal?.ml_score != null && <div className="data-line"><span>{t('Model label score')}</span><strong>{format(signal.ml_score, 3)}</strong></div>}
       {signal?.signal_reasons?.map(reason => <p className="hint mt-2" key={reason}>{t(reason)}</p>)}
       <p className="hint mt-4 flex items-start gap-2"><CircleHelp size={15} className="shrink-0" />{t('Signals use completed swing candles ({timeframe}).', { timeframe: signal?.timeframe ?? '1h' })}</p>
     </div>

@@ -7,6 +7,7 @@ from .decisions import SWING_TIMEFRAMES, VERSION, Decisions, swing_signal
 from .market_data.types import INTERVALS, Quote
 from .models import ASSETS, MINUTE, Bar, Tick
 from .paper.ledger import PaperLedger
+from .shadow import apply_model
 from .strategies import latest
 
 FRESH_MS = 15_000
@@ -41,6 +42,8 @@ class Engine:
         self.instrument_rules: dict[str, dict] = {}
         self.candles_closed: dict[tuple[str, str], int] = {}
         self.live_candles: dict[tuple[str, str], int] = {}
+        self.models = None
+        self.shadow = None
         self.bot_mode = "PAUSED"
         self.paper = PaperLedger(self) if production else None
         self.decisions = Decisions(book) if production else None
@@ -86,12 +89,17 @@ class Engine:
         bars = self.book.market_bars(source, symbol, timeframe, 250, closed + duration)
         quality = "OK" if self.quote(symbol, at) and bars and bars[-1].time == closed else "STALE"
         action, regime, reasons, features = swing_signal(bars, self.settings.strategy, timeframe, quality)
+        ml_score, active_version = None, None
+        if self.settings.signal_mode == "hybrid" and quality == "OK" and regime not in {"Warm-up", "Waiting"}:
+            active_version = self.shadow.active(symbol, timeframe) if self.shadow else None
+            artifact = self.models.get(active_version) if active_version else None
+            action, reasons, ml_score, active_version = apply_model(bars, artifact, "hybrid", action, reasons)
         payload = {"symbol": symbol, "asset_class": ASSETS[symbol].category,
                    "timestamp": datetime.fromtimestamp((closed + duration) / 1000, UTC).isoformat(),
                    "recorded_at": at, "time": closed, "timeframe": timeframe,
-                   "action": action, "regime": regime, "bars": len(bars), "model_version": VERSION,
+                   "action": action, "regime": regime, "bars": len(bars), "model_version": active_version or VERSION,
                    "signal_reasons": reasons, "technical_features": features, "indicators": features,
-                   "ml_score": None, "news_summary_status": "UNAVAILABLE",
+                   "ml_score": ml_score, "news_summary_status": "UNAVAILABLE",
                    "risk_checks": {"passed": False, "reasons": ["Signal only"]}, "data_quality": quality}
         if (timeframe == "1h" and self.live_candles.pop(key, None) == closed and
                 self.bot_mode == "RUNNING" and self.settings.auto_trade and action != "HOLD"):
@@ -104,7 +112,8 @@ class Engine:
                 except ValueError as exc:
                     payload["risk_checks"] = {"passed": False, "reasons": [str(exc)]}
                     self.paper.risk.event(at, "AUTO_ORDER_REJECTION", str(exc), symbol)
-        self.decisions.store(source, payload, self.settings.strategy)
+        self.decisions.store(source, payload, self.settings.strategy if self.settings.signal_mode == "technical"
+                             else f"{self.settings.strategy}:hybrid")
         self.swing_seen[key] = closed
         if timeframe == "1h":
             self.signals[symbol] = payload

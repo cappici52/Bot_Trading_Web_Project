@@ -22,6 +22,7 @@ from .models import ASSETS, Settings
 from .model_research import Models, train
 from .research import compare, parse_csv
 from .stream import desk_events
+from .shadow import ShadowRegistry, compare_models
 from .walkforward import save_run, walk_forward
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +62,19 @@ class ModelTraining(BaseModel):
     timeframe: Literal["1h", "4h", "1d"] = "1h"
 
 
+class ModelConfirmation(BaseModel):
+    version: str = Field(min_length=20, max_length=20)
+    confirm: Literal[True]
+
+
+class ShadowEvaluation(BaseModel):
+    version: str = Field(min_length=20, max_length=20)
+
+
+class ModelRollback(ModelConfirmation, ModelTraining):
+    pass
+
+
 def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = True) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -69,6 +83,8 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         app.state.engine = engine
         app.state.research_lock = asyncio.Lock()
         app.state.models = Models(book)
+        app.state.shadow = ShadowRegistry(book, app.state.models)
+        engine.models, engine.shadow = app.state.models, app.state.shadow
         workers = []
         if live:
             workers.append(asyncio.create_task(run_binance(engine)))
@@ -245,6 +261,56 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
     @app.get("/api/models")
     async def models():
         return app.state.models.list()
+
+    @app.get("/api/model-governance")
+    async def model_governance():
+        return app.state.shadow.overview()
+
+    @app.post("/api/model-governance/shadow", status_code=201)
+    async def shadow_run(request: ShadowEvaluation):
+        challenger = app.state.models.get(request.version)
+        if challenger is None:
+            raise HTTPException(404, "Model version not found.")
+        engine = app.state.engine
+        config = challenger["config"]
+        asset, timeframe = ASSETS[config["symbol"]], config["timeframe"]
+        current = app.state.shadow.active(asset.symbol, timeframe)
+        if current == request.version:
+            raise HTTPException(409, "Choose a challenger other than the active model.")
+        champion = app.state.models.get(current) if current else None
+        lock = app.state.research_lock
+        if lock.locked():
+            raise HTTPException(409, "Another research job is running.")
+        async with lock:
+            now = now_ms()
+            bars = engine.book.market_bars(asset.provider, asset.symbol, timeframe, 5_000,
+                                            before=now - INTERVALS[timeframe] + 1)
+            try:
+                report = await asyncio.to_thread(compare_models, bars, engine.settings, champion, challenger)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            return app.state.shadow.record(report, now)
+
+    @app.get("/api/model-governance/shadow/{id}")
+    async def saved_shadow(id: int):
+        report = app.state.shadow.read(id)
+        if report is None:
+            raise HTTPException(404, "Shadow comparison not found.")
+        return report
+
+    @app.post("/api/model-governance/shadow/{id}/promote")
+    async def promote_model(id: int, request: ModelConfirmation):
+        try:
+            return app.state.shadow.promote(id, request.version, now_ms())
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.post("/api/model-governance/rollback")
+    async def rollback_model(request: ModelRollback):
+        try:
+            return app.state.shadow.rollback(request.symbol, request.timeframe, request.version, now_ms())
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
 
     @app.get("/api/models/{version}")
     async def model(version: str):

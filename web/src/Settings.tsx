@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { type Settings, strategies } from './api'
 import { useLocale } from './locale'
 
-type NumericKey = Exclude<keyof Settings, 'strategy' | 'auto_trade'>
+type NumericKey = Exclude<keyof Settings, 'strategy' | 'auto_trade' | 'signal_mode'>
 const fields: Record<string, [NumericKey, string, number, number][]> = {
   'Virtual capital': [['usdt_capital', 'USDT capital', 100, 1e9], ['usd_capital', 'USD capital', 100, 1e9]],
   'Position and account risk': [
@@ -44,6 +44,12 @@ export function SettingsPage({ settings, save, busy }: { settings: Settings; sav
         <label className="field">{t('Strategy')}
           <select value={draft.strategy} onChange={event => setDraft({ ...draft, strategy: event.target.value })}>
             {Object.entries(strategies).map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
+          </select>
+        </label>
+        <label className="field">{t('Signal mode')}
+          <select value={draft.signal_mode} onChange={event => setDraft({ ...draft, signal_mode: event.target.value as Settings['signal_mode'] })}>
+            <option value="technical">{t('Technical baseline')}</option>
+            <option value="hybrid">{t('Hybrid strategy')}</option>
           </select>
         </label>
         <label className="check-field"><input type="checkbox" checked={draft.auto_trade}

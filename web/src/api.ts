@@ -2,6 +2,7 @@ export interface Settings {
   usdt_capital: number
   usd_capital: number
   strategy: string
+  signal_mode: 'technical' | 'hybrid'
   auto_trade: boolean
   allocation_pct: number
   max_exposure_pct: number
