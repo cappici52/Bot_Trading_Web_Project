@@ -15,6 +15,9 @@ from .walkforward import score
 
 EXIT_RULES = {"original": None, "three_bars": 3, "six_bars": 6}
 ENTRY_RULES = ("trend", "low_volatility", "trend_and_low_volatility")
+EFFICIENCY_RULES = ("trend_cooldown", "trend_cost_floor", "trend_cooldown_and_cost_floor")
+COOLDOWN_HOURS = 12
+COST_FLOOR_MULTIPLIER = 2
 
 
 def attribution(report, regimes, frame, settings):
@@ -75,11 +78,48 @@ def entry_actions(frame, actions, rule):
     return ["HOLD" if action == "BUY" and not allowed else action for action, allowed in zip(actions, mask, strict=True)]
 
 
+def efficiency_actions(frame, actions, rule, settings):
+    trend = entry_actions(frame, actions, "trend")
+    round_trip = (2 * settings.fee_bps + settings.spread_bps + 2 * settings.slippage_bps) / 10_000
+    min_range = COST_FLOOR_MULTIPLIER * round_trip
+    use_floor = rule in {"trend_cost_floor", "trend_cooldown_and_cost_floor"}
+    cooldown = COOLDOWN_HOURS * HOUR if rule != "trend_cost_floor" else 0
+    last_accepted = None
+    filtered = []
+    for timestamp, atr, action in zip(frame.time, frame.atr / frame.close, trend, strict=True):
+        if action == "BUY":
+            eligible_range = not use_floor or np.isfinite(atr) and atr >= min_range
+            eligible_time = last_accepted is None or timestamp - last_accepted >= cooldown
+            if eligible_range and eligible_time:
+                last_accepted = timestamp
+            else:
+                action = "HOLD"
+        filtered.append(action)
+    return filtered
+
+
 def audit(frames, settings, trials, phase):
     times = next(iter(frames.values())).time
     edges = np.linspace(len(times) // 2, len(times), 4, dtype=int)
-    choices = EXIT_RULES if phase == "exits" else {"original": None, **dict.fromkeys(ENTRY_RULES)}
-    baseline = {s: [decide(row, settings.strategy)[0] for row in frame.itertuples()] for s, frame in frames.items()}
+    if phase == "exits":
+        choices, references = EXIT_RULES, ("original",)
+    elif phase == "entries":
+        choices, references = dict.fromkeys(("original", *ENTRY_RULES)), ("original",)
+    else:
+        choices = dict.fromkeys(("original", "trend", *EFFICIENCY_RULES))
+        references = ("original", "trend")
+    signals = {}
+    for symbol, frame in frames.items():
+        original = [decide(row, settings.strategy)[0] for row in frame.itertuples()]
+        signals[symbol] = {}
+        for name in choices:
+            if phase == "exits" or name == "original":
+                actions = original
+            elif name in EFFICIENCY_RULES:
+                actions = efficiency_actions(frame, original, name, settings)
+            else:
+                actions = entry_actions(frame, original, name)
+            signals[symbol][name] = actions
     output = {}
     for scenario, config in (("normal", settings), ("higher_costs", cost_stress(settings))):
         portfolios = {key: [] for key in choices}
@@ -89,8 +129,7 @@ def audit(frames, settings, trials, phase):
             for name, cap in choices.items():
                 assets, returns = {}, []
                 for symbol, frame in frames.items():
-                    actions = baseline[symbol] if phase == "exits" or name == "original" else entry_actions(
-                        frame, baseline[symbol], name)
+                    actions = signals[symbol][name]
                     result = score(frame, actions, start, end, config, "USDT", "1h", max_hold_bars=cap)
                     entry_regime = dict(zip(frame.time + (1 + int(config.latency_ms > 0)) * HOUR,
                                             np.where(frame.adx >= 25, "trending", "ranging"), strict=True))
@@ -104,26 +143,29 @@ def audit(frames, settings, trials, phase):
             if phase == "exits":
                 row["matched_entries"] = {}
                 for symbol, frame in frames.items():
-                    matched = paired_entry_returns(frame, baseline[symbol], start, end, config)
+                    matched = paired_entry_returns(frame, signals[symbol]["original"], start, end, config)
                     row["matched_entries"][symbol] = {"count": len(matched), "mean_net_pct": {
                         choice: float(100 * np.mean([trade[choice] for trade in matched])) if matched else None
                         for choice in choices}}
             fold_reports.append(row)
         summary = {}
         for name, folds in portfolios.items():
-            deltas = [candidate - original for candidate, original in zip(folds, portfolios["original"], strict=True)]
+            deltas = {reference: [candidate - base for candidate, base in zip(folds, portfolios[reference], strict=True)]
+                      for reference in references}
             trades = sum(asset["trade_count"] for row in fold_reports for asset in row["rules"][name].values())
+            comparisons = {key: {"better_folds": sum(int(fold.sum() > 0) for fold in differences),
+                                 "excess_lower_pct": excess_lower_bound(differences, trials)}
+                           for key, differences in deltas.items()}
             summary[name] = {"trade_count": trades,
                              "net_return_pct": float(np.expm1(sum(fold.sum() for fold in folds)) * 100),
-                             "better_folds": sum(int(fold.sum() > 0) for fold in deltas),
-                             "excess_lower_pct": excess_lower_bound(deltas, trials)}
+                             **comparisons["original"], "comparisons": comparisons}
         output[scenario] = {"summary": summary, "folds": fold_reports}
     output["qualifying"] = [
-        name for name in choices if name != "original" and all(
+        name for name in choices if name not in references and all(
             output[scenario]["summary"][name]["trade_count"] >= MIN_CLOSED_TRADES
             and output[scenario]["summary"][name]["net_return_pct"] > 0
-            and output[scenario]["summary"][name]["better_folds"] >= 2
-            and output[scenario]["summary"][name]["excess_lower_pct"] > 0
+            and all(result["better_folds"] >= 2 and result["excess_lower_pct"] > 0
+                    for result in output[scenario]["summary"][name]["comparisons"].values())
             for scenario in ("normal", "higher_costs"))
     ]
     return output
@@ -144,7 +186,8 @@ def run(path, cutoff, phase, output):
         if any(entry["event"] == "holdout_opened" and entry["start"] < cutoff and entry["end"] > int(times.iloc[len(times) // 2])
                for entry in entries):
             raise ValueError("Validation would overlap a previously opened holdout.")
-        count = len(EXIT_RULES) - 1 if phase == "exits" else len(ENTRY_RULES)
+        count = {"exits": len(EXIT_RULES) - 1, "entries": len(ENTRY_RULES),
+                 "efficiency": 2 * len(EFFICIENCY_RULES)}[phase]
         trials = count + sum(entry.get("trials", 0) for entry in entries)
         journal(WORKSPACE, "validation_started", phase=phase, trials=count, data_sha256=digest, end=cutoff)
         settings = Settings()
@@ -160,7 +203,7 @@ def main():
     parser = argparse.ArgumentParser(description="Diagnose the hourly technical strategy on validation candles only.")
     parser.add_argument("history", type=Path)
     parser.add_argument("--holdout-start", type=day_start, required=True)
-    parser.add_argument("--phase", choices=("exits", "entries"), required=True)
+    parser.add_argument("--phase", choices=("exits", "entries", "efficiency"), required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     try:

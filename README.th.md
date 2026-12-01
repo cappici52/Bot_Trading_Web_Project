@@ -103,9 +103,12 @@ python -m server.model_experiment data/ml-binance-2026.json --holdout-start 2026
 ```sh
 python -m server.strategy_audit data/ml-binance-2026.json --holdout-start 2026-10-01 --phase exits --output data/ml-study/exit-audit.json
 python -m server.strategy_audit data/ml-binance-2026.json --holdout-start 2026-10-01 --phase entries --output data/ml-study/entry-audit.json
+python -m server.strategy_audit data/ml-binance-2026.json --holdout-start 2026-10-01 --phase efficiency --output data/ml-study/efficiency-audit.json
 ```
 
 รายงานแรกเทียบกฎออกเดิมกับการถือไม่เกิน 3 และ 6 แท่ง พร้อมจำลองแยกเฉพาะจังหวะเข้าที่ตรงกันทั้งสามแบบ หากกฎออกไม่ผ่าน รายงานที่สองใช้กฎออกเดิมแล้วเทียบตัวกรองแนวโน้ม ความผันผวนต่ำ และการใช้ทั้งคู่ รายงานแยกกำไรขั้นต้น ค่าธรรมเนียม ส่วนต่างราคาและ slippage กับกำไรสุทธิของเทรดที่ปิดแล้วตามเหรียญ เหตุผลที่ออก และภาวะตลาดขณะเกิดสัญญาณเข้า ผลตอบแทนระดับพอร์ตรวมมูลค่าของสถานะที่ยังเปิดปลายช่วงด้วย การวิเคราะห์ใช้เฉพาะข้อมูลก่อนวันเริ่มชุดทดสอบสุดท้าย
+
+รายงานที่สามต่อยอดตัวกรองแนวโน้มด้วยการเว้นอย่างน้อย 12 ชั่วโมงระหว่างสัญญาณซื้อที่ผ่านเกณฑ์ การกำหนดให้ ATR เทียบราคาสูงอย่างน้อยสองเท่าของต้นทุนไปกลับ และการใช้ทั้งคู่ สัญญาณของแต่ละแบบคงเดิมระหว่างการเทียบต้นทุนปกติกับต้นทุนสูง ผลต้องเทียบกับทั้งกฎเดิมและตัวกรองแนวโน้มรอบก่อน
 
 ## ตรวจสอบโครงการ
 

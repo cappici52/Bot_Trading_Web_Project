@@ -90,8 +90,11 @@ Use the same hourly history and reserved boundary to run the exit and entry audi
 
     python -m server.strategy_audit data/ml-binance-2026.json --holdout-start 2026-10-01 --phase exits --output data/ml-study/exit-audit.json
     python -m server.strategy_audit data/ml-binance-2026.json --holdout-start 2026-10-01 --phase entries --output data/ml-study/entry-audit.json
+    python -m server.strategy_audit data/ml-binance-2026.json --holdout-start 2026-10-01 --phase efficiency --output data/ml-study/efficiency-audit.json
 
 The exit audit compares the existing rules with 3- and 6-bar holding limits, including a separate replay of matching completed baseline entries. The entry audit holds the existing exit rules constant and tests trend, low volatility, and both filters together. Reports separate closed-trade gross P&L, fees, spread/slippage and net P&L by asset, exit reason and regime at the entry signal. Portfolio return also includes open positions marked at the end of each fold. The reports use the grouped hourly return measure from the model study and the same higher-cost scenario. The reserved holdout rows do not enter the audit.
+
+The efficiency audit extends the trend filter with three fixed candidates. It tests a 12-hour interval between accepted BUY signals, an ATR-to-price threshold of twice the modeled round-trip costs, and both together. Each candidate uses the same signals at normal and higher execution costs, preserving technical exits. The audit checks whether candidates beat both the original rules and the trend filter.
 
 ## Run checks
 
