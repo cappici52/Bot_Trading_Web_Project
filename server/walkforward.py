@@ -22,7 +22,17 @@ def strategy_actions(frame, strategy):
     return [decide(row, "regime")[0] for row in frame.itertuples()]
 
 
-def score(frame, actions, start, end, config, currency, timeframe, benchmark=False):
+def protective_exit(config, entry, peak, opening, low, high):
+    stop, take_profit, trailing = config.exit_levels(entry, peak)
+    floor = max(stop, trailing or 0)
+    if low <= floor:
+        return min(opening, floor), "Protective stop"
+    if high >= take_profit:
+        return take_profit, "Take profit"
+    return None
+
+
+def score(frame, actions, start, end, config, currency, timeframe, benchmark=False, *, max_hold_bars=None):
     step = INTERVALS[timeframe]
     capital = config.capital(currency)
     cash, quantity, entry, entry_cost, peak = capital, 0.0, 0.0, 0.0, 0.0
@@ -31,6 +41,7 @@ def score(frame, actions, start, end, config, currency, timeframe, benchmark=Fal
     opening_times = frame.time.tolist()
     pending = ("BUY", start) if benchmark else None
     entry_time = None
+    entry_index = None
     entry_reason = None
     daily_open = capital
     day = None
@@ -72,19 +83,20 @@ def score(frame, actions, start, end, config, currency, timeframe, benchmark=Fal
             daily_open = curve[-1]["equity"] if curve else capital
             day = current_day
         if pending and pending[1] == index:
+            if pending[0] == "BUY":
+                entry_index = index
             execute(pending[0], row.open, row.time, "Baseline entry" if benchmark else "Strategy signal")
+            pending = None
+        if quantity and max_hold_bars is not None and index - entry_index >= max_hold_bars:
+            execute("SELL", row.open, row.time, "Maximum holding period")
             pending = None
         if quantity:
             exposure += 1
         if quantity and not benchmark:
-            stop = max(entry * (1 - config.stop_loss_pct / 100),
-                       peak * (1 - config.trailing_stop_pct / 100) if config.trailing_stop_pct else 0)
-            take_profit = entry * (1 + config.take_profit_pct / 100)
-            if row.low <= stop:
-                execute("SELL", min(row.open, stop), row.time, "Protective stop")
-                pending = None
-            elif row.high >= take_profit:
-                execute("SELL", take_profit, row.time, "Take profit")
+            protective = protective_exit(config, entry, peak, row.open, row.low, row.high)
+            if protective:
+                mark, reason = protective
+                execute("SELL", mark, row.time, reason)
                 pending = None
             else:
                 peak = max(peak, row.high)

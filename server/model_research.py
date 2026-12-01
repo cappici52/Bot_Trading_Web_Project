@@ -89,7 +89,7 @@ def actions(probs, baseline=None):
     ]
 
 
-def classification(target, probs):
+def classification(target, probs, *, threshold=BUY_CUTOFF):
     from sklearn.metrics import average_precision_score, brier_score_loss, precision_score, recall_score, roc_auc_score
 
     mask = np.isfinite(probs) & np.isfinite(target)
@@ -99,8 +99,8 @@ def classification(target, probs):
     both = len(np.unique(y)) == 2
     groups = np.minimum((p * 5).astype(int), 4)
     return {
-        "count": len(y), "precision": precision_score(y, p >= BUY_CUTOFF, zero_division=0),
-        "recall": recall_score(y, p >= BUY_CUTOFF, zero_division=0),
+        "count": len(y), "precision": precision_score(y, p >= threshold, zero_division=0),
+        "recall": recall_score(y, p >= threshold, zero_division=0),
         "brier": brier_score_loss(y, p),
         "roc_auc": roc_auc_score(y, p) if both else None,
         "pr_auc": average_precision_score(y, p) if both else None,

@@ -72,3 +72,10 @@
 - A fresh Python 3.12 virtual environment installed the 34 locked dependencies for runtime, tests and optional training. Dependency compatibility and imports passed. Windows PowerShell and POSIX shell script syntax passed on the Windows host. Native macOS and Linux execution was not tested.
 - In the browser, Binance quotes updated, the Gold ETF filter returned only GLD for that search, and the Thai portfolio and model reports rendered. The model trained from stored provider candles. The shadow comparison rejected the newly trained model because it had fewer than 60 unseen candles.
 - With Binance connected and the browser closed, the isolated backend used 106.49 MiB working set and averaged 3.55% of one logical core over 10.03 seconds on this Windows host. This sample describes the paused bot with market workers running. It excludes model training and browser memory.
+
+## Pooled ML experiment
+
+- Binance returned 8,616 continuous closed hourly candles per asset for BTCUSDT, ETHUSDT, and SOLUSDT from 2025-12-01 through 2026-11-24 UTC. The three validation folds ended before 2026-10-01 UTC. The 1,320 hours per asset from 2026-10-01 through 2026-11-24 UTC stayed reserved.
+- Twenty-six comparisons were recorded across two validation attempts. The second added lower entry thresholds after the first validation run. Its paired block-bootstrap comparison accounted for all 26 recorded trials. No candidate qualified. The holdout was kept sealed.
+- At a 0.35 threshold the ensemble completed 37 simulated trades across the three validation folds and recorded a compounded equal-weight log-return measure of −0.35% at ordinary costs and −0.59% under higher costs. The local report includes each asset and fold separately. The research models were not activated.
+- The leakage tests change future candles, shift the entry open, perturb scaler inputs after training, and check the chronological gaps. The new shadow promotion policy requires 30 completed trades, a positive lower bootstrap bound, and cost stress. Verification exercised the Binance smoke separately and checked the bilingual shadow interface with an insufficient-history case.

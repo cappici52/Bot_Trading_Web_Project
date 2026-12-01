@@ -70,6 +70,20 @@ Retrain using the same button after more provider candles arrive. Select a model
 
 **Settings → Signal mode** defaults to Technical. Hybrid is opt-in and uses the promoted model for each asset and interval. Without an eligible model it holds entries and retains technical exits. Protective exits continue through the independent risk engine. No model is activated automatically.
 
+### Pooled model experiment
+
+From the repository root, use the project virtual environment. The dates below reproduce the documented study. The download ends at the start of the last UTC date and stores only closed public Binance candles. Choose a new output filename if the file already exists.
+
+    python -m pip install -c requirements.lock -r requirements-experiment.txt
+    python -m server.research_history --start 2025-12-01 --end 2026-11-25 --output data/ml-binance-2026.json
+    python -m server.model_experiment data/ml-binance-2026.json --holdout-start 2026-10-01
+
+The CPU-only experiment pools aligned hourly BTC, ETH and SOL samples. It learns which technical BUY signals to accept using a protective-stop, target and three-bar time limit. It removes modeled outcomes within 10 basis points of zero. Features use returns, relative price and volume, volatility, market regime, current closed BTC momentum and UTC time. The simulator uses the next eligible open, a stop-first intrabar rule and modeled costs. In the study, the time limit applies to both the pooled models and their matching technical baseline.
+
+Three forward validation folds compare regularized logistic regression, shallow LightGBM with early stopping, their probability average, and the legacy filter. Training, early stopping, and calibration use disjoint time windows with a purge covering the full label path. Validation reports include per-asset and regime scores, drawdown, and sensitivity to adding 5 basis points each to fee and slippage. The paired comparison resamples synchronized 24-hour blocks and adjusts the selection threshold for attempted comparisons recorded in `data/ml-study/attempts.jsonl`.
+
+If a candidate qualifies, repeat the last command with `--reveal` to evaluate that frozen candidate once. The study refuses to open a window that overlaps one already opened in the local ledger. Keep the ledger with the local reports. The pooled candidates are research-only. The dashboard's existing single-asset trainer and the paper bot use their separate versioned workflow.
+
 ## Run checks
 
 **Windows**
