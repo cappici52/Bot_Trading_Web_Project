@@ -84,6 +84,15 @@ Three forward validation folds compare regularized logistic regression, shallow 
 
 If a candidate qualifies, repeat the last command with `--reveal` to evaluate that frozen candidate once. The study refuses to open a window that overlaps one already opened in the local ledger. Keep the ledger with the local reports. The pooled candidates are research-only. The dashboard's existing single-asset trainer and the paper bot use their separate versioned workflow.
 
+### Strategy diagnostics before training
+
+Use the same hourly history and reserved boundary to run the exit and entry audits. The entry audit is the follow-up when neither exit rule qualifies. Save each audit to a new local file.
+
+    python -m server.strategy_audit data/ml-binance-2026.json --holdout-start 2026-10-01 --phase exits --output data/ml-study/exit-audit.json
+    python -m server.strategy_audit data/ml-binance-2026.json --holdout-start 2026-10-01 --phase entries --output data/ml-study/entry-audit.json
+
+The exit audit compares the existing rules with 3- and 6-bar holding limits, including a separate replay of matching completed baseline entries. The entry audit holds the existing exit rules constant and tests trend, low volatility, and both filters together. Reports separate closed-trade gross P&L, fees, spread/slippage and net P&L by asset, exit reason and regime at the entry signal. Portfolio return also includes open positions marked at the end of each fold. The reports use the grouped hourly return measure from the model study and the same higher-cost scenario. The reserved holdout rows do not enter the audit.
+
 ## Run checks
 
 **Windows**
