@@ -5,7 +5,7 @@ import pytest
 from server.book import Book
 from server.model_research import FEATURES, Models
 from server.models import Bar, Settings
-from server.shadow import ShadowRegistry, apply_model, compare_models, promotion_checks
+from server.shadow import PROMOTION_POLICY, ShadowRegistry, apply_model, compare_models, expectancy_interval, promotion_checks
 
 HOUR = 3_600_000
 
@@ -44,17 +44,28 @@ def test_promotion_requires_evidence_confirmation_and_supports_rollback(tmp_path
     try:
         models.store(fixture_model(first, 250 * HOUR, 0), 1)
         models.store(fixture_model(second, 250 * HOUR, 5), 2)
-        base = {"trade_count": 8, "net_return_pct": 1, "max_drawdown_pct": 1.5, "expectancy": 0.4}
-        better = dict(base, net_return_pct=2)
-        assert all(promotion_checks(base, better, Settings()).values())
-        failed = registry.record({"champion": None, "challenger": first, "eligible": False}, 3)
+        base = {"trade_count": 30, "net_return_pct": 1, "max_drawdown_pct": 1.5, "expectancy": 0.4}
+        better = dict(base, net_return_pct=2, promotion_expectancy_interval=[0.1, 0.7])
+        assert all(promotion_checks(base, better, better, Settings()).values())
+        assert expectancy_interval([{"net_pnl": 1}] * 29) is None
+        assert expectancy_interval([{"net_pnl": 1}] * 30) == [1.0, 1.0]
+        assert not promotion_checks(base, dict(better, promotion_expectancy_interval=[0, 1]),
+                                    better, Settings())["positive_confidence_interval"]
+        assert not promotion_checks(base, better, dict(better, expectancy=-0.1), Settings())["passes_cost_stress"]
+        report = {"champion": None, "challenger": first, "promotion_policy": PROMOTION_POLICY,
+                  "champion_metrics": base, "challenger_metrics": better, "stress": better,
+                  "settings": Settings().model_dump()}
+        legacy = registry.record({"champion": None, "challenger": first, "eligible": True}, 3)
+        with pytest.raises(ValueError, match="current promotion rules"):
+            registry.promote(legacy["id"], first, 4)
+        failed = registry.record(report | {"eligible": False}, 3)
         with pytest.raises(ValueError, match="did not pass"):
             registry.promote(failed["id"], first, 4)
-        approved = registry.record({"champion": None, "challenger": first, "eligible": True}, 5)
+        approved = registry.record(report | {"eligible": True}, 5)
         with pytest.raises(ValueError, match="exact challenger"):
             registry.promote(approved["id"], second, 6)
         assert registry.promote(approved["id"], first, 7)["version"] == first
-        passed = registry.record({"champion": first, "challenger": second, "eligible": True}, 8)
+        passed = registry.record(report | {"champion": first, "challenger": second, "eligible": True}, 8)
         assert registry.promote(passed["id"], second, 9)["version"] == second
         assert registry.rollback("BTCUSDT", "1h", second, 10)["version"] == first
         assert registry.rollback("BTCUSDT", "1h", first, 11)["version"] is None

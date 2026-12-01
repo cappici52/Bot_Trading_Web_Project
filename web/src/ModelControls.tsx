@@ -4,15 +4,19 @@ import { useLocale } from './locale'
 import type { ModelArtifact } from './ResearchModels'
 
 type ActiveModel = { symbol: string; timeframe: string; version: string }
-type Metrics = { net_return_pct: number; max_drawdown_pct: number; expectancy: number | null; trade_count: number }
+type Metrics = { net_return_pct: number; max_drawdown_pct: number; expectancy: number | null; trade_count: number;
+  promotion_expectancy_interval?: [number, number] | null }
 type Comparison = {
   id: number; start: number; end: number; bars: number; eligible: boolean; champion: string | null; challenger: string;
   champion_metrics: Metrics; challenger_metrics: Metrics; checks: Record<string, boolean>
+  stress?: { fee_bps: number; slippage_bps: number; net_return_pct: number }
 }
 
 const criteria: Record<string, string> = {
-  enough_trades: 'At least five completed trades',
+  enough_trades: 'At least 30 completed trades',
   positive_expectancy: 'Positive expectancy after costs',
+  positive_confidence_interval: 'Lower bound of the 95% expectancy interval is above zero',
+  passes_cost_stress: 'Positive return and expectancy with higher costs',
   better_net_return: 'Better net return than champion',
   acceptable_drawdown: 'Drawdown within the promotion limit',
 }
@@ -84,6 +88,13 @@ export function ModelControls({ model }: { model: ModelArtifact }) {
             })}</tbody>
         </table>
       </div>
+      {comparison.challenger_metrics.promotion_expectancy_interval && <p className="hint">
+        {t('Expectancy interval (95%)')} {comparison.challenger_metrics.promotion_expectancy_interval.map(value => format(value)).join(' – ')}
+      </p>}
+      {comparison.stress && <p className="hint">{t('Cost stress uses {fee} bps fee and {slippage} bps slippage. Net return {value}%.', {
+        fee: format(comparison.stress.fee_bps, 2), slippage: format(comparison.stress.slippage_bps, 2),
+        value: format(comparison.stress.net_return_pct),
+      })}</p>}
       <ul className="hint">{Object.entries(comparison.checks).map(([key, passed]) =>
         <li key={key}>{t(criteria[key])} · {t(passed ? 'Passed' : 'Failed')}</li>)}</ul>
     </>}

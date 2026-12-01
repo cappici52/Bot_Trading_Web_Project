@@ -7,16 +7,36 @@ import numpy as np
 from .decisions import WARMUP, decide, swing_frame
 from .market_data.types import INTERVALS
 from .model_research import actions, features, probabilities
+from .models import Settings
 from .walkforward import score
 
 MIN_SHADOW_BARS = 60
-MIN_CLOSED_TRADES = 5
+MIN_CLOSED_TRADES = 30
+PROMOTION_POLICY = 2
+COST_STRESS_BPS = 5
 
 
-def promotion_checks(champion, challenger, performance):
+def expectancy_interval(trades):
+    profits = np.asarray([trade["net_pnl"] for trade in trades])
+    count = len(profits)
+    if count < MIN_CLOSED_TRADES:
+        return None
+    # Resample adjacent trades in circular blocks to retain short-range dependence.
+    block = max(2, round(count ** (1 / 3)))
+    rng = np.random.default_rng(104)
+    starts = rng.integers(count, size=(2_000, (count + block - 1) // block, 1))
+    indices = ((starts + np.arange(block)) % count).reshape(2_000, -1)[:, :count]
+    return np.percentile(profits[indices].mean(axis=1), [2.5, 97.5]).tolist()
+
+
+def promotion_checks(champion, challenger, stress, performance):
+    interval = challenger.get("promotion_expectancy_interval")
     return {
         "enough_trades": challenger["trade_count"] >= MIN_CLOSED_TRADES,
         "positive_expectancy": challenger["expectancy"] is not None and challenger["expectancy"] > 0,
+        "positive_confidence_interval": interval is not None and interval[0] > 0,
+        "passes_cost_stress": stress["expectancy"] is not None and stress["expectancy"] > 0
+        and stress["net_return_pct"] > 0,
         "better_net_return": challenger["net_return_pct"] > champion["net_return_pct"],
         "acceptable_drawdown": challenger["max_drawdown_pct"] <= min(
             performance.max_drawdown_pct, champion["max_drawdown_pct"] + 1,
@@ -40,17 +60,27 @@ def compare_models(bars, settings, champion, challenger):
     baseline = [decide(row, settings.strategy)[0] for row in frame.itertuples()]
     matrix = features(frame)
 
-    def simulate(artifact):
+    def simulate(artifact, config):
         signal = actions(probabilities(matrix, artifact["parameters"]), baseline) if artifact else baseline
-        return score(frame, signal, start, len(bars), settings, currency, timeframe)
+        return score(frame, signal, start, len(bars), config, currency, timeframe)
 
-    current, candidate = simulate(champion), simulate(challenger)
-    checks = promotion_checks(current, candidate, settings)
+    current, candidate = simulate(champion, settings), simulate(challenger, settings)
+    candidate["promotion_expectancy_interval"] = expectancy_interval(candidate["trades"])
+    stressed_settings = Settings.model_validate(settings.model_dump() | {
+        "fee_bps": min(500, settings.fee_bps + COST_STRESS_BPS),
+        "slippage_bps": min(500, settings.slippage_bps + COST_STRESS_BPS),
+    })
+    stress = simulate(challenger, stressed_settings)
+    checks = promotion_checks(current, candidate, stress, settings)
     digest = hashlib.sha256(json.dumps([astuple(bar) for bar in bars]).encode()).hexdigest()
     return {"symbol": config["symbol"], "timeframe": timeframe, "start": bars[start].time,
             "end": bars[-1].time + step, "bars": len(bars) - start, "data_sha256": digest,
             "champion": champion["version"] if champion else None, "challenger": challenger["version"],
             "champion_metrics": current, "challenger_metrics": candidate, "checks": checks,
+            "promotion_policy": PROMOTION_POLICY, "stress": {
+                "fee_bps": stressed_settings.fee_bps, "slippage_bps": stressed_settings.slippage_bps,
+                "expectancy": stress["expectancy"], "net_return_pct": stress["net_return_pct"],
+            },
             "eligible": all(checks.values()), "settings": settings.model_dump()}
 
 
@@ -108,7 +138,11 @@ class ShadowRegistry:
                 raise ValueError("Confirm the exact challenger version and comparison.")
             config = self.models.get(confirmed_version)["config"]
             symbol, timeframe = config["symbol"], config["timeframe"]
-            if not result["eligible"]:
+            if result.get("promotion_policy") != PROMOTION_POLICY:
+                raise ValueError("Run a new shadow comparison under the current promotion rules.")
+            settings = Settings.model_validate(result["settings"])
+            checks = promotion_checks(result["champion_metrics"], result["challenger_metrics"], result["stress"], settings)
+            if not result["eligible"] or not all(checks.values()):
                 raise ValueError("The challenger did not pass the promotion requirements.")
             current = self.active(symbol, timeframe)
             if current != result["champion"] or current == confirmed_version:
