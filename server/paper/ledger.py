@@ -182,6 +182,9 @@ class PaperLedger:
     def history(self):
         return [self.order_json(row) for row in self.db.execute("SELECT * FROM paper_orders ORDER BY id DESC LIMIT 100")]
 
+    def record_quote(self, order_id, quote, at, fill_id=None):
+        """Allow an isolated research ledger to retain execution evidence."""
+
     def buy_room(self, currency, account, exposure, held_value, price, quote):
         equity = amount(account["cash"]) + exposure
         cash = amount(account["cash"] - self.reserved(currency))
@@ -313,6 +316,7 @@ class PaperLedger:
                 (request_key, body, symbol, currency, side, kind, units(qty), units(qty), reserve,
                  units(limit) if limit is not None else None, at, eligible, eligible + 30_000 if kind == "MARKET" else None, reason),
             )
+            self.record_quote(row.lastrowid, quote, at)
             return self.order(row.lastrowid)
 
     def adjusted(self, quote_price, side, tick):
@@ -411,12 +415,13 @@ class PaperLedger:
         if buy and debit > order["reserved"]:
             return
         pnl = self.apply_fill(order, count, notional, fee, quote)
-        self.db.execute(
+        fill = self.db.execute(
             "INSERT INTO paper_fills(order_id,symbol,time,received_at,quote_id,side,quantity,price,fee,friction,pnl,reason) "
             "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (order["id"], order["symbol"], quote.event_time, quote.received_at, quote_id, order["side"],
              count, units(price), fee, units(abs(price - observed) * qty), pnl, order["reason"]),
         )
+        self.record_quote(order["id"], quote, at, fill.lastrowid)
         remaining = order["remaining"] - count
         self.db.execute("UPDATE paper_orders SET remaining=?,reserved=?,status=? WHERE id=?",
                         (remaining, order["reserved"] - debit if buy and remaining else 0,

@@ -96,6 +96,17 @@ The exit audit compares the existing rules with 3- and 6-bar holding limits, inc
 
 The efficiency audit extends the trend filter with three fixed candidates. It tests a 12-hour interval between accepted BUY signals, an ATR-to-price threshold of twice the modeled round-trip costs, and both together. Each candidate uses the same signals at normal and higher execution costs, preserving technical exits. The audit checks whether candidates beat both the original rules and the trend filter.
 
+### Prospective strategy shadow study
+
+Run from the repository root in the project virtual environment. It uses the base dependencies.
+
+    python -m server.strategy_forward run
+    python -m server.strategy_forward status
+
+Run the second command in another terminal. One public Binance WebSocket supplies the original technical rules, the locked trend/cooldown/ATR candidate, and the candidate with 5 bps extra fee and 5 bps extra slippage. Each arm has its own simulated cash and ledger in `data/strategy-forward/`. The study observes new WebSocket-confirmed hourly closes after startup. Historical candles only warm up the indicators. Existing study directories resume with the original protocol, cash and positions. Pending simulated orders are cancelled on disconnect or restart.
+
+The status report separates spread, midpoint movement after submission, fill slippage, and fees using bid/ask captured at submission and at every eligible fill. Amounts are USDT. Stale quotes suppress current returns. The first scheduled check with fresh quotes and at least 30 completed candidate positions freezes one decision snapshot. A positive lower 95% block-bootstrap expectancy bound, a higher net return than the original, a positive stressed return and a drawdown within the limits are required to proceed with research. The runner has its own process and does not use the main paper account, historical holdout or any broker endpoint.
+
 ## Run checks
 
 **Windows**

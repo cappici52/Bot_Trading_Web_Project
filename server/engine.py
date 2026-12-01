@@ -27,7 +27,7 @@ class Intent:
 
 
 class Engine:
-    def __init__(self, book: Book, *, production: bool = False):
+    def __init__(self, book: Book, *, production: bool = False, ledger_class=PaperLedger):
         self.book = book
         self.settings = book.settings
         self.halted = book.halted
@@ -47,7 +47,7 @@ class Engine:
         self.models = None
         self.shadow = None
         self.bot_mode = "PAUSED"
-        self.paper = PaperLedger(self) if production else None
+        self.paper = ledger_class(self) if production else None
         self.decisions = Decisions(book) if production else None
         self.swing_seen: dict[tuple[str, str], int] = {}
 

@@ -80,22 +80,25 @@ def entry_actions(frame, actions, rule):
 
 def efficiency_actions(frame, actions, rule, settings):
     trend = entry_actions(frame, actions, "trend")
-    round_trip = (2 * settings.fee_bps + settings.spread_bps + 2 * settings.slippage_bps) / 10_000
-    min_range = COST_FLOOR_MULTIPLIER * round_trip
     use_floor = rule in {"trend_cost_floor", "trend_cooldown_and_cost_floor"}
-    cooldown = COOLDOWN_HOURS * HOUR if rule != "trend_cost_floor" else 0
+    cooldown = rule != "trend_cost_floor"
     last_accepted = None
     filtered = []
     for timestamp, atr, action in zip(frame.time, frame.atr / frame.close, trend, strict=True):
         if action == "BUY":
-            eligible_range = not use_floor or np.isfinite(atr) and atr >= min_range
-            eligible_time = last_accepted is None or timestamp - last_accepted >= cooldown
-            if eligible_range and eligible_time:
+            if efficient_entry(timestamp, atr, last_accepted, settings, use_floor=use_floor, cooldown=cooldown):
                 last_accepted = timestamp
             else:
                 action = "HOLD"
         filtered.append(action)
     return filtered
+
+
+def efficient_entry(timestamp, atr, last_accepted, settings, *, use_floor=True, cooldown=True):
+    round_trip = (2 * settings.fee_bps + settings.spread_bps + 2 * settings.slippage_bps) / 10_000
+    eligible_range = not use_floor or np.isfinite(atr) and atr >= COST_FLOOR_MULTIPLIER * round_trip
+    eligible_time = not cooldown or last_accepted is None or timestamp - last_accepted >= COOLDOWN_HOURS * HOUR
+    return eligible_range and eligible_time
 
 
 def audit(frames, settings, trials, phase):
