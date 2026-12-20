@@ -220,10 +220,13 @@ def open_readonly(path):
     return db
 
 
-def execution_summary(db):
+def execution_summary(db, gaps=()):
     totals = defaultdict(Decimal)
     positions = {}
+    opened = {}
     closed = []
+    interrupted = 0
+    latest = None
     for fill in db.execute("""
         SELECT f.*, s.bid AS start_bid,s.ask AS start_ask, s.recorded_at AS submit_at,
                e.bid AS fill_bid,e.ask AS fill_ask,e.recorded_at AS fill_at
@@ -244,17 +247,25 @@ def execution_summary(db):
         totals["fill_records"] += 1
         totals["fill_delay_ms"] += fill["fill_at"] - fill["submit_at"]
         held, pnl = positions.get(fill["symbol"], (0, 0))
+        if not held:
+            opened[fill["symbol"]] = fill["fill_at"]
         position = (held + sign * fill["quantity"], pnl + (fill["pnl"] or 0))
         if position[0]:
             positions[fill["symbol"]] = position
         else:
             closed.append({"net_pnl": float(amount(position[1]))})
+            start = opened.pop(fill["symbol"])
+            crossed = any(start < end and fill["fill_at"] > begin for begin, end in gaps)
+            interrupted += int(crossed)
+            latest = {"symbol": fill["symbol"], "at": fill["fill_at"], "reason": fill["reason"],
+                      "net": closed[-1]["net_pnl"], "crossed_gap": crossed}
             positions.pop(fill["symbol"], None)
     interval = expectancy_interval(closed)
     return {"closed_trades": len(closed), "expectancy": sum(row["net_pnl"] for row in closed) / len(closed) if closed else None,
             "expectancy_interval": interval, "costs": {key: float(totals[key]) for key in
                                                       ("fees", "spread", "move_after_submit", "slippage")},
             "fills": int(totals["fill_records"]),
+            "interrupted_trades": interrupted, "latest_close": latest,
             "average_fill_delay_ms": float(totals["fill_delay_ms"] / totals["fill_records"]) if totals["fill_records"] else None}
 
 
@@ -281,7 +292,7 @@ def report(directory, at):
     arms = {}
     for name in ROLES:
         with closing(open_readonly(directory / f"{name}.sqlite3")) as db:
-            metrics = execution_summary(db)
+            metrics = execution_summary(db, gaps)
             metrics["positions"] = [{"symbol": symbol, "quantity": float(amount(quantity)), "entry": cost / quantity}
                                     for symbol, quantity, cost in db.execute(
                                         "SELECT symbol,quantity,cost FROM paper_positions WHERE quantity>0 ORDER BY symbol")]
@@ -301,6 +312,7 @@ def report(directory, at):
               and base["max_drawdown_pct"] is not None
               and candidate["max_drawdown_pct"] <= min(NORMAL.max_drawdown_pct, base["max_drawdown_pct"] + 1)}
     return {"started_at": iso_time(started_at), "checked_at": iso_time(checked_at),
+            "as_of": at, "ttl_ms": QUOTE_TTL_MS, "paused": (directory / "paused").exists(),
             "feed": progress["feed"], "alive": alive, "quotes": quotes, "target": MIN_CLOSED_TRADES,
             "gap_count": len(gaps), "last_gap": list(gaps[0]) if gaps else None,
             "fresh_quotes": bool(fresh), "signals_recorded": signals, "arms": arms,

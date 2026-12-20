@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import sqlite3
 from contextlib import asynccontextmanager, nullcontext
 from dataclasses import asdict
 from decimal import Decimal
@@ -25,6 +26,7 @@ from .model_research import Models, train
 from .research import compare, parse_csv
 from .runtime import execution_lock, maintain_orders
 from .stream import desk_events
+from .strategy_forward import ROOT as STUDY_DIR, report as study_report
 from .shadow import ShadowRegistry, compare_models
 from .walkforward import save_run, walk_forward
 
@@ -78,7 +80,8 @@ class ModelRollback(ModelConfirmation, ModelTraining):
     pass
 
 
-def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = True) -> FastAPI:
+def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = True,
+               study_dir: Path = STUDY_DIR) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         with execution_lock(path) if live else nullcontext():
@@ -133,6 +136,15 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         return {"status": "ok" if "stopped" not in workers.values() else "degraded", "paper_only": True,
                 "bot_mode": "HALTED" if engine.halted else engine.bot_mode,
                 "feeds": engine.feeds, "workers": workers}
+
+    @app.get("/api/strategy-forward")
+    def forward_status():
+        if not (study_dir / "market.sqlite3").is_file():
+            return {"status": "not_started"}
+        try:
+            return {"status": "ready", **study_report(study_dir, now_ms())}
+        except (sqlite3.Error, OSError, TypeError, KeyError, ValueError) as exc:
+            raise HTTPException(503, "Shadow study unavailable") from exc
 
     @app.get("/api/state")
     async def state():

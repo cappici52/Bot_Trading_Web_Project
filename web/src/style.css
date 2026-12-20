@@ -171,3 +171,9 @@ tbody tr:last-child td { border-bottom: 0; }
 @media (min-width: 521px) and (max-width: 950px) {
   .csv-picker { flex-wrap: wrap; }
 }
+
+.study-summary, .study-quotes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; }
+.study-summary progress { width: 100%; height: 9px; accent-color: var(--mint); }
+.study-quotes { padding: 0 17px 17px; }
+.study-gap { padding: 12px 16px; border-left: 3px solid #ecb46f; background: #30271f; color: #ffdcac; font-size: .89rem; }
+.study-summary .hint, .study-quotes .hint, .study-gap p { margin-top: 5px; }

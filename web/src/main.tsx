@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Activity, CandlestickChart, CircleStop, FlaskConical, Settings2, Wallet } from 'lucide-react'
+import { Activity, CandlestickChart, CircleStop, FlaskConical, RadioTower, Settings2, Wallet } from 'lucide-react'
+import { ForwardStudy, studyWarning, useStudy } from './ForwardStudy'
 import { api, type Bar, type Settings, type State } from './api'
 import { LocaleProvider, useLocale } from './locale'
 import { MarketChart } from './MarketChart'
@@ -16,6 +17,7 @@ const tabs = [
   { label: 'Markets', Icon: CandlestickChart, description: 'Live market data, signals and simulated execution' },
   { label: 'Portfolio', Icon: Wallet, description: 'Virtual balances, exposure and fill history' },
   { label: 'Research', Icon: FlaskConical, description: 'Historical backtests and out-of-sample performance' },
+  { label: 'Shadow study', Icon: RadioTower, description: 'Hourly signals and simulated trading on Binance' },
   { label: 'Settings', Icon: Settings2, description: 'Virtual capital, automation and risk controls' },
 ] as const
 
@@ -29,6 +31,7 @@ function savedWatchlist(): string[] | null {
 function App() {
   const { language, setLanguage, t, format, timestamp, status, error } = useLocale()
   const [tab, setTab] = useState<typeof tabs[number]['label']>('Markets')
+  const study = useStudy(tab === 'Shadow study')
   const [state, setState] = useState<State | null>(null)
   const [symbol, setSymbol] = useState('BTCUSDT')
   const [watchlist, setWatchlist] = useState(savedWatchlist)
@@ -142,6 +145,8 @@ function App() {
         </div>
       </header>
       {connectionError && <p className="error" role="alert">{t(connectionError)}</p>}
+      {tab === 'Shadow study' ? <ForwardStudy data={study} /> : studyWarning(study) &&
+        <button className="error" onClick={() => setTab('Shadow study')}>{t('Shadow study')} · {t(studyWarning(study))}</button>}
       {feedback && <p className={feedback.error ? 'error' : 'success'} role={feedback.error ? 'alert' : 'status'}>
         {feedback.error ? error(feedback.text) : t(feedback.text, feedback.side ? { side: t(feedback.side) } : {})}
       </p>}

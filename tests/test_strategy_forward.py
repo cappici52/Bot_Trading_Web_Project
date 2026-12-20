@@ -142,3 +142,30 @@ def test_stalled_child_replaced(tmp_path, monkeypatch):
     monkeypatch.setattr(watch, "STALL_SECONDS", -1)
     assert watch.run_once(tmp_path, tmp_path / "paused")
     assert not child.running
+
+
+def test_forward_dashboard_is_read_only_and_fails_closed(tmp_path):
+    import asyncio
+    import httpx
+    from server.main import create_app
+
+    async def check():
+        directory = tmp_path / "study"
+        app = create_app(tmp_path / "desk.db", live=False, study_dir=directory)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost") as client:
+            url = "/api/strategy-forward"
+            assert (await client.get(url)).json() == {"status": "not_started"}
+            assert not directory.exists()
+            directory.mkdir()
+            with ExitStack() as books:
+                study = ForwardStudy(directory, books)
+                study.publish(now_ms() - 60000)
+                data = (await client.get(url)).json()
+                assert data["status"] == "ready" and not data["alive"]
+                assert data["arms"]["candidate"]["net_return_pct"] is None
+                assert (await client.post(url)).status_code in (404, 405)
+                study.book.db.execute("DELETE FROM study_progress")
+                study.book.db.commit()
+                assert (await client.get(url)).status_code == 503
+
+    asyncio.run(check())
