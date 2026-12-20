@@ -88,3 +88,57 @@ def test_checkpoint_is_saved_once_only_when_quotes_and_sample_are_ready(tmp_path
         state["checked_at"] = "later"
         study.checkpoint(now_ms())
         assert study.book.db.execute("SELECT result FROM study_checkpoint").fetchone()[0] == first
+
+
+def test_gap_audit_and_expired_quotes(tmp_path):
+    with ExitStack() as books:
+        study = ForwardStudy(tmp_path, books)
+        at = study.last_seen
+        study.publish(at + 60000)
+        state = report(tmp_path, at + 60000)
+        assert state["last_gap"] == [at, at + 60000]
+        assert state["alive"] and not state["fresh_quotes"]
+        assert state["arms"]["candidate"]["net_return_pct"] is None
+        assert not report(tmp_path, at + 70000)["alive"]
+
+
+def test_supervisor_restarts_crash_but_stops_on_normal_exit(tmp_path, monkeypatch):
+    from server import forward_watch as watch
+    calls = []
+    monkeypatch.setattr(watch, "run_once", lambda *_: calls.append(1) or len(calls) == 1)
+    monkeypatch.setattr(watch.time, "sleep", lambda _: None)
+    monkeypatch.setattr(watch, "configure_log", lambda _: None)
+    watch.supervise(tmp_path)
+    assert len(calls) == 2
+    (tmp_path / "paused").touch()
+    watch.supervise(tmp_path)
+    assert len(calls) == 2
+
+
+def test_stalled_child_replaced(tmp_path, monkeypatch):
+    from server import forward_watch as watch
+
+    class Stalled:
+        pid = 1
+        running = True
+
+        def start(self):
+            pass
+
+        def is_alive(self):
+            return self.running
+
+        def join(self, timeout):
+            pass
+
+        def terminate(self):
+            self.running = False
+
+        def close(self):
+            assert not self.running
+
+    child = Stalled()
+    monkeypatch.setattr(watch.mp.get_context("spawn"), "Process", lambda **kwargs: child)
+    monkeypatch.setattr(watch, "STALL_SECONDS", -1)
+    assert watch.run_once(tmp_path, tmp_path / "paused")
+    assert not child.running

@@ -71,6 +71,9 @@ class ForwardStudy(Engine):
             CREATE TABLE IF NOT EXISTS study_checkpoint (
                 id INTEGER PRIMARY KEY CHECK(id=1), result TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS study_gaps (
+                last_seen INTEGER PRIMARY KEY, resumed_at INTEGER NOT NULL
+            );
         """)
         with self.book.transaction():
             self.book.db.execute("INSERT OR IGNORE INTO study_protocol VALUES (1,?,?)",
@@ -91,6 +94,9 @@ class ForwardStudy(Engine):
             arm.session_guards, arm.instrument_rules = self.session_guards, self.instrument_rules
             arm.bot_mode = "RUNNING"
             self.arms[name] = arm
+        prior = self.book.db.execute("SELECT checked_at,state FROM study_progress").fetchone()
+        self.last_seen = prior[0] if prior else None
+        self.received = json.loads(prior[1]).get("received", {}) if prior else {}
         self.publish(now_ms())
 
     def status(self, provider, status):
@@ -144,22 +150,30 @@ class ForwardStudy(Engine):
                     arm.paper.risk.event(at, "FORWARD_ORDER_REJECTION", str(exc), symbol)
 
     def publish(self, at):
-        fresh = all(self.quote(symbol, at) for symbol in SYMBOLS)
-        state = {"feed": self.feeds[SOURCE], "fresh": fresh, "equity": {}}
+        valid = {symbol: q.received_at for symbol in SYMBOLS if (q := self.quote(symbol, at))}
+        self.received.update(valid)
+        fresh = len(valid) == len(SYMBOLS)
+        state = {"feed": self.feeds[SOURCE], "fresh": fresh, "equity": {},
+                 "received": self.received, "valid": list(valid)}
         for name, arm in self.arms.items():
             exposure = arm.paper.value("USDT", at) if fresh else None
             state["equity"][name] = float(amount(arm.paper.account("USDT")["cash"]) + exposure) if exposure is not None else None
         with self.book.db:
+            if self.last_seen and at - self.last_seen > QUOTE_TTL_MS:
+                self.book.db.execute("INSERT OR IGNORE INTO study_gaps VALUES (?,?)", (self.last_seen, at))
             self.book.db.execute("INSERT OR REPLACE INTO study_progress VALUES (1,?,?)",
                                  (at, json.dumps(state, allow_nan=False)))
+        self.last_seen = at
 
-    async def monitor(self):
+    async def monitor(self, pulse=None):
         minute = None
         while True:
             at = now_ms()
             for arm in self.arms.values():
                 arm.paper.expire(at)
             self.publish(at)
+            if pulse:
+                pulse()
             current_minute = at // 60_000
             if current_minute != minute:
                 minute = current_minute
@@ -186,17 +200,18 @@ def open_book(path):
         book.db.close()
 
 
-async def collect(directory):
+async def collect(directory, pulse=None):
     with execution_lock(directory / "market.sqlite3"), ExitStack() as books:
         study = ForwardStudy(directory, books)
         print(f"Forward study started at {iso_time(study.started_at)}", flush=True)
         try:
             async with asyncio.TaskGroup() as tasks:
-                monitor = tasks.create_task(study.monitor())
+                monitor = tasks.create_task(study.monitor(pulse))
                 await tasks.create_task(run_binance(study))
                 monitor.cancel()
         finally:
-            study.status(SOURCE, "Stopped")
+            if study.feeds[SOURCE] != "Provider access unavailable":
+                study.status(SOURCE, "Stopped")
 
 
 def open_readonly(path):
@@ -255,11 +270,21 @@ def report(directory, at):
         signals = market.execute("SELECT count(*) FROM study_signals").fetchone()[0]
         saved = market.execute("SELECT result FROM study_checkpoint").fetchone()
         checkpoint = json.loads(saved[0]) if saved else None
-    fresh = progress["fresh"] and 0 <= at - checked_at <= QUOTE_TTL_MS
+        gaps = []
+        if market.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='study_gaps'").fetchone():
+            gaps = market.execute("SELECT last_seen,resumed_at FROM study_gaps ORDER BY resumed_at DESC").fetchall()
+    alive = 0 <= at - checked_at <= QUOTE_TTL_MS
+    quotes = {symbol: {"received_at": stamp, "fresh": alive and symbol in progress.get("valid", [])
+                       and stamp is not None and 0 <= at - stamp <= QUOTE_TTL_MS}
+              for symbol in SYMBOLS for stamp in [progress.get("received", {}).get(symbol)]}
+    fresh = progress["fresh"] and alive and all(q["fresh"] for q in quotes.values())
     arms = {}
     for name in ROLES:
         with closing(open_readonly(directory / f"{name}.sqlite3")) as db:
             metrics = execution_summary(db)
+            metrics["positions"] = [{"symbol": symbol, "quantity": float(amount(quantity)), "entry": cost / quantity}
+                                    for symbol, quantity, cost in db.execute(
+                                        "SELECT symbol,quantity,cost FROM paper_positions WHERE quantity>0 ORDER BY symbol")]
             drawdown = db.execute("SELECT max(100.0 * max(0, high_water-equity)/high_water) "
                                   "FROM paper_equity_points WHERE currency='USDT' AND high_water>0").fetchone()[0]
             halted = db.execute("SELECT risk_halted FROM paper_accounts WHERE currency='USDT'").fetchone()[0]
@@ -276,7 +301,8 @@ def report(directory, at):
               and base["max_drawdown_pct"] is not None
               and candidate["max_drawdown_pct"] <= min(NORMAL.max_drawdown_pct, base["max_drawdown_pct"] + 1)}
     return {"started_at": iso_time(started_at), "checked_at": iso_time(checked_at),
-            "feed": progress["feed"] if 0 <= at - checked_at <= QUOTE_TTL_MS else "No recent runner heartbeat",
+            "feed": progress["feed"], "alive": alive, "quotes": quotes, "target": MIN_CLOSED_TRADES,
+            "gap_count": len(gaps), "last_gap": list(gaps[0]) if gaps else None,
             "fresh_quotes": bool(fresh), "signals_recorded": signals, "arms": arms,
             "checks": checks, "decision_checkpoint": checkpoint,
             "eligible_for_further_research": checkpoint is not None and all(checkpoint["checks"].values())}

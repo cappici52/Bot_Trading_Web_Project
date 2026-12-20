@@ -128,3 +128,9 @@ The status report separates spread, midpoint movement after submission, fill sli
 The offline backend tests use isolated temporary databases and fixture messages. To run the Binance production smoke test separately, set `PAPER_LIVE_SMOKE=1` and run `python -m pytest tests/live/test_binance.py -q` in the virtual environment. The optional IEX smoke requires `PAPER_LIVE_IEX=1`, authorized credentials in the test process environment, and an open IEX session.
 
 See the [health status](http://127.0.0.1:8765/api/health) and [local API schema](http://127.0.0.1:8765/openapi.json). The server binds to loopback and takes an OS lock for each database. See [ARCHITECTURE.md](ARCHITECTURE.md) for storage and process boundaries.
+
+### Shadow watchdog
+
+Use the project virtual environment and run **one** of the standalone collector or `python -m server.forward_watch watch`. The watchdog owns only the three simulated study accounts. It restarts crashes with 10–300 second backoff and replaces its own worker after 60 seconds without a heartbeat. Binance handles feed retries separately. Access denial, a conflicting owner or a protocol mismatch stops the run. Review local logs in `data/strategy-forward/`. Use `python -m server.forward_watch pause` to stop and suppress sign-in runs, then `python -m server.forward_watch resume` to run again. On Windows use `.\shadow-startup.ps1 Install` or `.\shadow-startup.ps1 Uninstall` to enable or remove the current user's sign-in shortcut. It starts only the watchdog. On macOS/Linux run watch from the project directory or your user login manager.
+
+A sleeping or powered-off computer cannot enforce stops. Pending orders are cancelled on restart. Open positions resume protection on fresh quotes only. A gap over five seconds between collector heartbeats is recorded. Returns may include exits across gaps. Review those separately before interpreting the checkpoint.
