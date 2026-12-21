@@ -211,3 +211,11 @@ Eight independent local SQLite accounts in `<database>.league/` copy the same US
 | H | Passive benchmark. Attempts an initial purchase in each asset within normal sizing limits, keeps unallocated cash and holds without stops or rebalancing. Unfilled entries with no position may retry in a later hour. |
 
 A–G act only on new live hourly closes within 30 seconds. Select a portfolio for closed round trips by entry regime and cumulative execution costs. Equity is cash plus remaining positions marked at bid before future exit costs. Rank uses net return percentage minus maximum observed drawdown percentage. Ties use the fraction of profitable UTC days among days with fully closed positions. The table needs two eligible portfolios that have traded. Ranks are provisional, especially when a model joins late, exposure differs, or samples are small. This research never promotes a model or changes the main bot.
+
+## Loss analysis
+
+Open **Simulation → Loss analysis**. Select A–H for simulated fills from the local league. Partial fills count together once the position closes. The report excludes open positions and separates fees and execution friction from gross midpoint P&L. Group results by asset, exit trigger, entry regime, Bangkok entry time or holding period (under 1 hour, 1 to under 6, 6 or more). These groups overlap across views and cannot establish causation.
+
+For historical validation, use the BTC/ETH/SOL hourly export at `data/ml-binance-2026.json` described above. From the repository root with the environment active, run `python -m server.loss_audit` once. It records six additional trials, uses three chronological validation windows before 2026-10-01 UTC, leaves the final holdout sealed and refuses to overwrite `data/ml-study/loss-audit.json`. Keep the ledger and report local.
+
+Select a rule to see closed USDT totals summed across independent assets and windows. Comparison percentages compound equally weighted hourly log returns including open marks. Drawdown is the worst single asset/window. Stress adds 5 basis points each to fees and slippage. The lower bound uses a trial-adjusted 24-hour block bootstrap against the baseline. The report never changes trading rules.

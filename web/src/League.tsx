@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import { useLocale } from './locale'
 
-const names: Record<string,string> = {
+export const names: Record<string,string> = {
   A:'Technical baseline', B:'Trend following', C:'Mean reversion', D:'Momentum',
   E:'Technical + book imbalance', F:'Technical + volume delta', G:'Technical + ML', H:'Buy and hold',
 }
