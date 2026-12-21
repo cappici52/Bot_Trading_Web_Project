@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import { useLocale } from './locale'
 import { ForwardReview } from './ForwardReview'
+import { GapRecovery } from './GapRecovery'
 
 const names={active:'Trend allocation',passive:'Buy and hold'}
 type Role=keyof typeof names
@@ -75,6 +76,7 @@ export function AllocationForward({halted}:{halted:boolean}){
       })}</tbody></table></div>
       <p className="panel-pad hint">{t('BTC sets the daily target at 01:00 UTC. The passive target uses the prior 45 days once. Position sizes can differ after fills and risk checks.')}</p>
     </section>
+    {report.started && <GapRecovery started={report.started}/>}
     {report.started && <ForwardReview started={report.started}/>}
     <section className="panel">
       <div className="desk-row"><h2>{t('Period returns')}</h2>

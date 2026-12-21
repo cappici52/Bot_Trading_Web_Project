@@ -316,6 +316,14 @@ Monte Carlo draws 10,000 one-year paths by resampling contiguous seven-day block
 
 ## Phase 15 live 90-day paper comparison
 
+### Automatic data recovery
+
+The backend checks completed minute slots at startup and about once per minute, including after Windows sign-in with the shortcut enabled. No browser is required. See **Automatic data recovery** on the Phase 15 page. Live coverage is the share of elapsed minute slots with a recorded portfolio valuation. A brief interruption inside a recorded minute may be invisible. After fresh observations resume, missing slots are checked against closed Binance Spot 1m candles for BTC, ETH and SOL against USDT. Only minutes with all three count as recovered. Partial history remains unavailable for the affected asset. Large gaps can take several cycles. Requests are paged, capped and retried after cooldown.
+
+The report shows each asset's low, high and final change relative to the first missing minute's open. For a missed 01:00 UTC slot, the previous recorded allocation is compared with the target from 120 preceding BTC daily candles, with the actual decision time if recorded later. These are potential allocation changes. Historical candles cannot recreate executable quotes, trades, profits or observed days. Recovery reads the study in read-only mode and stores separate local files ending in .recovery.sqlite3 and .recovery.json. The 90-day rules and live coverage remain unchanged.
+
+### Opening the study
+
 Open **Simulation → Phase 15 · 90 days**. The dedicated instance uses [port 8778](http://127.0.0.1:8778/#phase15). To resume that instance after shutdown, run `.\start.ps1 -Phase15` on Windows or `sh start.sh --phase15` on macOS/Linux. Keep the entire data directory including `data/phase15.sqlite3` and `data/phase15.sqlite3.phase15/`. Each server database has its own study, league and emergency stop. Starting the default database opens a separate experiment.
 
 The backend runs independently of browser tabs and the main bot. Leave the computer awake, online and the server running. Emergency stop on this server cancels pending study orders and suspends the comparison. Existing simulated positions remain. Only fresh, eligible production Binance Spot quotes for all three assets allow decisions or fills. Historical candles only establish the signal and initial risk match. The simulator records submission and fill quotes, respects venue sizing, latency, partial fills and risk limits, and cancels outstanding orders on restart or feed interruption. Incomplete orders are reconsidered at the next daily decision. No missed orders are backfilled.
@@ -326,7 +334,7 @@ Daily, ISO weekly and monthly returns use the latest fresh bid marks recorded ea
 
 ### Windows sign-in and automatic reviews
 
-After the first dedicated launch, run `.\phase15-startup.ps1 Install` to enable the current user's Startup shortcut. Use `.\phase15-startup.ps1 Status` to inspect it or `.\phase15-startup.ps1 Uninstall` to remove it without stopping a running server. It starts the existing local environment at Windows sign-in, leaves an occupied port alone and requires the existing database files and built UI. No administrator rights, browser or extra login required. Keep the project at its installed path. Check `data/phase15-startup.log` and [Phase 15](http://127.0.0.1:8778/#phase15) if startup fails. Sleep, shutdown and sign-out interrupt observation. No backfills.
+After the first dedicated launch, run `.\phase15-startup.ps1 Install` to enable the current user's Startup shortcut. Use `.\phase15-startup.ps1 Status` to inspect it or `.\phase15-startup.ps1 Uninstall` to remove it without stopping a running server. It starts the existing local environment at Windows sign-in, leaves an occupied port alone and requires the existing database files and built UI. No administrator rights, browser or extra login required. Keep the project at its installed path. Check `data/phase15-startup.log` and [Phase 15](http://127.0.0.1:8778/#phase15) if startup fails. Sleep, shutdown and sign-out interrupt observation. No retroactive forward observations.
 
 The backend reads the ledgers without changing the trial. It refreshes a separate review file every minute and reconstructs cumulative UTC daily reviews. Day 7, 14, 30, 60 and 90 reviews use the first recorded mark after both elapsed time and decision counts qualify. Trade reviews use the first 30, 50 or 100 fully closed trend positions. Multiple fills per asset form one round until flat. Only a completed sale counts. An unfilled milestone may remain pending at the original 90-day finish. The 95% block bootstrap interval for mean net USDT per closed round starts at 30 rounds.
 
