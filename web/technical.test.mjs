@@ -19,3 +19,36 @@ test('Wilder smoothing, trend, 20-bar levels and insufficient history', () => {
   assert.equal(analyse(rows.slice(0, 14)).atr, null)
   assert.equal(analyse([]).trend, null)
 })
+
+import {scan} from './src/scan.ts'
+const at = 100 * 3600000
+const sample = analyse(rows.map((bar, i) => ({...bar, time: (10+i)*3600000, low: 90, high:110, open:99,close:100})))
+const coin = {symbol:'BTCUSDT',provider:'Binance',currency:'USDT',feed_state:'REALTIME',
+  quote:{received_at:at,bid:91,ask:91.01},limits:{minimum:.01,maximum:100,step:.01,tick:.01,notional:5}}
+const desk = {positions:[],accounts:[{currency:'USDT',available:1000,cash:1000,equity:1000}],
+  settings:{slippage_bps:3,fee_bps:10,spread_bps:4,risk_per_trade_pct:1,allocation_pct:10,max_positions:3,max_exposure_pct:50}}
+test('scenario direction, score and position risk cap', () => {
+  const plans = scan(coin,desk,{...sample,atr:4},'1h',at)
+  assert.equal(plans.length,4)
+  for(const p of plans) {
+    assert.equal(p.tp1-p.entry,p.entry-p.stop)
+    assert.equal(p.tp2-p.entry,2*(p.entry-p.stop))
+    assert.equal(p.score,p.checks.filter(c=>c.pass).reduce((s,c)=>s+c.weight,0))
+    assert.equal(p.expires,at+3600000)
+    if(p.side==='SELL') assert.equal(p.quantity,null)
+    else assert.ok(p.loss > 0 && p.loss <= 10 && p.entry*p.quantity<=100)
+  }
+})
+test('scanner rejects stale inputs, missing access and orders on halt', () => {
+  for (const input of [{...coin,quote:null},{...coin,limits:null},{...coin,feed_state:'STALE'}])
+    assert.deepEqual(scan(input,desk,sample,'1h',at),[])
+  assert.deepEqual(scan(coin,desk,sample,'1h',at+5001),[])
+  assert.deepEqual(scan(coin,desk,sample,'15m',at),[])
+  assert.ok(scan(coin,{...desk,halted:true},sample,'1h',at).every(p=>p.quantity===null))
+})
+test('breached BUY stops never display a size or confirmation', () => {
+  const quote = {received_at:at, bid:80, ask:80.01}
+  const buys = scan({...coin,quote},desk,{...sample,atr:4},'1h',at).filter(p=>p.side==='BUY')
+  assert.equal(buys.length,2)
+  assert.ok(buys.every(p=>p.invalid && !p.confirmed && p.quantity===null))
+})

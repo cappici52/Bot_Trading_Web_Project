@@ -4,6 +4,8 @@ import { api, type Asset, type Bar, type State } from './api'
 import { analyse, closedBars, frames, type Frame } from './technical'
 import { MarketChart } from './MarketChart'
 import { TradePlan } from './TradePlan'
+import { SetupWatch, FedNews } from './SetupWatch'
+import { scan, period, type ScanFrame } from './scan'
 import { useLocale } from './locale'
 
 type Readings = Record<Frame, ReturnType<typeof analyse>>
@@ -12,6 +14,13 @@ export function Terminal({ asset, state, select, simulate }: {
 }) {
   const { t, format, timestamp } = useLocale()
   const [frame, setFrame] = useState<Frame>('1h')
+  const [scanFrame, setScanFrame] = useState<ScanFrame>('1h')
+  const [overlay, setOverlay] = useState('')
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => tick(n => n + 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
   const [rsi, setRsi] = useState(true)
   const [volume, setVolume] = useState(true)
   const [levels, setLevels] = useState(false)
@@ -39,11 +48,20 @@ export function Terminal({ asset, state, select, simulate }: {
   }, [symbol, last_candle, revision])
   const values = history?.symbol === symbol ? history.values : undefined
   const row = values?.[frame]
+  const now = Date.now()
+  const plans = scan(asset, state, values?.[scanFrame], scanFrame, now)
+  const active = plans.find(p => p.id === overlay)
+  const seconds = Math.ceil((period[scanFrame] - now % period[scanFrame]) / 1000)
   const last = row?.bars.at(-1)
-  const lines = useMemo(() => levels && row?.support != null && row.resistance != null ? [
+  const lines = useMemo(() => active ? [
+    {price: active.entry, title: t('Entry'), color: '#ffc358'},
+    {price: active.stop, title: 'SL', color: '#fc6579'},
+    {price: active.tp1, title: 'TP1', color: '#1cc99c'},
+    {price: active.tp2, title: 'TP2', color: '#1cc99c'},
+  ] : levels && row?.support != null && row.resistance != null ? [
     {price: row.support, title: t('Support'), color: '#1cc99c'},
     {price: row.resistance, title: t('Resistance'), color: '#fc6579'},
-  ] : [], [levels, row, t])
+  ] : [], [levels, row, t, active?.id])
   const current = asset.price != null
   return <>
     <section className="panel terminal">
@@ -61,7 +79,8 @@ export function Terminal({ asset, state, select, simulate }: {
         </div>
       </div>
       <div className="desk-row hint">
-        <label><input type="checkbox" checked={levels} onChange={e => setLevels(e.target.checked)} /> {t('Support / resistance (20 bars)')}</label>
+        <label><input type="checkbox" checked={levels && !active} onChange={e => {setOverlay(''); setLevels(e.target.checked)}} /> {t('Support / resistance (20 bars)')}</label>
+        {active && <button onClick={() => setOverlay('')}>{active.side} {active.frame} · {active.zone} ×</button>}
         <span>{t('Bid / ask')} · {format(asset.quote?.bid)} / {format(asset.quote?.ask)}</span>
         <span className="ms-auto">{t('Last closed bar opened')} · {last ? timestamp(last.time) : '—'}</span>
         <button onClick={() => refresh(n => n + 1)} aria-label={t('Refresh chart')}><RefreshCw size={14}/></button>
@@ -73,6 +92,14 @@ export function Terminal({ asset, state, select, simulate }: {
       <div className="chart-footer hint"><span>{t('Closed bars only')} · UTC · {row?.bars.length ?? 0} {rsi && ' · Wilder RSI(14)  70 / 50 / 30'}</span>
         <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™ © 2025 TradingView, Inc.</a></div>
     </section>
+    <SetupWatch key={symbol} symbol={symbol} frame={scanFrame} plans={plans} selected={overlay} seconds={seconds}
+      change={f => {setScanFrame(f); setOverlay('')}} show={id => {
+        setOverlay(id)
+        if (id) {
+          setFrame(scanFrame)
+          document.querySelector('.terminal')?.scrollIntoView({block:'start'})
+        }
+      }} />
     <div className="desk-lower">
       <section className="panel">
         <div className="panel-heading"><h2>{t('Trend by timeframe')}</h2><span className="hint">EMA 20 / 50</span></div>
@@ -90,5 +117,6 @@ export function Terminal({ asset, state, select, simulate }: {
         <button className="button primary" onClick={simulate}>{t('Open simulation')} · {symbol}</button>
       </div>
     </div>
+    <FedNews />
   </>
 }

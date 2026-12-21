@@ -1,0 +1,121 @@
+import { useEffect, useState } from 'react'
+import { Bookmark, ChartCandlestick, NotebookPen } from 'lucide-react'
+import { api } from './api'
+import { useLocale } from './locale'
+import type { ScanFrame, Setup } from './scan'
+
+type Props = {
+  symbol: string; plans: Setup[]; frame: ScanFrame; change: (frame: ScanFrame) => void
+  selected: string; show: (id: string) => void; seconds: number
+}
+const storage = 'paper-desk-watch-queue-v1'
+function readQueue(): Record<string, number> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(storage) ?? '{}')
+    return Object.fromEntries(Object.entries(parsed).filter(([, value]) =>
+      typeof value === 'number' && value > Date.now())) as Record<string, number>
+  } catch { return {} }
+}
+
+export function SetupWatch({symbol, plans, frame, change, selected, show, seconds}: Props) {
+  const {t} = useLocale()
+  const [queue, setQueue] = useState(readQueue)
+  const [watching, watch] = useState(false)
+  const [side, filter] = useState('All')
+  const [memoryOnly, warn] = useState(false)
+  const tracked = plans.filter(p => queue[p.id] && !p.invalid)
+  const list = watching ? tracked : plans
+  const visible = (s: string) => list.filter(p => s === 'All' || s === p.side)
+  function toggle(p: Setup) {
+    const next = {...readQueue(), ...queue}
+    if (next[p.id]) delete next[p.id]
+    else next[p.id] = p.expires
+    setQueue(next)
+    try { localStorage.setItem(storage, JSON.stringify(next)) } catch { warn(true) }
+  }
+  return <section className="scanner">
+    <div className="desk-row">
+      <h2>{t('Setup watch')} · {symbol}</h2>
+      <button aria-pressed={!watching} onClick={() => {watch(false); filter('All')}}>{t('Live scan')} ({plans.length})</button>
+      <button aria-pressed={watching} onClick={() => {watch(true); filter('All')}}>{t('Watch queue')} ({tracked.length})</button>
+      <span className="hint">{t('Next close')} · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2,'0')}</span>
+      <div className="desk-tools">
+        {(['15m','1h'] as const).map(f => <button key={f} className="period" aria-pressed={frame === f}
+          onClick={() => {change(f); filter('All'); watch(false)}}>{f}</button>)}
+        {['All','BUY','SELL'].map(s => <button key={s} aria-pressed={side === s} onClick={() => filter(s)}>{t(s)} ({visible(s).length})</button>)}
+      </div>
+    </div>
+    <p className="hint">{t('Scenarios only. No orders. Scores are points, not probabilities. SELL models downside only.')}</p>
+    {memoryOnly && <p role="alert">{t('Queue saved in memory only')}</p>}
+    {!plans.length ? <p className="panel panel-pad">{t('Waiting for fresh Binance quotes, account data and 15 closed bars.')}</p> :
+      !visible(side).length ? <p className="panel panel-pad">{t('No matching setups. Pin a card in Live scan until the next close.')}</p> :
+      <div className="scan-grid">{visible(side).map(p => <Card key={p.id} p={p} symbol={symbol} pinned={!!queue[p.id]}
+        toggle={() => toggle(p)} active={selected === p.id} chart={() => show(selected === p.id ? '' : p.id)} />)}</div>}
+  </section>
+}
+
+function Card({p, symbol, pinned, toggle, active, chart}: {
+  p: Setup; symbol: string; pinned: boolean; toggle: () => void; active: boolean; chart: () => void
+}) {
+  const {t,format,timestamp} = useLocale()
+  const [saved, save] = useState('')
+  const buy = p.side === 'BUY'
+  const status = p.invalid ? 'Outside stop' : p.confirmed ? 'Technical checks passed' : 'Waiting for confirmation'
+  const metrics = [
+    [t('Entry'), format(p.entry), 'gold'], ['SL',format(p.stop),'negative'], [t('Risk per unit'),format(p.risk),''],
+    ['TP1 · 1R',format(p.tp1),'positive'], ['TP2 · 2R',format(p.tp2),'positive'], [t('Distance'),format(p.distance),''],
+    [t('Quantity'),format(p.quantity, 8),''], [t('Estimated loss'),p.loss == null ? '—' : format(p.loss) + ' (' + format(p.loss / p.equity * 100) + '%)',''],
+    [t('Net reward / risk'),format(p.ratio),''],
+  ]
+  async function journal() {
+    save('…')
+    const note = [symbol, p.side + ' ' + p.zone + ' · ' + p.frame, t(status), t('Setup points') + ' ' + p.score + '/100',
+      ...p.checks.map(c => (c.pass ? '✓ ' : '× ') + t(c.key)),
+      ...metrics.map(([label,value]) => label + ' ' + value), 'ATR ' + format(p.atr), 'RSI ' + format(p.rsi),
+      t('Expires') + ' ' + timestamp(p.expires), t('Scenario only')].join(' · ')
+    try {
+      await api('/journal', {method:'POST',body: JSON.stringify({symbol,note})})
+      save('Note saved')
+    } catch { save('Journal unavailable') }
+  }
+  return <article className="panel scan-card">
+    <header><strong>{p.side}_ZONE_{p.zone}</strong><b className={buy ? 'positive':'negative'}>{t(p.side)}</b>
+      <span>{p.frame}</span><span className="ms-auto">{t('Setup points')} <b>{p.score}/100</b></span></header>
+    <div className={p.invalid ? 'negative' : p.confirmed ? 'positive' : 'gold'}>{t(status)} · USDT</div>
+    <dl>{metrics.map(([label,value,color]) => <div key={label}><dt>{label}</dt><dd className={color}>{value}</dd></div>)}</dl>
+    {buy && <p className="hint">{t('Position value')} · {format(p.quantity && p.entry * p.quantity)} USDT</p>}
+    <footer>
+      <button aria-pressed={pinned} disabled={p.invalid && !pinned} onClick={toggle}><Bookmark size={14}/>{t(pinned ? 'Unpin' : 'Pin')}</button>
+      <button aria-pressed={active} onClick={chart}><ChartCandlestick size={15}/>{t('Chart')}</button>
+      <button disabled={saved === '…' || saved === 'Note saved'} onClick={journal}><NotebookPen size={14}/>{t(saved || 'Journal')}</button>
+    </footer>
+    <details><summary>{t('Show reasoning')}</summary>
+      <p>{t('Range of 15 closed bars. Zone 2 uses the extreme. Zone 1 shifts inward by half ATR. Stop distance is one ATR.')}</p>
+      <p>ATR {format(p.atr)} · RSI {format(p.rsi)} · {buy ? 'Ask' : 'Bid'} {format(p.price)}</p>
+      {p.checks.map(c => <div key={c.key}><span className={c.pass ? 'positive' : 'negative'}>{c.pass ? '✓' : '×'} </span>
+        {t(c.key)} · {c.pass ? c.weight : 0}/{c.weight}</div>)}
+      <p>{t('Estimated round trip per unit')} · {format(p.costs,4)} USDT</p>
+      <p>{t('Size is an estimate. Portfolio limits and execution prices can change.')}</p>
+      <p>{t('Expires')} · {timestamp(p.expires)}</p>
+    </details>
+  </article>
+}
+
+export function FedNews() {
+  const {t,timestamp} = useLocale()
+  const [items,setItems] = useState<{title: string; url: string; published: number}[]>()
+  useEffect(() => {
+    const controller = new AbortController()
+    const read = () => api<NonNullable<typeof items>>('/fed-news',{signal: controller.signal})
+      .then(setItems).catch(() => setItems([]))
+    void read()
+    const timer = window.setInterval(read,3600000)
+    return () => {controller.abort(); window.clearInterval(timer)}
+  },[])
+  return <section className="panel panel-pad grid gap-2">
+    <h2>{t('Federal Reserve · Monetary policy')}</h2>
+    <p className="hint">{t('Official releases, checked hourly. News does not affect scores or orders.')}</p>
+    {!items ? '…' : !items.length ? t('Unavailable') : items.map(item =>
+      <div key={item.url} className="hint">{timestamp(item.published)} · <a href={item.url} target="_blank" rel="noreferrer">{item.title}</a></div>)}
+  </section>
+}
