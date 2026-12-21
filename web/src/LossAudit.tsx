@@ -3,6 +3,7 @@ import { api } from './api'
 import { useLocale } from './locale'
 import { names } from './League'
 import { WalkForwardReport } from './WalkForwardReport'
+import { AllocationReport } from './AllocationReport'
 
 const dimensions = {
   symbol:'Asset', reason:'Exit trigger', regime:'Market regime', session:'Entry time (Bangkok)', duration:'Holding period',
@@ -28,7 +29,7 @@ const day=(time:number)=>new Date(time).toISOString().slice(0,10)
 export function LossAudit() {
   const {t,format}=useLocale()
   const [source,select]=useState('history')
-  const walkForward=source==='regimes'||source==='timeframes'
+  const walkForward=source==='regimes'||source==='timeframes'||source==='allocation'
   const [group,groupBy]=useState('symbol')
   const [rule,choose]=useState('original')
   const [data,set]=useState<History|Live|Forward|null>()
@@ -64,6 +65,7 @@ export function LossAudit() {
           <option value="forward">{t('Phase 9 · Entry filter')} · 1h</option>
           <option value="regimes">{t('Phase 10 · Regime strategies')} · 1h</option>
           <option value="timeframes">{t('Phase 11 · Multiple timeframes')} · 15m</option>
+          <option value="allocation">{t('Phase 12 · Portfolio allocation')}</option>
           {Object.entries(names).map(([id,label])=><option key={id} value={id}>{id} · {t(label)}</option>)}
         </select>
         {history && <span className="hint">{day(history.start)} – {day(history.end-1)} UTC · BTC / ETH / SOL</span>}
@@ -95,7 +97,7 @@ export function LossAudit() {
         </>}
       </div>}
     </section>
-    {walkForward && <WalkForwardReport key={source} multi={source==='timeframes'} />}
+    {source==='allocation'?<AllocationReport />:walkForward && <WalkForwardReport key={source} multi={source==='timeframes'} />}
     {forward && <>
       <section className="panel">
         <div className="desk-row"><h2>{t('Out-of-sample comparison')}</h2></div>

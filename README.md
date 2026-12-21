@@ -267,3 +267,16 @@ This isolated historical study validates continuous closed BTC, ETH and SOL cand
 - A 15m close crossing above EMA20 triggers entry only when two ATR fit inside the 2% stop. Fill at the first eligible open after simulated latency. Exit on daily trend failure, support break, resistance touch at close, protective stops, take profit or the 4h/24h cap.
 
 Compare with hourly Phase 8 and buying and holding separately in each window. Passive invests nearly 100% per asset, active up to 10% per trade. Open positions are marked at the final close without a sale, so passive has zero closed rounds. Mean holding time uses closed rounds and candle timestamps. Costs include fees, spread and slippage, averaged over assets then summed over windows in USDT. Returns compound equal-weight hourly log changes. Worst drawdown is per asset and window. Phase 10 statistical gates apply against Phase 8 at both cost levels. The ledger reserves the window and the report stays in `data/ml-study/phase11-timeframes.json`. No changes to live paper execution.
+
+## Phase 12 portfolio allocation
+
+Open **Simulation → Loss analysis → Report source → Phase 12 · Portfolio allocation**. For a missing report, run once from the project root in the active Python environment. Skip the download if the export exists.
+
+```sh
+python -m server.research_history --start 2022-01-01 --end 2023-03-24 --output data/phase12-binance.json
+python -m server.allocation_audit
+```
+
+This offline test uses six independent 60-day windows starting with 10,000 USDT each. A closed UTC daily BTC close above EMA10 above EMA30 targets 50% invested. The reverse targets cash only. Other days target 20%. Split the invested amount equally among BTC, ETH and SOL at entry and on regime changes only. Weights drift between changes. Both portfolios trade at the next 01:00 UTC open after the daily signal and liquidate at the final scheduled hourly open. Day attribution includes the first hour before adjustment and costs. Batches count trading times, including liquidation.
+
+Before each window, the passive portfolio selects an initial investment from 0–99% to approximate the active portfolio’s annualized hourly volatility over the preceding 45 days. It holds until liquidation. The two cost scenarios share this weight. Actual volatility may diverge. Higher costs add 5 bps each to fees and slippage. Returns compound across windows, costs sum in USDT, and drawdown uses the linked equity curve. Sharpe assumes zero cash yield. The excess lower bound uses 20,000 paired 24-hour block resamples adjusted for cumulative trials and both scenarios. Keep the ledger and `data/ml-study/phase12-allocation.json` local. This report never changes paper trading.
