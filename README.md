@@ -249,3 +249,21 @@ This earlier historical study uses 730 days of closed hourly BTC, ETH and SOL ca
 - Otherwise test a return inside the lower Bollinger band with RSI below 45. Sell at the middle band.
 
 Each rule runs independently with protective exits and sells on leaving its regime. The Phase 8 reference runs across all regimes. Compare complete strategies, never sum their returns. Returns compound equal-weight hourly log changes including open marks. Drawdown is the worst asset/window. Review requires 30 closed trades, positive return, a positive lower 95% block bootstrap bound on mean closed P&L and positive excess lower bound vs Phase 8 (20,000 synchronized 24-hour block resamples adjusted for cumulative trials and both scenarios). All checks must pass at standard costs and with fees and slippage each raised 5 bps. The ledger reserves the window once. The local report at `data/ml-study/phase10-regimes.json` cannot activate the bot.
+
+## Phase 11 multiple timeframes
+
+Open **Simulation → Loss analysis → Report source → Phase 11 · Multiple timeframes**. Switch costs to compare both holding limits. For a missing report run once from the project root in the active Python environment. Skip the download if the file exists.
+
+```sh
+python -m server.research_history --start 2023-03-26 --end 2023-12-02 --timeframe 15m --output data/phase11-binance.json
+python -m server.timeframe_audit
+```
+
+This isolated historical study validates continuous closed BTC, ETH and SOL candles and builds complete UTC bars. The higher timeframes become available at their close. The 15-minute export adds no live subscriptions. After 71 days of preparation, six consecutive 30-day windows start independently in cash.
+
+- Daily EMA20 and close must exceed EMA50.
+- Use the last 20 completed 4h lows and highs for support and resistance. Price must be above support, at most one ATR above 4h EMA20 and have room to resistance exceeding twice estimated round-trip costs.
+- Hourly MACD must exceed its signal and RSI must exceed 50.
+- A 15m close crossing above EMA20 triggers entry only when two ATR fit inside the 2% stop. Fill at the first eligible open after simulated latency. Exit on daily trend failure, support break, resistance touch at close, protective stops, take profit or the 4h/24h cap.
+
+Compare with hourly Phase 8 and buying and holding separately in each window. Passive invests nearly 100% per asset, active up to 10% per trade. Open positions are marked at the final close without a sale, so passive has zero closed rounds. Mean holding time uses closed rounds and candle timestamps. Costs include fees, spread and slippage, averaged over assets then summed over windows in USDT. Returns compound equal-weight hourly log changes. Worst drawdown is per asset and window. Phase 10 statistical gates apply against Phase 8 at both cost levels. The ledger reserves the window and the report stays in `data/ml-study/phase11-timeframes.json`. No changes to live paper execution.

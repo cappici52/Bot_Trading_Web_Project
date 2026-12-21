@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import { useLocale } from './locale'
 import { names } from './League'
-import { RegimeAudit } from './RegimeAudit'
+import { WalkForwardReport } from './WalkForwardReport'
 
 const dimensions = {
   symbol:'Asset', reason:'Exit trigger', regime:'Market regime', session:'Entry time (Bangkok)', duration:'Holding period',
@@ -28,11 +28,12 @@ const day=(time:number)=>new Date(time).toISOString().slice(0,10)
 export function LossAudit() {
   const {t,format}=useLocale()
   const [source,select]=useState('history')
+  const walkForward=source==='regimes'||source==='timeframes'
   const [group,groupBy]=useState('symbol')
   const [rule,choose]=useState('original')
   const [data,set]=useState<History|Live|Forward|null>()
   useEffect(()=>{
-    if(source==='regimes')return
+    if(walkForward)return
     const controller=new AbortController()
     let timer:number
     async function refresh(){
@@ -44,7 +45,7 @@ export function LossAudit() {
     }
     void refresh()
     return ()=>{controller.abort();clearTimeout(timer)}
-  },[source])
+  },[source,walkForward])
   const history=data && 'runs' in data?data:null
   const forward=data && 'estimates' in data?data:null
   const active=history?.runs.find(r=>r.rule===rule)
@@ -62,6 +63,7 @@ export function LossAudit() {
           <option value="history">{t('Historical validation')} · 1h</option>
           <option value="forward">{t('Phase 9 · Entry filter')} · 1h</option>
           <option value="regimes">{t('Phase 10 · Regime strategies')} · 1h</option>
+          <option value="timeframes">{t('Phase 11 · Multiple timeframes')} · 15m</option>
           {Object.entries(names).map(([id,label])=><option key={id} value={id}>{id} · {t(label)}</option>)}
         </select>
         {history && <span className="hint">{day(history.start)} – {day(history.end-1)} UTC · BTC / ETH / SOL</span>}
@@ -74,7 +76,7 @@ export function LossAudit() {
         </select>
         <span className="hint">{t('Closed rounds across three folds. These totals are separate from the live league.')}</span>
       </div>}
-      {source==='regimes'?null:forward ? <div className="panel-pad">
+      {walkForward?null:forward ? <div className="panel-pad">
         <b className={forward.passed?'positive':'gold'}>{t(forward.passed?'Passed for review only':'Did not qualify')}</b>
         <p className="hint">{t('Research only. No change to the paper bot.')} · {t('Cumulative trials')} {forward.trials}</p>
         {!forward.rows.filtered.normal.closed && <p>{t('No closed trades. Win rate and expectancy cannot be measured.')}</p>}
@@ -93,7 +95,7 @@ export function LossAudit() {
         </>}
       </div>}
     </section>
-    {source==='regimes' && <RegimeAudit />}
+    {walkForward && <WalkForwardReport key={source} multi={source==='timeframes'} />}
     {forward && <>
       <section className="panel">
         <div className="desk-row"><h2>{t('Out-of-sample comparison')}</h2></div>
