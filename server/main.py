@@ -19,6 +19,7 @@ from .book import Book
 from .engine import Engine, now_ms
 from .fed_feed import FedFeed
 from .macro import Macro
+from .observations import Observations
 from .market_data.binance import run_binance
 from .market_data.iex import ALPACA, oauth_token, run_iex
 from .market_data.iex_calendar import equities_session
@@ -104,6 +105,8 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
                 engine.models, engine.shadow = app.state.models, app.state.shadow
                 engine.session_guards[ALPACA] = equities_session
                 if live:
+                    observations = Observations(engine)
+                    workers.append(asyncio.create_task(observations.run(), name="setup-observations"))
                     workers.extend([asyncio.create_task(run_binance(engine), name="binance"),
                                     asyncio.create_task(maintain_orders(engine, now_ms), name="paper-maintenance")])
                     token = oauth_token(os.environ)
@@ -144,6 +147,15 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         return {"status": "ok" if "stopped" not in workers.values() else "degraded", "paper_only": True,
                 "bot_mode": "HALTED" if engine.halted else engine.bot_mode,
                 "feeds": engine.feeds, "workers": workers}
+
+    @app.get("/api/observations")
+    async def observations():
+        if not live:
+            return []
+        db = app.state.engine.book.db
+        rows = db.execute("SELECT o.*,e.aligned,e.confirmed FROM setup_observations o "
+                          "LEFT JOIN setup_evidence e ON e.id=o.id ORDER BY o.id DESC LIMIT 2000").fetchall()
+        return [dict(row) for row in rows]
 
     @app.get("/api/strategy-forward")
     def forward_status():
