@@ -5,6 +5,7 @@ import { names } from './League'
 import { WalkForwardReport } from './WalkForwardReport'
 import { AllocationReport } from './AllocationReport'
 import { SidewaysReport } from './SidewaysReport'
+import { ResilienceReport } from './ResilienceReport'
 
 const dimensions = {
   symbol:'Asset', reason:'Exit trigger', regime:'Market regime', session:'Entry time (Bangkok)', duration:'Holding period',
@@ -27,10 +28,10 @@ type Forward={start:number;end:number;trials:number;passed:boolean;estimates:Rec
 const labels:Record<string,string>={original:'Technical baseline',previous:'Phase 8 · Trend + spacing + ATR',filtered:'Phase 9 · Net expectancy'}
 const day=(time:number)=>new Date(time).toISOString().slice(0,10)
 
-export function LossAudit() {
+export function LossAudit({halted}:{halted:boolean}) {
   const {t,format}=useLocale()
   const [source,select]=useState('history')
-  const walkForward=source==='regimes'||source==='timeframes'||source==='allocation'||source==='sideways'
+  const walkForward=['regimes','timeframes','allocation','sideways','resilience'].includes(source)
   const [group,groupBy]=useState('symbol')
   const [rule,choose]=useState('original')
   const [data,set]=useState<History|Live|Forward|null>()
@@ -68,6 +69,7 @@ export function LossAudit() {
           <option value="timeframes">{t('Phase 11 · Multiple timeframes')} · 15m</option>
           <option value="allocation">{t('Phase 12 · Portfolio allocation')}</option>
           <option value="sideways">{t('Phase 13 · Sideways markets')}</option>
+          <option value="resilience">{t('Phase 14 · Strategy resilience')}</option>
           {Object.entries(names).map(([id,label])=><option key={id} value={id}>{id} · {t(label)}</option>)}
         </select>
         {history && <span className="hint">{day(history.start)} – {day(history.end-1)} UTC · BTC / ETH / SOL</span>}
@@ -100,6 +102,7 @@ export function LossAudit() {
       </div>}
     </section>
     {source==='sideways' && <SidewaysReport />}
+    {source==='resilience' && <ResilienceReport halted={halted} />}
     {source==='allocation' && <AllocationReport />}
     {(source==='regimes'||source==='timeframes') && <WalkForwardReport key={source} multi={source==='timeframes'} />}
     {forward && <>

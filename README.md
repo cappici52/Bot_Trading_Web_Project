@@ -298,3 +298,18 @@ The hourly export had gaps. This study uses complete Binance 4h BTC, ETH and SOL
 - Combined applies all three filters.
 
 The retrospective failure count covers breakout days with three subsequent closes available. Any of those closes at or below the original high counts as a failure. Confirmation already excludes first-day failures. These overlapping events cannot establish improved accuracy by themselves. Outcomes never feed orders. Compare returns compounded across windows, costs summed in USDT and the trial-adjusted paired 24-hour bootstrap lower bound vs the rerun baseline. Stress adds 5 bps each to fees and slippage. The local ledger prevents reuse. The report at `data/ml-study/phase13-sideways.json` never changes the paper bot.
+
+## Phase 14 strategy resilience
+
+Open **Simulation → Loss analysis → Report source → Phase 14 · Strategy resilience**. Historical replay reuses previously studied periods. Live forward test shows the separate A–H paper league. None of these portfolios runs Phase 12. Live results never enter this study. To generate a missing local report, activate Python at the project root and skip any downloads already present.
+```sh
+python -m server.research_history --start 2020-11-01 --end 2022-01-01 --timeframe 4h --output data/phase13-binance.json
+python -m server.research_history --start 2022-01-01 --end 2024-01-01 --timeframe 4h --output data/phase14-2022-01-01.json
+python -m server.research_history --start 2024-01-01 --end 2025-01-01 --timeframe 4h --output data/phase14-2024-01-01.json
+python -m server.research_history --start 2025-01-01 --end 2026-10-01 --timeframe 4h --output data/phase14-2025-01-01.json
+python -m server.resilience_audit
+```
+
+The 4h replay covers January 2021 through September 2026 UTC after two warm-up months. Phase 12 uses the prior daily BTC close and EMA10/30 to target 50%, 20% or cash, adjusting at 04:00 UTC on changes. Each full year has six equal-length windows rounded to days, with five for partial 2026. Each portfolio resets to 10,000 USDT per window and liquidates at the final scheduled open. Passive exposure targets active volatility over the prior 30 days. Actual risks differ. Returns compound across windows. Costs and per-asset net cash flows sum across fixed-capital windows. Exclusion runs redistribute the invested portion equally between two assets and retain the BTC signal. Regime returns group the original daily signal dates. Stress adds five basis points each to fees and slippage.
+
+Monte Carlo draws 10,000 one-year paths by resampling contiguous seven-day blocks of actual net portfolio returns with replacement, truncating to 365 days. Drawdowns include every 4h mark and initial capital. P5, P50 and P95 are simulated percentiles. Long crises, unfamiliar regimes and selection bias may undermine these estimates. This replay does not establish future probabilities or trigger promotion. The trial ledger and local report `data/ml-study/phase14-resilience.json` stay outside Git.

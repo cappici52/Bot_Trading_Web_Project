@@ -189,7 +189,7 @@ function App() {
         </div>}
         {tab === 'Markets' && simulationPage==='accuracy' && <Suspense fallback={<p>…</p>}><Accuracy /></Suspense>}
         {tab === 'Markets' && simulationPage==='league' && <Suspense fallback={<p>…</p>}><League halted={state.halted}/></Suspense>}
-        {tab === 'Markets' && simulationPage==='audit' && <Suspense fallback={<p>…</p>}><LossAudit /></Suspense>}
+        {tab === 'Markets' && simulationPage==='audit' && <Suspense fallback={<p>…</p>}><LossAudit halted={state.halted} /></Suspense>}
         {tab === 'Markets' && simulationPage==='results' && <Simulation state={state} rows={observations} plot={r=>{
           setPlot(r); setSymbol(r.symbol); setTab('Live Desk'); window.scrollTo(0,0)
         }}/>}
