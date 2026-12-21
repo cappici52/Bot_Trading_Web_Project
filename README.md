@@ -72,6 +72,10 @@ Retrain using the same button after more provider candles arrive. Select a model
 
 ### Pooled model experiment
 
+**Research → Pooled model validation** reads the latest matching local validation report without opening the holdout or switching the bot. Version 2 adds round-trip cost relative to ATR, position in the 24-hour range, closing pressure and six-hour return relative to BTC. The pooled study tests hourly technical BUY signals independently of the 15m/1h Live Scan. Expand small samples to inspect candidates with fewer than 30 closed trades.
+
+The comparison compounds equal-weight hourly log returns across three validation folds. Net returns include marked open positions. The expectancy interval only uses closed trades, resampling UTC entry days together. Qualification also requires at least 30 closes across 10 days, a positive 95% lower expectancy bound and positive closed P&L under stress. The table shows the worst single asset/fold drawdown. A dash indicates an unavailable or inapplicable statistic.
+
 From the repository root, use the project virtual environment. The dates below reproduce the documented study. The download ends at the start of the last UTC date and stores only closed public Binance candles. Choose a new output filename if the file already exists.
 
     python -m pip install -c requirements.lock -r requirements-experiment.txt

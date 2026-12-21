@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from . import decisions, model_research, shadow, walkforward
+from .accuracy import interval
 from .decisions import WARMUP, decide, swing_frame
 from .market_data.binance import SYMBOLS, candle
 from .models import Settings
@@ -15,7 +16,7 @@ from .runtime import execution_lock
 from .shadow import COST_STRESS_BPS, MIN_CLOSED_TRADES, expectancy_interval
 from .walkforward import protective_exit, score
 
-STUDY_VERSION = "pooled-barrier-1"
+STUDY_VERSION = "pooled-barrier-2"
 HORIZON = 3
 NEUTRAL_RETURN = .001
 THRESHOLDS = (.25, .35, .45, .55, .65)
@@ -23,11 +24,15 @@ FAMILIES = ("pooled_logistic", "pooled_lightgbm", "ensemble")
 WORKSPACE = Path(__file__).resolve().parents[1] / "data" / "ml-study"
 
 
-def study_features(frame, btc):
+def study_features(frame, btc, settings=None):
     if not frame.time.equals(btc.time):
         raise ValueError("Cross-asset candles must share the same UTC opening timestamps.")
     close = frame.close
     returns = close.pct_change()
+    config = settings or Settings()
+    friction = (2 * (config.fee_bps + config.slippage_bps) + config.spread_bps) / 10_000
+    low, high = frame.low.rolling(24).min(), frame.high.rolling(24).max()
+    atr = frame.atr.replace(0, np.nan)
     hour = (frame.time // HOUR) % 24
     weekday = (frame.time // (24 * HOUR) + 3) % 7
     return np.column_stack((
@@ -36,6 +41,8 @@ def study_features(frame, btc):
         frame.rsi / 100, frame.volume_ratio, frame.adx / 100, btc.close.pct_change(6),
         np.sin(hour * np.pi / 12), np.cos(hour * np.pi / 12),
         np.sin(weekday * 2 * np.pi / 7), np.cos(weekday * 2 * np.pi / 7),
+        friction * close / atr, (close - low) / (high - low).replace(0, np.nan),
+        (2 * close - frame.low - frame.high) / atr, close.pct_change(6) - btc.close.pct_change(6),
     ))
 
 
@@ -136,7 +143,7 @@ def predict(matrices, targets, old_targets, boundary, end, purge):
     return result
 
 
-def portfolio(frames, signals, probabilities, threshold, start, end, settings, family):
+def portfolio(frames, signals, probabilities, threshold, start, end, settings, family, outcomes=None):
     bounded = family not in {"technical", "legacy"}
     metrics, returns = {}, []
     for symbol in SYMBOLS:
@@ -151,6 +158,8 @@ def portfolio(frames, signals, probabilities, threshold, start, end, settings, f
                                       for action, p in zip(baseline[start:end], scores, strict=True)]
         report = score(frames[symbol], actions, start, end, settings, "USDT", "1h",
                        max_hold_bars=HORIZON if bounded else None)
+        if outcomes is not None:
+            outcomes.extend({"opened": trade["entry_time"], "pnl": trade["net_pnl"]} for trade in report["trades"])
         equity = [settings.usdt_capital, *(row["equity"] for row in report["curve"])]
         returns.append(np.diff(np.log(equity)))
         compact = model_research.compact(report)
@@ -173,7 +182,7 @@ def excess_lower_bound(folds, trials):
 
 def audit_inputs(frames, settings):
     signal = {s: [decide(row, settings.strategy)[0] for row in frame.itertuples()] for s, frame in frames.items()}
-    matrices = {s: study_features(frame, frames["BTCUSDT"]) for s, frame in frames.items()}
+    matrices = {s: study_features(frame, frames["BTCUSDT"], settings) for s, frame in frames.items()}
     meta = {s: barrier_labels(frame, signal[s], settings) for s, frame in frames.items()}
     old = {s: (model_research.features(frame), *model_research.labels(frame, settings)) for s, frame in frames.items()}
     return signal, matrices, {s: pair[0] for s, pair in meta.items()}, old, meta["BTCUSDT"][1]
@@ -198,7 +207,8 @@ def run_validation(frames, holdout, settings, previous_trials=0):
     signals, matrices, targets, old, purge = audit_inputs(frames, settings)
     edges = np.linspace(holdout // 2, holdout, 4, dtype=int)
     candidates = [(family, threshold) for family in FAMILIES for threshold in THRESHOLDS] + [("legacy", .60)]
-    reports = {key: {"folds": [], "excess": [], "stressed_excess": [], "returns": [], "stress": []}
+    reports = {key: {"folds": [], "excess": [], "stressed_excess": [], "returns": [], "stress": [],
+                     "closed": [], "stress_closed": []}
                for key in candidates}
     baselines = []
     stress = cost_stress(settings)
@@ -212,9 +222,11 @@ def run_validation(frames, holdout, settings, previous_trials=0):
                           "end": int(frames["BTCUSDT"].time.iloc[end - 1]) + HOUR,
                           "technical": reference, "technical_barrier": timed})
         for family, threshold in candidates:
-            metrics, returns = portfolio(frames, signals, predictions[family], threshold, start, end, settings, family)
-            _, stressed = portfolio(frames, signals, predictions[family], threshold, start, end, stress, family)
             item = reports[family, threshold]
+            metrics, returns = portfolio(frames, signals, predictions[family], threshold, start, end,
+                                         settings, family, item["closed"])
+            _, stressed = portfolio(frames, signals, predictions[family], threshold, start, end,
+                                    stress, family, item["stress_closed"])
             expected, width = (targets, purge) if family != "legacy" else (
                 {s: old[s][1] for s in SYMBOLS}, old["BTCUSDT"][2])
             item["folds"].append({"assets": metrics, "classification": diagnostics(
@@ -239,16 +251,25 @@ def run_validation(frames, holdout, settings, previous_trials=0):
         net = float(np.expm1(sum(fold.sum() for fold in item["returns"])) * 100)
         stress_net = float(np.expm1(sum(fold.sum() for fold in item["stress"])) * 100)
         drawdown = max(metric["max_drawdown_pct"] for fold in item["folds"] for metric in fold["assets"].values())
+        ci = interval(item["closed"])
+        stress_pnl = sum(t["pnl"] for t in item["stress_closed"])
+        checks = {
+            "pooled": family != "legacy", "sample": trades >= MIN_CLOSED_TRADES,
+            "expectancy": ci is not None and ci[0] > 0,
+            "baselines": lower > 0, "net": net > 0,
+            "stress": min(stressed, stress_net, stress_pnl) > 0,
+            "drawdown": drawdown <= settings.max_drawdown_pct,
+        }
         ranked.append({"family": family, "threshold": threshold, "excess_lower_pct": lower,
+                       "checks": checks, "expectancy_ci": ci,
                        "net_return_pct": net, "stressed_net_return_pct": stress_net,
                        "stressed_excess_pct": float(np.expm1(stressed) * 100), "closed_trades": trades,
                        "worst_asset_drawdown_pct": drawdown,
-                       "eligible": (family != "legacy" and lower > 0 and stressed > 0
-                                    and min(net, stress_net) > 0 and trades >= MIN_CLOSED_TRADES
-                                    and drawdown <= settings.max_drawdown_pct),
+                       "eligible": all(checks.values()),
                        "folds": item["folds"]})
     return {"trials": len(candidates), "trials_including_prior_attempts": total_trials,
-            "validation": sorted(ranked, key=lambda row: -row["excess_lower_pct"]),
+            "validation": sorted(ranked, key=lambda row: (not row["eligible"], not row["checks"]["sample"],
+                                                           -row["excess_lower_pct"])),
             "baselines": baselines}
 
 
@@ -277,7 +298,9 @@ def run_holdout(frames, start, settings, selected):
 
 
 def protocol_digest():
-    sources = [Path(__file__), *(Path(module.__file__) for module in (decisions, model_research, shadow, walkforward))]
+    from . import accuracy, models, strategies
+    sources = [Path(__file__), *(Path(module.__file__) for module in
+               (accuracy, models, strategies, decisions, model_research, shadow, walkforward))]
     return hashlib.sha256(b"".join(path.read_bytes() for path in sources)).hexdigest()
 
 

@@ -27,6 +27,11 @@ def test_cross_asset_features_only_use_synchronized_closed_bars():
     changed = experiment.study_features(own, btc)
     np.testing.assert_allclose(features[:230], changed[:230], equal_nan=True)
     assert features[230, 10] != changed[230, 10]
+    shifted = swing_frame([replace(b, high=b.high+5, close=b.close+4) if i >= 230 else b
+                           for i,b in enumerate(candles)])
+    np.testing.assert_allclose(features[:230], experiment.study_features(shifted, shifted)[:230], equal_nan=True)
+    costly = experiment.study_features(own, own, Settings(fee_bps=100))
+    assert costly[229, 15] > features[229, 15]
     with pytest.raises(ValueError, match="same UTC"):
         experiment.study_features(own.iloc[:-1], btc.iloc[1:].reset_index(drop=True))
 
@@ -77,3 +82,27 @@ def test_study_seals_and_opens_a_holdout_once(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="overlaps"):
         experiment.study(history, cutoff, True, tmp_path)
     assert opens == [(1600, .55)]
+
+
+def test_read_only_validation_summary(tmp_path):
+    from server.validation_report import latest
+
+    assert latest(tmp_path) is None
+    key = "a"*20
+    events = [{"event":"validation_started", "id":key, "start":101, "end":200},
+              {"event":"holdout_opened", "id":key, "start":101, "end":200}]
+    (tmp_path/"attempts.jsonl").write_text("\n".join(map(json.dumps, events)))
+    (tmp_path/f"{key}-holdout.json").write_text("must never be read")
+    assets = {symbol: {"trade_count":2, "net_return_pct":1, "max_drawdown_pct":3}
+              for symbol in experiment.SYMBOLS}
+    report = {"study":experiment.STUDY_VERSION, "protocol_sha256":experiment.protocol_digest(),
+              "baselines":[{"technical":assets, "technical_barrier":assets, "start":1, "end":101}],
+              "validation":[], "trials_including_prior_attempts":53, "selected":None}
+    (tmp_path/f"{key}.json").write_text(json.dumps(report))
+    result = latest(tmp_path)
+    assert result["opened"] and not result["qualified"]
+    assert result["rows"][0]["net_return_pct"] == pytest.approx(1)
+    assert result["rows"][0]["closed_trades"] == 6
+    report["protocol_sha256"] = "outdated"
+    (tmp_path/f"{key}.json").write_text(json.dumps(report))
+    assert latest(tmp_path) is None

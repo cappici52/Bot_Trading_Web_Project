@@ -21,6 +21,7 @@ from .fed_feed import FedFeed
 from .macro import Macro
 from .observations import Observations
 from .accuracy import report as accuracy_report
+from .validation_report import latest as latest_validation
 from .market_data.binance import run_binance
 from .market_data.iex import ALPACA, oauth_token, run_iex
 from .market_data.iex_calendar import equities_session
@@ -158,6 +159,13 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
                           "LEFT JOIN setup_forecasts f ON f.id=o.id LEFT JOIN setup_gaps g ON g.id=o.id "
                           "LEFT JOIN setup_evidence e ON e.id=o.id ORDER BY o.id DESC LIMIT 2000").fetchall()
         return [dict(row) for row in rows]
+
+    @app.get("/api/pooled-validation")
+    def pooled_validation():
+        try:
+            return latest_validation()
+        except (ValueError, OSError, KeyError, TypeError, IndexError, ArithmeticError):
+            raise HTTPException(503, "Unavailable") from None
 
     @app.get("/api/accuracy")
     def accuracy(symbol: Literal["All", "BTCUSDT", "ETHUSDT", "SOLUSDT"] = "All",

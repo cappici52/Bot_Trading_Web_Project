@@ -4,6 +4,7 @@ import { api, type Asset, type WalkForwardReport } from './api'
 import { useLocale } from './locale'
 import { ResearchCurve } from './ResearchCurve'
 import { ResearchModels } from './ResearchModels'
+import { PooledValidation } from './PooledValidation'
 
 const labels: Record<string, string> = {
   buy_and_hold: 'Buy and hold', ema: 'Simple EMA', technical: 'Technical baseline',
@@ -50,6 +51,7 @@ export function ResearchPage({ assets, initial }: { assets: Asset[]; initial: st
   }
 
   return <div className="grid gap-5">
+    <PooledValidation />
     <form className="panel panel-pad" noValidate onSubmit={run}>
       <div className="flex items-center gap-2"><FlaskConical size={19} /><h2>{t('Walk-forward research')}</h2></div>
       <p className="hint mt-2">{t('Compare three baselines on three chronological folds and a separate final holdout.')}</p>
