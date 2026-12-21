@@ -219,3 +219,16 @@ Open **Simulation → Loss analysis**. Select A–H for simulated fills from the
 For historical validation, use the BTC/ETH/SOL hourly export at `data/ml-binance-2026.json` described above. From the repository root with the environment active, run `python -m server.loss_audit` once. It records six additional trials, uses three chronological validation windows before 2026-10-01 UTC, leaves the final holdout sealed and refuses to overwrite `data/ml-study/loss-audit.json`. Keep the ledger and report local.
 
 Select a rule to see closed USDT totals summed across independent assets and windows. Comparison percentages compound equally weighted hourly log returns including open marks. Drawdown is the worst single asset/window. Stress adds 5 basis points each to fees and slippage. The lower bound uses a trial-adjusted 24-hour block bootstrap against the baseline. The report never changes trading rules.
+
+## Phase 9 entry filter
+
+In **Simulation → Loss analysis**, select **Phase 9 · Entry filter** in Report source. This one-time local study uses the Phase 8 hourly export, starting 2025-12-01. To create a missing report, run these commands from the repository root with Python activated. Skip the first command if the forward export already exists.
+
+```sh
+python -m server.research_history --start 2026-11-25 --end 2026-12-21 --output data/phase9-forward.json
+python -m server.entry_audit
+```
+
+The simulator pools closed Phase 8 trades across BTC, ETH and SOL before October 2026. It groups them by signal ADX (below 25, 25 to below 35, 35 or higher). Each group needs 30 closes and positive mean net return on entry outlay at both standard costs and with an extra 5 bps each for fees and slippage. This historical estimate filters Phase 8 BUY signals only. The 12-hour spacing is applied before filtering. No group may qualify.
+
+The separate Binance export has 200 warm-up hours then 424 evaluation hours through December 20 UTC. The original October–November holdout remains separate. Returns include open marks and use equal-weight hourly log returns. Drawdown shows the worst asset. Review requires 30 closes, positive return, a positive lower 95% bootstrap bound on mean closed P&L and a positive trial-adjusted excess lower bound against Phase 8 under both cost assumptions. Zero trades give no evidence of accuracy. No automatic activation. The local ledger reserves the window once. Keep `data/ml-study/phase9-entry-filter.json` and the ledger together.
