@@ -6,7 +6,7 @@ def test_official_meeting_dates_and_gaps():
     assert meetings(html) == [('2027-01-26', '2027-01-27')]
     assert not meetings(html.replace('26-27', '26-29'))
     data = [{"year": "2026", "period": period, "value": value} for period, value in
-            [("M01", "100"), ("M02", "105"), ("M04", "500"), ("M13", "900")]]
+            [("M01", "100"), ("M02", "105"), ("M03", "-"), ("M04", "500"), ("M13", "900")]]
     payload = {"status": "REQUEST_SUCCEEDED", "Results": [{"series": [
         {"seriesID": name, "data": data} for name in ["CES0000000001", "CUSR0000SA0", "LNS14000000"]]}]}
     result = releases(payload)

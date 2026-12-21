@@ -32,7 +32,10 @@ def releases(payload):
             if not re.fullmatch(r"M(0[1-9]|1[0-2])", row["period"]):
                 continue
             index = int(row["year"]) * 12 + int(row["period"][1:]) - 1
-            value = float(row["value"])
+            try:
+                value = float(row["value"])
+            except (TypeError, ValueError):
+                continue
             if math.isfinite(value):
                 monthly[index] = value
         values = []
@@ -83,8 +86,6 @@ class Macro:
             row = self.db.execute("SELECT checked,payload FROM macro_cache WHERE source=?", (key,)).fetchone()
             if row and now - row[0] < 21600:
                 return json.loads(row[1])
-            with self.db:
-                self.db.execute("INSERT OR REPLACE INTO macro_cache VALUES (?,?,'null')", (key, now))
             try:
                 async with asyncio.timeout(12), httpx.AsyncClient(timeout=9) as client:
                     if key == "bls":
@@ -98,13 +99,13 @@ class Macro:
                             delay = max(delay, int(retry) if retry.isdecimal() else
                                         int(parsedate_to_datetime(retry).timestamp()) - now + 1)
                         with self.db:
-                            self.db.execute("UPDATE macro_cache SET checked=? WHERE source=?", (now + delay, key))
+                            self.db.execute("INSERT OR REPLACE INTO macro_cache VALUES (?,?,'null')", (key, now + delay))
                         return None
                     response.raise_for_status()
                     data = releases(response.json()) if key == "bls" else meetings(response.text)
                     result = {"checked": now * 1000, "data": data} if data else None
             except (httpx.HTTPError, TimeoutError, ValueError, KeyError, IndexError, TypeError, AttributeError):
-                return None
+                result = None
             with self.db:
-                self.db.execute("UPDATE macro_cache SET payload=? WHERE source=?", (json.dumps(result), key))
+                self.db.execute("INSERT OR REPLACE INTO macro_cache VALUES (?,?,?)", (key, now, json.dumps(result)))
             return result
