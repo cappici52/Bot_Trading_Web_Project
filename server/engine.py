@@ -4,7 +4,7 @@ from time import time_ns
 
 from .book import Book
 from .decisions import SWING_TIMEFRAMES, VERSION, Decisions, swing_signal
-from .market_data.types import INTERVALS, Quote
+from .market_data.types import INTERVALS, QUOTE_TTL_MS, Quote
 from .models import ASSETS, MINUTE, Bar, Tick
 from .paper.ledger import PaperLedger
 from .shadow import apply_model
@@ -38,6 +38,8 @@ class Engine:
         self.last_closed: dict[str, int] = {}
         self.production = production
         self.quotes: dict[str, Quote] = {}
+        self.depth = {}
+        self.minute_flow = {}
         self.sessions: dict[str, str] = {}
         self.session_guards = {}
         self.entitlements = {"Binance": "PUBLIC"}
@@ -58,6 +60,8 @@ class Engine:
                 if asset.provider == provider:
                     self.ticks.pop(symbol, None)
                     self.quotes.pop(symbol, None)
+                    self.depth.pop(symbol, None)
+                    self.minute_flow.pop(symbol, None)
                     self.sessions.pop(symbol, None)
                     self.intents.pop(symbol, None)
                     self.signals.pop(symbol, None)
@@ -78,6 +82,20 @@ class Engine:
         if quote and quote.current(at) and self.market_session(symbol, at) == "OPEN":
             return quote
         return None
+
+    def liquidity(self, quote, at):
+        if not quote or quote.source != "Binance" or self.feeds["Binance"] != "Connected":
+            return None
+        depth = self.depth.get(quote.symbol)
+        venue_time = at + quote.clock_offset_ms
+        if (not depth or depth["sequence"] != quote.sequence or not quote.current(at)
+                or not -1000 <= venue_time - quote.event_time <= QUOTE_TTL_MS):
+            return None
+        flow = self.minute_flow.get(quote.symbol)
+        if flow and flow["minute"] != venue_time // MINUTE * MINUTE - MINUTE:
+            flow = None
+        return {**depth, "flow": flow, "valid_until": min(quote.received_at,
+                quote.event_time - quote.clock_offset_ms) + QUOTE_TTL_MS}
 
     def on_quote(self, quote: Quote, at: int | None = None):
         self.quotes[quote.symbol] = quote
@@ -339,6 +357,7 @@ class Engine:
                                if self.paper else None,
                                pending=pending,
                                quote=asdict(quote) if quote else None, feed_state=feed_state,
+                               liquidity=self.liquidity(quote, at),
                                market_session=self.market_session(symbol, at),
                                data_age_ms=at - quote.received_at if quote else None,
                                last_candle=self.candles_closed.get((symbol, "1m")),

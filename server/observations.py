@@ -112,6 +112,10 @@ class Observations:
             CREATE TABLE IF NOT EXISTS setup_gaps (
                 id INTEGER PRIMARY KEY, detected INTEGER, last_quote INTEGER, detail TEXT
             );
+            CREATE TABLE IF NOT EXISTS setup_liquidity (
+                id INTEGER PRIMARY KEY, sequence INTEGER, bid_depth REAL, ask_depth REAL,
+                imbalance REAL, spread_bps REAL, minute INTEGER, delta REAL
+            );
             CREATE TABLE IF NOT EXISTS setup_evidence (
                 id INTEGER PRIMARY KEY, confirmed INTEGER, confirmation_close REAL, aligned INTEGER,
                 entry_time INTEGER, entry_seq INTEGER, entry_bid TEXT, entry_ask TEXT,
@@ -175,6 +179,12 @@ class Observations:
                     if inserted.rowcount:
                         self.db.execute("INSERT INTO setup_forecasts VALUES (?,?,?,?,?,?,?,?)",
                                         (inserted.lastrowid, *initial_score(plan, metrics, q, self.engine.settings)))
+                        depth = self.engine.liquidity(q, at)
+                        if depth:
+                            flow = depth["flow"] or {}
+                            self.db.execute("INSERT INTO setup_liquidity VALUES (?,?,?,?,?,?,?,?)",
+                                            (inserted.lastrowid, q.sequence, depth["bid_depth"], depth["ask_depth"],
+                                             depth["imbalance"], depth["spread_bps"], flow.get("minute"), flow.get("delta")))
             self.seen[symbol] = end
 
     def expire_feed(self, symbol, at):

@@ -155,7 +155,8 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         if not live:
             return []
         db = app.state.engine.book.db
-        rows = db.execute("SELECT o.*,e.aligned,e.confirmed,f.score,g.detail FROM setup_observations o "
+        rows = db.execute("SELECT o.*,e.aligned,e.confirmed,f.score,g.detail,l.imbalance,l.delta FROM setup_observations o "
+                          "LEFT JOIN setup_liquidity l ON l.id=o.id "
                           "LEFT JOIN setup_forecasts f ON f.id=o.id LEFT JOIN setup_gaps g ON g.id=o.id "
                           "LEFT JOIN setup_evidence e ON e.id=o.id ORDER BY o.id DESC LIMIT 2000").fetchall()
         return [dict(row) for row in rows]

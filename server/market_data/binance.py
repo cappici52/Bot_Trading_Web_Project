@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import math
+from heapq import nlargest, nsmallest
 from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
 
@@ -19,6 +20,7 @@ SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT")
 WS = "wss://data-stream.binance.vision/stream"
 REST = "https://data-api.binance.vision/api/v3"
 SESSION_CHECK_MS = 30_000
+SNAPSHOT_COOLDOWN_MS = 60_000
 log = logging.getLogger(__name__)
 
 
@@ -37,6 +39,20 @@ class OrderBook:
             raise RecoveryRequired("Empty depth snapshot")
         self.floor = min(self.bids)
         self.ceiling = max(self.asks)
+        self.needs_refresh = False
+
+    def depth(self, quote):
+        # Do not count updates beyond the verified snapshot boundaries.
+        bids = [p for p in self.bids if p >= self.floor]
+        asks = [p for p in self.asks if p <= self.ceiling]
+        self.needs_refresh = min(len(bids), len(asks)) < 250 or len(self.bids) + len(self.asks) > 40_000
+        if min(len(bids), len(asks)) < 10:
+            return None
+        buy = sum(p*self.bids[p] for p in nlargest(10, bids))
+        sell = sum(p*self.asks[p] for p in nsmallest(10, asks))
+        return dict(sequence=quote.sequence, bid_depth=float(buy), ask_depth=float(sell),
+                    imbalance=float(100*(buy-sell)/(buy+sell)),
+                    spread_bps=float(20_000*(quote.ask-quote.bid)/(quote.ask+quote.bid)))
 
     @staticmethod
     def update(levels, changes):
@@ -61,7 +77,9 @@ class OrderBook:
         if not self.bids or not self.asks or len(self.bids) + len(self.asks) > 80_000:
             raise RecoveryRequired("Depth snapshot must be refreshed")
         bid, ask = max(self.bids), min(self.asks)
-        if bid < self.floor or ask > self.ceiling or bid >= ask:
+        if bid >= ask:
+            raise RecoveryRequired("Crossed order book")
+        if bid < self.floor or ask > self.ceiling:
             raise RecoveryRequired("Unverified top of book")
         timestamp = int(event["E"])
         if not -1_000 <= venue_at - timestamp <= QUOTE_TTL_MS:
@@ -89,6 +107,16 @@ def contiguous(times: list[int], step: int, expected: int) -> bool:
     return bool(times) and times[-1] == expected and all(b - a == step for a, b in zip(times, times[1:]))
 
 
+def minute_flow(entry):
+    try:
+        total, buy = Decimal(entry["q"]), Decimal(entry["Q"])
+    except (KeyError, InvalidOperation, TypeError, ValueError):
+        return None
+    if not (total.is_finite() and buy.is_finite() and 0 <= buy <= total and math.isfinite(float(total))):
+        return None
+    return dict(minute=int(entry["t"]), buy=float(buy), sell=float(total-buy), delta=float(2*buy-total))
+
+
 class BinanceSession:
     def __init__(self, engine):
         self.engine = engine
@@ -97,6 +125,14 @@ class BinanceSession:
         self.closed = {}
         self.offset = 0
         self.verified_at = 0
+        self.refresh_after = {}
+
+    async def refresh_book(self, client, symbol):
+        # The socket reader and the verified book stay active during the request.
+        candidate = OrderBook(await get(client, "depth", symbol=symbol, limit=1000))
+        if candidate.sequence >= self.books[symbol].sequence:
+            self.books[symbol] = candidate
+        self.refresh_after[symbol] = now_ms() + SNAPSHOT_COOLDOWN_MS
 
     async def refresh_sessions(self, client):
         info = await get(client, "exchangeInfo", symbols=json.dumps(SYMBOLS, separators=(",", ":")))
@@ -152,6 +188,7 @@ class BinanceSession:
         if event["e"] == "depthUpdate":
             quote = self.books[symbol].apply(event, received_at, received_at + self.offset)
             if quote:
+                self.engine.depth[symbol] = self.books[symbol].depth(quote)
                 self.engine.on_quote(quote)
         if event["e"] == "kline" and event["k"]["x"] is True:
             entry = event["k"]
@@ -165,6 +202,8 @@ class BinanceSession:
             self.closed[symbol, timeframe] = bar.time
             self.engine.candles_closed[symbol, timeframe] = bar.time
             self.engine.live_candles[symbol, timeframe] = bar.time
+            if timeframe == "1m":
+                self.engine.minute_flow[symbol] = minute_flow(entry)
 
     async def run(self):
         # Buffer events received while the REST snapshots are being reconciled.
@@ -185,6 +224,7 @@ class BinanceSession:
                         raise RecoveryRequired("Recovery buffer full") from exc
 
             reader = asyncio.create_task(read())
+            refresh = None
             try:
                 done, _ = await asyncio.wait((reader, recovery), return_when=asyncio.FIRST_COMPLETED)
                 if reader in done:
@@ -192,8 +232,17 @@ class BinanceSession:
                     raise RecoveryRequired("WebSocket closed during recovery")
                 await recovery
                 self.engine.status(SOURCE, "Connected")
-                async with asyncio.timeout(3500):
+                # Rotate shortly before the venue's 24-hour connection limit.
+                async with asyncio.timeout(23*3600 + 55*60):
                     while not reader.done():
+                        if refresh is not None and refresh.done():
+                            await refresh
+                            refresh = None
+                        if refresh is None:
+                            for symbol, book in self.books.items():
+                                if book.needs_refresh and now_ms() >= self.refresh_after.get(symbol, 0):
+                                    refresh = asyncio.create_task(self.refresh_book(client, symbol))
+                                    break
                         if now_ms() - self.verified_at >= SESSION_CHECK_MS:
                             await self.refresh_sessions(client)
                         payload, at = await asyncio.wait_for(buffer.get(), timeout=8)
@@ -203,9 +252,10 @@ class BinanceSession:
                             self.process(payload, at)
                 await reader
             finally:
-                for task in (reader, recovery):
+                tasks = [reader, recovery] + ([refresh] if refresh else [])
+                for task in tasks:
                     task.cancel()
-                await asyncio.gather(reader, recovery, return_exceptions=True)
+                await asyncio.gather(*tasks, return_exceptions=True)
 
 
 def retry_delay(value: str) -> float:
