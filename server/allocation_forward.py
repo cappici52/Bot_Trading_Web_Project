@@ -36,14 +36,19 @@ def history(book, symbol, interval, count, end):
     return values if np.isfinite(values).all() and values.min()>0 else None
 
 
+def daily_trend(closes):
+    fast,slow = (closes.ewm(span=n,adjust=False).mean() for n in (10,30))
+    states = np.select([(closes>fast)&(fast>slow),(closes<fast)&(fast<slow)],
+                       ["up","down"], default="range")
+    return fast, slow, states
+
+
 def signal(book, day, passive):
     bars = history(book,"BTCUSDT","1d",120,day)
     if bars is None:
         return None
     closes = pd.Series(bars[:,1])
-    fast,slow = (closes.ewm(span=n,adjust=False).mean() for n in (10,30))
-    states = np.select([(closes>fast)&(fast>slow),(closes<fast)&(fast<slow)],
-                       ["up","down"], default="range")
+    fast,slow,states = daily_trend(closes)
     if passive is None:
         parts = [history(book,s,"4h",45*6,day) for s in SYMBOLS]
         if any(p is None for p in parts):
