@@ -1,7 +1,8 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
-INTERVALS = {"1m": 60_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
+LIVE_INTERVALS = {"1m": 60_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
+INTERVALS = {**LIVE_INTERVALS, "15m": 900_000}
 QUOTE_TTL_MS = 5_000
 
 

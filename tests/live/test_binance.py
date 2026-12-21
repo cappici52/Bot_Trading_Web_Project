@@ -7,7 +7,7 @@ import pytest
 from server.book import Book
 from server.engine import Engine, now_ms
 from server.market_data.binance import run_binance
-from server.market_data.types import INTERVALS
+from server.market_data.types import LIVE_INTERVALS
 
 pytestmark = pytest.mark.skipif(os.getenv("PAPER_LIVE_SMOKE") != "1", reason="real public network; opt-in only")
 
@@ -27,7 +27,7 @@ def test_public_binance_depth_and_candles(tmp_path):
                 assert quote.venue == "Binance Spot"
                 assert 0 < quote.bid < quote.ask and quote.bid_size > 0 and quote.ask_size > 0
                 assert quote.event_time > 0 and quote.received_at > 0
-                for timeframe in INTERVALS:
+                for timeframe in LIVE_INTERVALS:
                     assert len(book.market_bars("Binance", symbol, timeframe, 100)) == 100
             assert book.fills() == []
             assert engine.bot_mode == "PAUSED"

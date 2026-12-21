@@ -14,7 +14,7 @@ from websockets.exceptions import WebSocketException
 
 from ..engine import now_ms
 from ..models import Bar
-from .types import INTERVALS, QUOTE_TTL_MS, Quote
+from .types import INTERVALS, LIVE_INTERVALS, QUOTE_TTL_MS, Quote
 
 SOURCE = "Binance"
 VENUE = "Binance Spot"
@@ -183,7 +183,7 @@ class BinanceSession:
         for symbol in SYMBOLS:
             if self.sessions[symbol] != "OPEN":
                 continue
-            for timeframe, step in INTERVALS.items():
+            for timeframe, step in LIVE_INTERVALS.items():
                 rows = await get(client, "klines", symbol=symbol, interval=timeframe, limit=251 if timeframe == "1m" else 501)
                 at = now_ms()
                 expected = (at + self.offset) // step * step - step
@@ -213,7 +213,7 @@ class BinanceSession:
             bar = candle(entry["t"], (entry[k] for k in ("o", "h", "l", "c", "v")), timeframe)
             if bar.time <= self.closed[symbol, timeframe]:
                 return
-            if bar.time != self.closed[symbol, timeframe] + INTERVALS[timeframe]:
+            if bar.time != self.closed[symbol, timeframe] + LIVE_INTERVALS[timeframe]:
                 raise RecoveryRequired("Missing closed candle")
             self.engine.book.save_market_bars(SOURCE, VENUE, "USDT", symbol, timeframe, [bar], received_at)
             self.closed[symbol, timeframe] = bar.time
@@ -227,7 +227,7 @@ class BinanceSession:
     async def run(self):
         # Buffer events received while the REST snapshots are being reconciled.
         streams = "/".join(f"{symbol.lower()}@{channel}" for symbol in SYMBOLS
-                           for channel in ("depth", *(f"kline_{interval}" for interval in INTERVALS)))
+                           for channel in ("depth", *(f"kline_{interval}" for interval in LIVE_INTERVALS)))
         async with httpx.AsyncClient(timeout=8) as client, connect(
             f"{WS}?streams={streams}", open_timeout=10, ping_interval=30, ping_timeout=10,
             close_timeout=3, max_queue=32,
