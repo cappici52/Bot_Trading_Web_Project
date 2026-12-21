@@ -17,6 +17,7 @@ const ResearchPage = lazy(() => import('./Research').then(m=>({default:m.Researc
 const Terminal = lazy(() => import('./Terminal').then(m=>({default:m.Terminal})))
 const Accuracy = lazy(() => import('./Accuracy').then(m=>({default:m.Accuracy})))
 const League = lazy(() => import('./League').then(m=>({default:m.League})))
+const AllocationForward = lazy(() => import('./AllocationForward').then(m=>({default:m.AllocationForward})))
 const LossAudit = lazy(() => import('./LossAudit').then(m=>({default:m.LossAudit})))
 const MacroDesk = lazy(() => import('./MacroDesk').then(m=>({default:m.MacroDesk})))
 const SettingsPage = lazy(() => import('./Settings').then(m=>({default:m.SettingsPage})))
@@ -39,11 +40,11 @@ function savedWatchlist(): string[] | null {
 
 function App() {
   const { language, setLanguage, t, format, timestamp, status, error } = useLocale()
-  const [tab, setTab] = useState<typeof tabs[number]['label']>('Live Desk')
+  const [tab, setTab] = useState<typeof tabs[number]['label']>(location.hash==='#phase15'?'Markets':'Live Desk')
   const study = useStudy(tab === 'Shadow study')
   const observations = useObservations(tab === 'Markets' || tab === 'Live Desk')
   const [plot, setPlot] = useState<Observation>()
-  const [simulationPage, setSimulationPage] = useState<'results'|'league'|'audit'|'accuracy'|'orders'>('results')
+  const [simulationPage, setSimulationPage] = useState<'results'|'league'|'audit'|'accuracy'|'orders'|'forward'>(location.hash==='#phase15'?'forward':'results')
   const orders = simulationPage === 'orders'
   const [state, setState] = useState<State | null>(null)
   const [symbol, setSymbol] = useState('BTCUSDT')
@@ -183,12 +184,14 @@ function App() {
         {tab === 'Markets' && <div className="segmented flex-wrap">
           <button className={simulationPage==='results'?'selected':''} onClick={()=>setSimulationPage('results')}>{t('Simulation & analytics')}</button>
           <button className={simulationPage==='league'?'selected':''} onClick={()=>setSimulationPage('league')}>{t('Strategy leaderboard')}</button>
+          <button className={simulationPage==='forward'?'selected':''} onClick={()=>setSimulationPage('forward')}>{t('Phase 15 · 90 days')}</button>
           <button className={simulationPage==='audit'?'selected':''} onClick={()=>setSimulationPage('audit')}>{t('Loss analysis')}</button>
           <button className={simulationPage==='accuracy'?'selected':''} onClick={()=>setSimulationPage('accuracy')}>{t('Accuracy')}</button>
           <button className={orders?'selected':''} onClick={()=>setSimulationPage('orders')}>{t('Paper bot')}</button>
         </div>}
         {tab === 'Markets' && simulationPage==='accuracy' && <Suspense fallback={<p>…</p>}><Accuracy /></Suspense>}
         {tab === 'Markets' && simulationPage==='league' && <Suspense fallback={<p>…</p>}><League halted={state.halted}/></Suspense>}
+        {tab === 'Markets' && simulationPage==='forward' && <Suspense fallback={<p>…</p>}><AllocationForward halted={state.halted}/></Suspense>}
         {tab === 'Markets' && simulationPage==='audit' && <Suspense fallback={<p>…</p>}><LossAudit halted={state.halted} /></Suspense>}
         {tab === 'Markets' && simulationPage==='results' && <Simulation state={state} rows={observations} plot={r=>{
           setPlot(r); setSymbol(r.symbol); setTab('Live Desk'); window.scrollTo(0,0)

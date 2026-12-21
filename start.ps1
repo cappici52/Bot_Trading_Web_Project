@@ -1,4 +1,4 @@
-param([switch]$Setup)
+param([switch]$Setup, [switch]$Phase15)
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
@@ -36,5 +36,15 @@ try {
     Pop-Location
 }
 
-Write-Host 'Open http://127.0.0.1:8765 in your browser.'
-Invoke-Step $python @('-m', 'uvicorn', 'server.main:app', '--host', '127.0.0.1', '--port', '8765', '--no-access-log')
+$port = '8765'
+$originalDb = $env:PAPER_DB
+try {
+    if ($Phase15) {
+        $port = '8778'
+        $env:PAPER_DB = Join-Path $PSScriptRoot 'data/phase15.sqlite3'
+    }
+    Write-Host "Open http://127.0.0.1:$port/ in your browser."
+    Invoke-Step $python @('-m', 'uvicorn', 'server.main:app', '--host', '127.0.0.1', '--port', $port, '--no-access-log')
+} finally {
+    $env:PAPER_DB = $originalDb
+}

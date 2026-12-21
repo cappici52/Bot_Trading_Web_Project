@@ -27,7 +27,7 @@ export function ResilienceReport({halted}:{halted:boolean}){
         <button aria-pressed={live} onClick={()=>select(true)}>{t('Live forward test')}</button>
       </div>
       <p className="hint panel-pad">{t(live
-        ?'These live paper portfolios use independent rules. None runs Phase 12. Their results stay separate from the replay.'
+        ?'League A–H runs separately. See Phase 15 for the live paper test of Phase 12.'
         :'Historical sensitivity check on previously studied periods. Phase 12 uses BTC signals and a BTC, ETH and SOL basket. No automatic activation.')}</p>
     </section>
     {live?<League halted={halted}/>:<Historical />}

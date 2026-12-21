@@ -19,5 +19,10 @@ fi
   npm run build
 )
 
-printf '%s\n' 'Open http://127.0.0.1:8765 in your browser.'
-exec .venv/bin/python -m uvicorn server.main:app --host 127.0.0.1 --port 8765 --no-access-log
+port=8765
+if [ "${1:-}" = "--phase15" ]; then
+  port=8778
+  export PAPER_DB="$PWD/data/phase15.sqlite3"
+fi
+printf 'Open http://127.0.0.1:%s/ in your browser.\n' "$port"
+exec .venv/bin/python -m uvicorn server.main:app --host 127.0.0.1 --port "$port" --no-access-log
