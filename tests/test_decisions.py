@@ -2,6 +2,18 @@ from math import sin
 
 from server.decisions import Decisions, swing_frame, swing_signal
 from server.models import Bar
+from server.plan_review import entry_checks
+
+
+def test_plan_entry_checks_match_live_decision():
+    for strategy in ("trend","regime","momentum","reversion"):
+        for n in (201,220,245):
+            candles=bars(n)
+            action,regime,_,_=swing_signal(candles,strategy,"1h")
+            checks=entry_checks(candles,strategy,regime,"technical",None)
+            assert all(item["passed"] for item in checks) == (action=="BUY")
+            assert not entry_checks(candles,strategy,regime,"hybrid",None)[-1]["passed"]
+    assert not entry_checks([],"trend","Warm-up","technical",None)
 
 
 def bars(count):

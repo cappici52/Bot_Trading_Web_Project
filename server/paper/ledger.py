@@ -197,7 +197,9 @@ class PaperLedger:
     def trade_plan(self, symbol, quote, signal, pending, at):
         if self.engine.halted:
             return {"action": "WAIT", "reason": "Emergency stop is active."}
-        if quote is None:
+        if (quote is None or not quote.current(at) or quote.symbol != symbol or
+                not -1000 <= at - quote.event_time + quote.clock_offset_ms < QUOTE_TTL_MS or
+                not 0 < quote.bid < quote.ask or min(quote.bid_size, quote.ask_size) <= 0):
             return {"action": "WAIT", "reason": "No fresh real-time quote for this asset."}
         if pending:
             return {"action": "WAIT", "reason": "A simulated order is already active for this asset."}
@@ -219,7 +221,9 @@ class PaperLedger:
             return {"action": "WAIT", "reason": "Venue instrument rules are unavailable."}
 
         settings = self.engine.settings
-        plan = {"quote_time": quote.event_time, "valid_for_ms": min(QUOTE_TTL_MS - (at - quote.received_at), hour_start + hour - at),
+        deadline = min(min(quote.received_at, quote.event_time - quote.clock_offset_ms) + QUOTE_TTL_MS,
+                       hour_start + hour)
+        plan = {"quote_time": quote.event_time, "valid_for_ms": deadline - at, "expires_at": deadline,
                 "price_digits": max(2, -tick.normalize().as_tuple().exponent)}
         if position:
             quantity = amount(position["quantity"])
@@ -256,6 +260,17 @@ class PaperLedger:
                         total=float(amount(units(quantity * entry) + fee)))
             peak = quote.bid
         stop, target, trailing = settings.exit_levels(float(entry), float(peak))
+        # Estimate one complete exit at a trigger bid. Real fills can be partial or gap.
+        basis = (amount(position["cost"] + position["entry_fee"]) if position
+                 else amount(units(quantity * entry) + fee))
+
+        def exit_net(trigger):
+            notional = quantity * self.adjusted(decimal(trigger), "SELL", tick)
+            exit_fee = units(notional * decimal(settings.fee_bps) / 10_000, ROUND_CEILING)
+            return float(amount(units(notional) - exit_fee) - basis)
+
+        plan["net_at_stop"] = exit_net(max(stop, trailing or 0))
+        plan["net_at_target"] = exit_net(target)
         return dict(plan, entry=float(entry), quantity=float(quantity), stop_loss=stop, take_profit=target,
                     trailing_stop=trailing)
 

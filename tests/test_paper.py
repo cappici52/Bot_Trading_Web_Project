@@ -65,6 +65,9 @@ def test_trade_plan_uses_order_sizing_and_withdraws_stale_or_blocked_entries(tmp
         assert preview["stop_loss"] == pytest.approx(98.0294)
         assert preview["take_profit"] == pytest.approx(104.0312)
         assert preview["total"] == pytest.approx(preview["entry"] * preview["quantity"] * 1.001)
+        assert preview["net_at_stop"] == pytest.approx(97.99 * preview["quantity"] * .999 - preview["total"])
+        assert preview["net_at_target"] == pytest.approx(103.99 * preview["quantity"] * .999 - preview["total"])
+        assert preview["expires_at"] == AT + QUOTE_TTL_MS
         signal["time"] -= hour
         stale_signal = plan()
         assert stale_signal["action"] == "WAIT"
@@ -74,6 +77,9 @@ def test_trade_plan_uses_order_sizing_and_withdraws_stale_or_blocked_entries(tmp
         assert plan()["action"] == "WAIT"
         signal["action"] = "BUY"
         assert plan(QUOTE_TTL_MS + 1)["action"] == "WAIT"
+        tick(engine, 0, event_offset=-QUOTE_TTL_MS-1)
+        assert plan()["action"] == "WAIT"
+        tick(engine, 0)
 
         engine.bot_mode = "RUNNING"
         order = engine.paper.submit(SYMBOL, "BUY", "MARKET", None, None, "plan-buy", AT, "Manual paper order")
@@ -90,6 +96,43 @@ def test_trade_plan_uses_order_sizing_and_withdraws_stale_or_blocked_entries(tmp
         assert exit_plan["sell_quantity"] == order["quantity"]
         engine.halt(True)
         assert plan(10)["reason"] == "Emergency stop is active."
+    finally:
+        engine.book.db.close()
+
+
+def test_bot_round_trip_evidence_groups_partial_fills_and_ignores_manual_exits(tmp_path):
+    from server.plan_review import history
+
+    engine = start(tmp_path/"evidence.db")
+    try:
+        engine.configure(Settings(latency_ms=0,slippage_bps=0,fee_bps=0))
+        hour = INTERVALS["1h"]
+        anchor = AT-hour
+        tick(engine,0)
+        signal = dict(symbol=SYMBOL, timeframe="1h",time=anchor,recorded_at=AT,regime="Trending",
+                      action="BUY",model_version="v1",risk_checks={"passed":True})
+        engine.decisions.store("Binance",signal,"trend")
+        def review():
+            return history(engine.book.db,SYMBOL,"trend","v1","Trending")
+        engine.paper.submit(SYMBOL,"BUY","MARKET",Decimal(2),None,f"swing:{SYMBOL}:1h:{anchor}",AT,"trend")
+        tick(engine,1,size="10")
+        tick(engine,2,size="10")
+        assert not review()["count"]
+        engine.paper.submit(SYMBOL,"SELL","MARKET",None,None,f"protect:{SYMBOL}:3:3",AT+2,"Take profit")
+        tick(engine,3,bid="102",ask="103",size="10")
+        assert not review()["count"]
+        tick(engine,4,bid="102",ask="103",size="10")
+        assert review()==dict(count=1,wins=1,losses=0,mean=4.,ci=None,days=1)
+        assert not history(engine.book.db,SYMBOL,"trend","v1","Ranging")["count"]
+        assert not history(engine.book.db,SYMBOL,"trend","v2","Trending")["count"]
+        signal.update(time=anchor+hour,recorded_at=AT+5)
+        engine.decisions.store("Binance",signal,"trend")
+        tick(engine,5)
+        engine.paper.submit(SYMBOL,"BUY","MARKET",Decimal(2),None,f"swing:{SYMBOL}:1h:{anchor+hour}",AT+5,"trend")
+        tick(engine,6)
+        place(engine,"manual",side="SELL",offset=6)
+        tick(engine,7)
+        assert review()["count"] == 1
     finally:
         engine.book.db.close()
 

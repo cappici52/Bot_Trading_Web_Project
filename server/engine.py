@@ -7,6 +7,7 @@ from .decisions import SWING_TIMEFRAMES, VERSION, Decisions, swing_signal
 from .market_data.types import INTERVALS, QUOTE_TTL_MS, Quote
 from .models import ASSETS, MINUTE, Bar, Tick
 from .paper.ledger import PaperLedger
+from .plan_review import entry_checks, history
 from .shadow import apply_model
 from .strategies import latest
 
@@ -53,6 +54,7 @@ class Engine:
         self.paper = ledger_class(self) if production else None
         self.decisions = Decisions(book) if production else None
         self.swing_seen: dict[tuple[str, str], int] = {}
+        self.plan_cache = {}
 
     def status(self, provider: str, status: str):
         self.feeds[provider] = status
@@ -145,6 +147,8 @@ class Engine:
                              else f"{self.settings.strategy}:hybrid")
         self.swing_seen[key] = closed
         if timeframe == "1h":
+            payload["entry_checks"] = entry_checks(bars, self.settings.strategy, regime,
+                                                   self.settings.signal_mode, ml_score)
             self.signals[symbol] = payload
 
     def mark(self, symbol: str, at: int) -> Tick | None:
@@ -330,6 +334,7 @@ class Engine:
 
     def snapshot(self, at: int) -> dict:
         assets = []
+        latest_fill = self.book.db.execute("SELECT MAX(id) FROM paper_fills").fetchone()[0] if self.paper else None
         orders = self.paper.history() if self.paper else []
         active = {row["symbol"]: self.paper.order_json(row) for row in self.paper.open_orders()} if self.paper else {}
         for symbol, asset in ASSETS.items():
@@ -339,6 +344,16 @@ class Engine:
             pending = active.get(symbol) or (asdict(intent) if intent and at <= intent.expires else None)
             quote = self.quote(symbol, at)
             signal = self.signals.get(symbol)
+            evidence = None
+            if (self.paper and quote and not self.halted and asset.provider == "Binance" and signal
+                    and signal.get("regime") in {"Trending", "Ranging", "High volatility"}
+                    and signal.get("model_version") and signal.get("data_quality") == "OK"
+                    and signal.get("time") == at // 3600000 * 3600000 - 3600000):
+                strategy = self.settings.strategy + (":hybrid" if self.settings.signal_mode == "hybrid" else "")
+                key = (latest_fill, strategy, signal["model_version"], signal["regime"])
+                if self.plan_cache.get(symbol, (None,))[0] != key:
+                    self.plan_cache[symbol] = (key, history(self.book.db, symbol, *key[1:]))
+                evidence = self.plan_cache[symbol][1]
             feed_state = ("REALTIME" if quote else "STALE" if status == "Connected" else
                           "DISCONNECTED" if status in {"Connecting", "Recovering", "Disconnected · reconnecting"}
                           else "UNAVAILABLE")
@@ -354,6 +369,7 @@ class Engine:
                                time=tick.time if tick else None,
                                status="Live" if tick else "No recent trades" if status == "Connected" else status,
                                signal=signal if tick else None,
+                               plan_evidence=evidence,
                                trade_plan=self.paper.trade_plan(symbol, quote, signal, pending, at)
                                if self.paper else None,
                                pending=pending,
