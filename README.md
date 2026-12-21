@@ -232,3 +232,20 @@ python -m server.entry_audit
 The simulator pools closed Phase 8 trades across BTC, ETH and SOL before October 2026. It groups them by signal ADX (below 25, 25 to below 35, 35 or higher). Each group needs 30 closes and positive mean net return on entry outlay at both standard costs and with an extra 5 bps each for fees and slippage. This historical estimate filters Phase 8 BUY signals only. The 12-hour spacing is applied before filtering. No group may qualify.
 
 The separate Binance export has 200 warm-up hours then 424 evaluation hours through December 20 UTC. The original October–November holdout remains separate. Returns include open marks and use equal-weight hourly log returns. Drawdown shows the worst asset. Review requires 30 closes, positive return, a positive lower 95% bootstrap bound on mean closed P&L and a positive trial-adjusted excess lower bound against Phase 8 under both cost assumptions. Zero trades give no evidence of accuracy. No automatic activation. The local ledger reserves the window once. Keep `data/ml-study/phase9-entry-filter.json` and the ledger together.
+
+## Phase 10 regime strategies
+
+Open **Simulation → Loss analysis → Report source → Phase 10 · Regime strategies**. Switch between standard and higher costs to inspect each 90-day result and closed trade count. If the report is missing, run from the repository root with the virtual environment active. Skip the download if the file exists.
+
+```sh
+python -m server.research_history --start 2023-12-02 --end 2025-12-01 --output data/phase10-binance.json
+python -m server.regime_audit
+```
+
+This earlier historical study uses 730 days of closed hourly BTC, ETH and SOL candles. The first 190 days precede six consecutive 90-day tests. Each test starts in cash. The ATR/close ceiling is the lesser of 4% and each asset’s expanding 90th percentile, excluding 200 warm-up hours and the 24 hours before each test. Entries retain the Phase 8 minimum range of twice round-trip costs and 12-hour spacing. Indicators use closed candles. Orders use the next eligible open after simulated latency.
+
+- ADX at least 25 with EMA50 above EMA200 tests a close above the previous 24 highs with MACD above its signal. Sell below EMA20.
+- ADX at least 25 with EMA50 below EMA200 tests buying a rising close when RSI recovers through 30. Sell at EMA20 or if RSI falls below 30. No shorting.
+- Otherwise test a return inside the lower Bollinger band with RSI below 45. Sell at the middle band.
+
+Each rule runs independently with protective exits and sells on leaving its regime. The Phase 8 reference runs across all regimes. Compare complete strategies, never sum their returns. Returns compound equal-weight hourly log changes including open marks. Drawdown is the worst asset/window. Review requires 30 closed trades, positive return, a positive lower 95% block bootstrap bound on mean closed P&L and positive excess lower bound vs Phase 8 (20,000 synchronized 24-hour block resamples adjusted for cumulative trials and both scenarios). All checks must pass at standard costs and with fees and slippage each raised 5 bps. The ledger reserves the window once. The local report at `data/ml-study/phase10-regimes.json` cannot activate the bot.

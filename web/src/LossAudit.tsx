@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import { useLocale } from './locale'
 import { names } from './League'
+import { RegimeAudit } from './RegimeAudit'
 
 const dimensions = {
   symbol:'Asset', reason:'Exit trigger', regime:'Market regime', session:'Entry time (Bangkok)', duration:'Holding period',
@@ -31,6 +32,7 @@ export function LossAudit() {
   const [rule,choose]=useState('original')
   const [data,set]=useState<History|Live|Forward|null>()
   useEffect(()=>{
+    if(source==='regimes')return
     const controller=new AbortController()
     let timer:number
     async function refresh(){
@@ -59,6 +61,7 @@ export function LossAudit() {
         <select aria-label={t('Report source')} value={source} onChange={e=>{set(undefined);select(e.target.value)}}>
           <option value="history">{t('Historical validation')} · 1h</option>
           <option value="forward">{t('Phase 9 · Entry filter')} · 1h</option>
+          <option value="regimes">{t('Phase 10 · Regime strategies')} · 1h</option>
           {Object.entries(names).map(([id,label])=><option key={id} value={id}>{id} · {t(label)}</option>)}
         </select>
         {history && <span className="hint">{day(history.start)} – {day(history.end-1)} UTC · BTC / ETH / SOL</span>}
@@ -71,7 +74,7 @@ export function LossAudit() {
         </select>
         <span className="hint">{t('Closed rounds across three folds. These totals are separate from the live league.')}</span>
       </div>}
-      {forward ? <div className="panel-pad">
+      {source==='regimes'?null:forward ? <div className="panel-pad">
         <b className={forward.passed?'positive':'gold'}>{t(forward.passed?'Passed for review only':'Did not qualify')}</b>
         <p className="hint">{t('Research only. No change to the paper bot.')} · {t('Cumulative trials')} {forward.trials}</p>
         {!forward.rows.filtered.normal.closed && <p>{t('No closed trades. Win rate and expectancy cannot be measured.')}</p>}
@@ -90,6 +93,7 @@ export function LossAudit() {
         </>}
       </div>}
     </section>
+    {source==='regimes' && <RegimeAudit />}
     {forward && <>
       <section className="panel">
         <div className="desk-row"><h2>{t('Out-of-sample comparison')}</h2></div>
