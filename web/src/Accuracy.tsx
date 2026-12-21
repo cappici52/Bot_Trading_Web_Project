@@ -8,6 +8,7 @@ type Stats = {
   exits:Record<string,number>
 }
 type Report = {
+  flow?:{baseline:Stats;aligned:Stats}
   summary:Stats; bands:(Stats & {low:number; high:number})[]
   states:Record<string,number>; gaps:Record<string,number>; legacy:number
 }
@@ -75,6 +76,16 @@ export function Accuracy() {
         </table></div>
         <p className="hint panel-pad">{t('Net of simulated fees, spread and slippage. Flat results excluded from win rate. Bootstrap by UTC entry day requires 30 closes across 10 days. Overlapping trades can distort estimates.')}</p>
       </section>
+      {report.flow && <section className="panel">
+        <div className="desk-row"><h2>{t('Flow filter comparison')}</h2><span className="tag">USDT</span></div>
+        <div className="table-scroll"><table><thead><tr>
+          {['Group','Scored setups','Closed','Win rate','Realized P&L','Net per trade','Expectancy interval (95%)'].map(k=><th key={k}>{t(k)}</th>)}
+        </tr></thead><tbody>{[report.flow.baseline,report.flow.aligned].map((r,i)=>
+          <tr key={i}><th>{t(i?'Both agree with side':'All with both readings')}</th>
+            <td>{r.plans}</td><td>{r.closed}</td><td>{rate(r)}</td><td>{format(r.net,4)}</td>
+            <td>{format(r.mean,4)}</td><td>{ci(r)}</td></tr>)}</tbody></table></div>
+        <p className="panel-pad hint">{t('Same setups with known initial readings. The subset requires positive imbalance and delta for BUY, negative for SELL. Descriptive only.')}</p>
+      </section>}
       <section className="panel panel-pad">
         <h2>{t('Exit triggers')}</h2>
         <div className="desk-row">{['TP2','SL','BE','Timeout'].map(k=><span key={k}>{t(k)} · {s.exits[k]??0}</span>)}</div>

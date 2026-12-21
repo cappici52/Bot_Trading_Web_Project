@@ -27,9 +27,13 @@ export type TradePlan =
       trailing_stop: number | null; total?: number; sell_price?: number; sell_quantity?: number }
 
 export interface Asset {
+  context?: {
+    funding:{at:number;value:number}|null; interest:{at:number;value:number}|null
+    risk:string; meeting:[string,string]|null; release:{url:string;title:string;published:number}|null
+  } | null
   liquidity?: {
     valid_until:number; bid_depth:number; ask_depth:number; imbalance:number; spread_bps:number
-    flow:{minute:number; buy:number; sell:number; delta:number}|null
+    flow:{minute:number; buy:number; sell:number; delta:number; z:number|null; prior:number}|null
   } | null
   limits?: { step: number; minimum: number; maximum: number; tick: number; notional: number } | null
   symbol: string

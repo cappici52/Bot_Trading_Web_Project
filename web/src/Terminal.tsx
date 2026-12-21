@@ -16,6 +16,10 @@ function Liquidity({asset, now}: {asset:Asset;now:number}) {
   const depth = asset.feed_state==='REALTIME' && asset.quote && now >= asset.quote.received_at &&
     asset.liquidity && now <= asset.liquidity.valid_until ? asset.liquidity : null
   const flow = depth?.flow && now >= depth.flow.minute + 60000 && now < depth.flow.minute + 120000 ? depth.flow : null
+  const context=asset.context
+  const fresh=(sample?:{at:number;value:number}|null)=>
+    sample && now-sample.at>=-1000 && now-sample.at<=90000 ? sample : null
+  const funding=fresh(context?.funding), oi=fresh(context?.interest)
   function pressure(label:string, buy:number, sell:number, value:number, unit:string) {
     const share = buy+sell ? 100*buy/(buy+sell) : null
     return <div className="grid gap-2">
@@ -48,9 +52,25 @@ function Liquidity({asset, now}: {asset:Asset;now:number}) {
           {flow ? <>
             {pressure('Volume delta · 1m',flow.buy,flow.sell,flow.delta,'USDT')}
             <p className="hint">{t('Taker buys minus sells. Minute closed at')} {timestamp(flow.minute+60000)}</p>
+            <p className={(flow.z??0)>=3?'gold':'hint'}>
+              {flow.z==null ? (flow.prior<30 ? t('Building flow history')+' · '+flow.prior+'/30' : t('Unavailable')) :
+                t(flow.z>=3 ? (flow.delta>0?'Unusual buying':'Unusual selling') : 'Absolute delta vs prior 30m')+' · '+format(flow.z)+' σ'}
+            </p>
           </> : <p className="hint">{t('Waiting for a closed 1m volume update')}</p>}
         </div>
       </div>}
+    <div className="panel-pad grid gap-4 sm:grid-cols-3 border-t border-slate-800">
+      <div><p className="hint">{t('Futures funding rate')}</p>
+        <b>{funding?format(funding.value*100,6)+'%':t('Unavailable')}</b>
+        {funding && <p className="hint">{timestamp(funding.at)}</p>}</div>
+      <div><p className="hint">{t('Open interest')}</p>
+        <b>{oi?format(oi.value,3)+' '+asset.symbol.replace(/USDT$/,''):t('Unavailable')}</b>
+        {oi && <p className="hint">{timestamp(oi.at)}</p>}</div>
+      <div><p className="hint">{t('Fed event watch')}</p>
+        <b className={context?.release||context?.risk==='Meeting today or tomorrow'?'gold':''}>{t(context?.risk??'Unavailable')}</b>
+        {context?.meeting && <p className="hint">FOMC · {context.meeting.join(' – ')} ET</p>}
+        {context?.release && <a className="sky" href={context.release.url} target="_blank" rel="noreferrer">{context.release.title}</a>}</div>
+    </div>
   </section>
 }
 

@@ -59,13 +59,18 @@ export function MacroDesk({assets, symbol}: {assets: Asset[]; symbol: string}) {
     <div className="desk-lower">
       <section className="panel">
         <div className="panel-heading"><h2>{t('Intermarket checklist')}</h2></div>
-        <div className="table-scroll"><table><thead><tr><th>{t('Asset')}</th><th>1h</th><th>RSI</th><th>{t('Correlation')} · BTC</th></tr></thead>
+        <div className="table-scroll"><table><thead><tr><th>{t('Asset')}</th><th>1h</th><th>RSI</th>
+          {crypto.map(c=><th key={c.symbol}>{t('Correlation')} · {c.symbol.replace(/USDT$/,'')}</th>)}</tr></thead>
         <tbody>{crypto.map(a => {
           const bars = history[a.symbol] ?? []
           const x = analyse(bars)
           const live = a.quote && bars.at(-1)?.time === Math.floor(Date.now()/3600000)*3600000-3600000
           return <tr key={a.symbol}><th>{a.symbol}</th><td>{live && x.trend ? t(x.trend) : '—'}</td>
-            <td>{live ? format(x.rsi.at(-1)?.value) : '—'}</td><td>{live ? format(correlation(bars,history.BTCUSDT ?? []),3) : '—'}</td></tr>
+            <td>{live ? format(x.rsi.at(-1)?.value) : '—'}</td>
+            {crypto.map(c=>{
+              const r=live && c.quote ? correlation(bars,history[c.symbol]??[]) : null
+              return <td key={c.symbol} className={r==null||a.symbol===c.symbol?'':r<0?'negative':'positive'}>{format(r,3)}</td>
+            })}</tr>
         })}</tbody></table></div>
         <p className="hint p-3">{t('48 aligned hourly log returns. DXY and gold spot are unavailable.')}</p>
       </section>
