@@ -3,6 +3,7 @@ import asyncio
 
 from .engine import now_ms
 from .market_data.binance import SOURCE, SYMBOLS, VENUE
+from .market_data.types import QUOTE_TTL_MS
 from .models import Bar
 
 FIVE = 300_000
@@ -37,10 +38,14 @@ def candidates(bars, frame, end, tick):
     bars = bars[start:]
     if len(bars) < 15:
         return
-    atr = 0
+    atr = up = down = 0
     for i, (prev, b) in enumerate(zip(bars, bars[1:]), 1):
         tr = max(prev.close, b.high) - min(prev.close, b.low)
-        atr = atr + tr / 14 if i <= 14 else (13 * atr + tr) / 14
+        def smooth(old, value):
+            return old + value / 14 if i <= 14 else (13 * old + value) / 14
+        atr = smooth(atr, tr)
+        up = smooth(up, max(0, b.close - prev.close))
+        down = smooth(down, max(0, prev.close - b.close))
     if atr <= 0:
         return
     low, high = min(b.low for b in bars[-15:]), max(b.high for b in bars[-15:])
@@ -51,7 +56,26 @@ def candidates(bars, frame, end, tick):
             risk = round(max(1, int(atr / tick + .5)) * tick, 8)
             if sign * ((low + high)/2 - level) <= 0 or level <= 2 * risk:
                 continue
-            yield (frame, end, end + width, side, zone, level, risk)
+            rsi = 100 * up / (up + down) if up + down else 50
+            yield (frame, end, end + width, side, zone, level, risk), (atr, rsi, low, high, bars[-1])
+
+
+def initial_score(plan, metrics, q, settings):
+    """Mirror scan.ts once at creation, before any confirmation or outcome."""
+    _, _, _, side, _, level, risk = plan
+    atr, rsi, low, high, last = metrics
+    buy = side == "BUY"
+    sign = 1 if buy else -1
+    bid, ask = float(q.bid), float(q.ask)
+    stop, tp1, tp2 = (round(level + sign * k * risk, 8) for k in (-1, 1, 2))
+    costs = ((level + max(stop, tp2)) * (settings.fee_bps + settings.slippage_bps) / 10000
+             + max(ask - bid, level * settings.spread_bps / 10000))
+    score = (30 * (abs((ask if buy else bid) - level) <= atr / 4)
+             + 20 * (rsi <= 45 if buy else rsi >= 55)
+             + 20 * (sign * (last.close - last.open) > 0)
+             + 15 * (risk > costs)
+             + 15 * (tp1 <= high if buy else tp1 >= low))
+    return score, atr, rsi, costs, bid, ask, q.event_time
 
 
 def block_reason(rows, side, risk):
@@ -81,6 +105,13 @@ class Observations:
                 UNIQUE(symbol,frame,anchor,side,zone)
             );
             CREATE INDEX IF NOT EXISTS setup_active ON setup_observations(symbol,status);
+            CREATE TABLE IF NOT EXISTS setup_forecasts (
+                id INTEGER PRIMARY KEY, score INTEGER NOT NULL, atr REAL, rsi REAL, costs REAL,
+                bid REAL, ask REAL, event_time INTEGER
+            );
+            CREATE TABLE IF NOT EXISTS setup_gaps (
+                id INTEGER PRIMARY KEY, detected INTEGER, last_quote INTEGER, detail TEXT
+            );
             CREATE TABLE IF NOT EXISTS setup_evidence (
                 id INTEGER PRIMARY KEY, confirmed INTEGER, confirmation_close REAL, aligned INTEGER,
                 entry_time INTEGER, entry_seq INTEGER, entry_bid TEXT, entry_ask TEXT,
@@ -90,20 +121,31 @@ class Observations:
                 WHERE status IN ('WAIT','READY','OPEN','EXIT');
         """)
 
-    def cancel(self, symbol, reason):
+    def cancel(self, symbol, reason, at):
         with self.db:
+            if reason == "Feed gap":
+                last = self.last[symbol]
+                failure, detail = getattr(self.engine, "binance_failure", (0, ""))
+                if failure < last:
+                    detail = "No fresh quote" if self.engine.feeds[SOURCE] == "Connected" else self.engine.feeds[SOURCE]
+                self.db.execute("INSERT INTO setup_gaps SELECT id,?,?,? FROM setup_observations "
+                                "WHERE symbol=? AND status IN ('WAIT','READY','OPEN','EXIT')",
+                                (at, last, detail, symbol))
             self.db.execute("UPDATE setup_observations SET status='CANCELLED', reason=? "
                             "WHERE symbol=? AND status IN ('WAIT','READY','OPEN','EXIT')", (reason, symbol))
+        self.last.pop(symbol, None)
 
     def observe(self, q, at):
         symbol = q.symbol
         if (symbol not in SYMBOLS or q.source != SOURCE or q.venue != VENUE or q.currency != 'USDT'
-                or not q.current(at) or not -1000 <= at - q.event_time + q.clock_offset_ms <= 5000
+                or not q.current(at) or not -1000 <= at - q.event_time + q.clock_offset_ms <= QUOTE_TTL_MS
                 or not 0 < q.bid < q.ask or min(q.bid_size, q.ask_size) <= 0):
+            self.expire_feed(symbol, at)
             return
-        if at - self.last.get(symbol, at) > 5000:
-            self.cancel(symbol, "Feed gap")
-        self.last[symbol] = at
+        # Polling the same quote must never extend the freshness window.
+        stamp = min(q.received_at, q.event_time - q.clock_offset_ms)
+        self.expire_feed(symbol, stamp)
+        self.last[symbol] = stamp
         with self.db:
             self.advance(q, at)
             end = at // FIVE * FIVE
@@ -126,11 +168,18 @@ class Observations:
                 anchor = end // width * width
                 bars = (self.engine.book.market_bars(SOURCE, symbol, frame, 1000, anchor)
                         if frame == "1h" else aggregate(minutes, 15, anchor))
-                for plan in candidates(bars, frame, anchor, tick):
-                    self.db.execute("INSERT OR IGNORE INTO setup_observations "
+                for plan, metrics in candidates(bars, frame, anchor, tick):
+                    inserted = self.db.execute("INSERT OR IGNORE INTO setup_observations "
                                     "(symbol,frame,anchor,expires,side,zone,level,risk,created,status) "
                                     "VALUES (?,?,?,?,?,?,?,?,?,'WAIT')", (symbol, *plan, at))
+                    if inserted.rowcount:
+                        self.db.execute("INSERT INTO setup_forecasts VALUES (?,?,?,?,?,?,?,?)",
+                                        (inserted.lastrowid, *initial_score(plan, metrics, q, self.engine.settings)))
             self.seen[symbol] = end
+
+    def expire_feed(self, symbol, at):
+        if symbol in self.last and (self.engine.halted or at - self.last[symbol] > QUOTE_TTL_MS):
+            self.cancel(symbol, "Halted" if self.engine.halted else "Feed gap", at)
 
     def confirm(self, q, prev, bar, end, at):
         s = self.engine.settings
@@ -211,7 +260,6 @@ class Observations:
                 q = self.engine.quote(symbol, at)
                 if not self.engine.halted and q and self.engine.feeds[SOURCE] == "Connected":
                     self.observe(q, at)
-                elif symbol in self.last and (self.engine.halted or at - self.last[symbol] > 5000):
-                    self.cancel(symbol, "Halted" if self.engine.halted else "Feed gap")
-                    self.last.pop(symbol)
+                else:
+                    self.expire_feed(symbol, at)
             await asyncio.sleep(.5)

@@ -20,6 +20,7 @@ from .engine import Engine, now_ms
 from .fed_feed import FedFeed
 from .macro import Macro
 from .observations import Observations
+from .accuracy import report as accuracy_report
 from .market_data.binance import run_binance
 from .market_data.iex import ALPACA, oauth_token, run_iex
 from .market_data.iex_calendar import equities_session
@@ -153,9 +154,17 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         if not live:
             return []
         db = app.state.engine.book.db
-        rows = db.execute("SELECT o.*,e.aligned,e.confirmed FROM setup_observations o "
+        rows = db.execute("SELECT o.*,e.aligned,e.confirmed,f.score,g.detail FROM setup_observations o "
+                          "LEFT JOIN setup_forecasts f ON f.id=o.id LEFT JOIN setup_gaps g ON g.id=o.id "
                           "LEFT JOIN setup_evidence e ON e.id=o.id ORDER BY o.id DESC LIMIT 2000").fetchall()
         return [dict(row) for row in rows]
+
+    @app.get("/api/accuracy")
+    def accuracy(symbol: Literal["All", "BTCUSDT", "ETHUSDT", "SOLUSDT"] = "All",
+                 frame: Literal["All", "15m", "1h"] = "All", side: Literal["All", "BUY", "SELL"] = "All"):
+        if not live:
+            raise HTTPException(503, "Unavailable")
+        return accuracy_report(path, symbol, frame, side)
 
     @app.get("/api/strategy-forward")
     def forward_status():

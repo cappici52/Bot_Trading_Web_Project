@@ -6,6 +6,48 @@ from server.market_data.binance import SOURCE, VENUE
 from server.market_data.types import Quote
 from server.models import Bar
 from server.observations import FIVE, HOUR, Observations, aggregate, candidates, block_reason
+from server.accuracy import report, stats
+
+
+def test_score_frozen_on_creation_and_quote_gap(tmp_path):
+    path = tmp_path / "study.db"
+    book = Book(path)
+    engine = Engine(book, production=True)
+    study = Observations(engine)
+    at, symbol = 100*HOUR, "BTCUSDT"
+    engine.instrument_rules[symbol] = {"PRICE_FILTER": {"tickSize": ".01"}}
+    for frame, width, n in [("1m", 60000, 240), ("1h", HOUR, 20)]:
+        engine.candles_closed[symbol, frame] = at-width
+        bars = [Bar(at-i*width, 100, 102, 99, 101, 1) for i in range(n, 0, -1)]
+        # The unclosed candle must have no influence.
+        bars.append(Bar(at, 100, 500, 1, 490, 1))
+        book.save_market_bars(SOURCE, VENUE, "USDT", symbol, frame, bars, at)
+    q = Quote(symbol, SOURCE, VENUE, "USDT", at, at, 1, D("98.99"), D(100), D(99), D(100))
+    study.observe(q, at)
+    query = "SELECT score,atr,rsi,bid FROM setup_forecasts JOIN setup_observations USING(id) WHERE side='BUY'"
+    assert [tuple(r) for r in book.db.execute(query)] == [(80, 3, 50, 98.99)] * 2
+    study.seen.clear()
+    study.observe(Quote(symbol, SOURCE, VENUE, "USDT", at+1, at+1, 2, D(100), D(100), D("100.01"), D(100)), at+1)
+    assert [tuple(r) for r in book.db.execute(query)] == [(80, 3, 50, 98.99)] * 2
+    engine.binance_failure = (at+4000, "Depth sequence gap")
+    study.expire_feed(symbol, at+5001)
+    assert report(path)["states"] == {"WAIT": 4}
+    study.expire_feed(symbol, at+5002)
+    result = report(path, symbol, "1h", "BUY")
+    assert result["gaps"] == {"Depth sequence gap": 1}
+    assert result["bands"][1]["plans"] == 1
+    assert result["summary"]["rate"] is None and result["summary"]["net"] is None
+    book.db.close()
+
+
+def test_outcomes_and_cluster_interval():
+    rows = [dict(status="CLOSED", opened=i*86400000, pnl=v, exit_reason=k)
+            for i in range(10) for v,k in [(3,"TP2"),(-1,"SL"),(0,"BE")]]
+    assert stats(rows[:-1])["ci"] is None
+    result = stats(rows + [dict(status="CANCELLED", pnl=100)])
+    assert result["rate"] == 50 and result["net"] == 20 and result["factor"] == 3
+    assert result["ci"] == [2/3, 2/3] and result["exits"]["SL"] == 10
+    assert stats([dict(r, opened=1) for r in rows])["ci"] is None
 
 
 def test_consecutive_bars_only_and_heat():

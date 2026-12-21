@@ -230,7 +230,10 @@ async def run_binance(engine):
                 ValueError, KeyError, TypeError, InvalidOperation, AttributeError) as exc:
             response = getattr(exc, "response", None)
             code = getattr(response, "status_code", None)
-            log.warning("Binance public feed disconnected (%s, HTTP %s)", type(exc).__name__, code)
+            # Only our validation messages are safe to persist. Never store HTTP payloads.
+            detail = str(exc) if isinstance(exc, RecoveryRequired) else type(exc).__name__
+            engine.binance_failure = (now_ms(), f"HTTP {code}" if code else detail)
+            log.warning("Binance public feed disconnected (%s, HTTP %s)", detail, code)
             if code in {401, 403, 451}:
                 engine.status(SOURCE, "Provider access unavailable")
                 return
