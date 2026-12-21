@@ -1,12 +1,20 @@
 import { useEffect, useRef } from 'react'
 import {
-  CandlestickSeries, ColorType, createChart, HistogramSeries, LineStyle,
+  CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries, LineStyle,
   type IChartApi, type IPriceLine, type ISeriesApi, type UTCTimestamp,
 } from 'lightweight-charts'
 import type { Bar } from './api'
 import { useLocale } from './locale'
 
-export function MarketChart({ bars, symbol, mark }: { bars: Bar[]; symbol: string; mark: number | null }) {
+type Options = {
+  bars: Bar[]; symbol: string; mark: number | null
+  oscillator?: {time: number; value: number}[]
+  showVolume?: boolean; fit?: number
+  levels?: {title: string; price: number; color: string}[]
+}
+export function MarketChart({ bars, symbol, mark, oscillator, showVolume = true, fit, levels }: Options) {
+  const withRsi = !!oscillator
+  const line = useRef<ISeriesApi<'Line'> | null>(null)
   const { locale, t } = useLocale()
   const container = useRef<HTMLDivElement>(null)
   const chart = useRef<IChartApi | null>(null)
@@ -19,8 +27,8 @@ export function MarketChart({ bars, symbol, mark }: { bars: Bar[]; symbol: strin
     if (!container.current) return
     const instance = createChart(container.current, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: '#111a1e' }, textColor: '#92a5ab', fontFamily: 'system-ui', attributionLogo: true },
-      grid: { vertLines: { color: '#1d2a30' }, horzLines: { color: '#1d2a30' } },
+      layout: { background: { type: ColorType.Solid, color: '#111620' }, textColor: '#a0acc0', fontFamily: 'system-ui', attributionLogo: true },
+      grid: { vertLines: { color: '#1c2330' }, horzLines: { color: '#1c2330' } },
       rightPriceScale: { borderColor: '#25353c', scaleMargins: { top: 0.08, bottom: 0.23 } },
       timeScale: { borderColor: '#25353c', timeVisible: true, secondsVisible: false, rightOffset: 4 },
       crosshair: { vertLine: { color: '#536d72' }, horzLine: { color: '#536d72' } },
@@ -34,6 +42,16 @@ export function MarketChart({ bars, symbol, mark }: { bars: Bar[]; symbol: strin
       priceScaleId: '', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false,
     })
     volume.current.priceScale().applyOptions({ scaleMargins: { top: 0.83, bottom: 0 } })
+    if (withRsi) {
+      line.current = instance.addSeries(LineSeries, { color: '#52c6ff', lineWidth: 2,
+        priceLineVisible: false, title: 'RSI 14', autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
+      }, 1)
+      instance.panes()[0].setStretchFactor(3)
+      for (const price of [30, 50, 70]) line.current.createPriceLine({
+        price, color: price === 50 ? '#65738a' : price === 70 ? '#dc5366' : '#19bb92',
+        lineStyle: LineStyle.Dotted, lineWidth: 1, axisLabelVisible: false,
+      })
+    }
     displayed.current = ''
     return () => {
       instance.remove()
@@ -41,12 +59,25 @@ export function MarketChart({ bars, symbol, mark }: { bars: Bar[]; symbol: strin
       candles.current = null
       volume.current = null
       priceLine.current = null
+      line.current = null
     }
-  }, [])
+  }, [withRsi])
+
+  useEffect(() => {
+    line.current?.setData((oscillator ?? []).map(p => ({time: (p.time / 1000) as UTCTimestamp, value: p.value})))
+  }, [oscillator])
+  useEffect(() => { volume.current?.applyOptions({visible: showVolume}) }, [showVolume, withRsi])
+  useEffect(() => { chart.current?.timeScale().fitContent() }, [fit])
+  useEffect(() => {
+    const series = candles.current
+    if (!series || !levels) return
+    const drawn = levels.map(level => series.createPriceLine({...level, lineWidth: 1, lineStyle: LineStyle.Dashed}))
+    return () => { if (candles.current === series) drawn.forEach(item => series.removePriceLine(item)) }
+  }, [levels, withRsi])
 
   useEffect(() => {
     chart.current?.applyOptions({ localization: { locale } })
-  }, [locale])
+  }, [locale, withRsi])
 
   useEffect(() => {
     candles.current?.setData(bars.map(bar => ({ ...bar, time: (bar.time / 1000) as UTCTimestamp })))
@@ -55,10 +86,12 @@ export function MarketChart({ bars, symbol, mark }: { bars: Bar[]; symbol: strin
       color: bar.close >= bar.open ? '#2c695a' : '#683d47',
     })))
     if (bars.length && displayed.current !== symbol) {
-      chart.current?.timeScale().fitContent()
+      if (fit != null && bars.length > 100) {
+        chart.current?.timeScale().setVisibleLogicalRange({ from: bars.length - 100, to: bars.length + 3 })
+      } else chart.current?.timeScale().fitContent()
       displayed.current = symbol
     }
-  }, [bars, symbol])
+  }, [bars, symbol, withRsi, fit])
 
   useEffect(() => {
     const series = candles.current
@@ -71,7 +104,7 @@ export function MarketChart({ bars, symbol, mark }: { bars: Bar[]; symbol: strin
       else priceLine.current = series.createPriceLine({ price: mark, color: '#62e8bb',
         lineWidth: 1, lineStyle: LineStyle.SparseDotted, axisLabelVisible: true, title: t('Live') })
     }
-  }, [mark, symbol, t])
+  }, [mark, symbol, t, withRsi])
 
   return <div className="chart-area">
     <div ref={container} className="h-full w-full" />

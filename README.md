@@ -138,3 +138,9 @@ A sleeping or powered-off computer cannot enforce stops. Pending orders are canc
 ### Shadow study dashboard
 
 Open **Shadow study** to view the collector heartbeat, per-symbol quote times, gaps, trial positions and last exit, and compare returns and costs across the three accounts. The read-only local endpoint `GET /api/strategy-forward` refreshes every two seconds in this tab. Other tabs check for warnings every 15 seconds. Alerts appear inside the app only. Stale quotes hide current returns. The trade count includes trades spanning heartbeat gaps, marked separately. The dashboard never promotes a strategy. Emergency stop controls the main account only. Use the watchdog pause command to stop supervised collection.
+
+### Live Desk and Journal
+
+Live Desk opens with up to 100 recent closed candles. Fit chart shows all loaded history. Switch between 5m, 15m, 1h, 4h and 1d. The shortest two frames group complete UTC buckets from the local 1m history. Missing minutes break continuity. Wilder RSI and ATR require 15 bars, support and resistance use 20-bar lows and highs, and direction compares the close and 20/50 EMAs after 50 bars. Dashes mean insufficient data. Chart times use UTC and the bar label uses local time. The live bid is separate. No broker connection, DXY feed, news feed or XAU/USD quote is added.
+
+Open Simulation to use the existing paper engine. Chart controls never alter bot rules. Journal stores plain text in the current SQLite account database and displays the latest 200 notes. No additional subscription or hosted service is required. Test the chart calculations on Node 22.14 from web with `node --experimental-strip-types --test technical.test.mjs`.
