@@ -1,0 +1,33 @@
+"""Windows sign-in entry point, launched by the base GUI interpreter with -I -S."""
+import os
+from pathlib import Path
+import runpy
+import site
+import sys
+import traceback
+
+ROOT = Path(__file__).resolve().parent
+
+
+def launch(task):
+    os.chdir(ROOT)
+    packages = ROOT / ".venv" / "Lib" / "site-packages"
+    if not packages.is_dir():
+        raise RuntimeError("Missing Paper Desk virtual environment")
+    sys.path.insert(0, str(ROOT))
+    site.addsitedir(str(packages))
+    module, args = {
+        "phase15": ("server.phase15_start", []),
+        "shadow": ("server.forward_watch", ["watch"]),
+    }[task]
+    sys.argv = [module, *args]
+    runpy.run_module(module, run_name="__main__", alter_sys=True)
+
+
+if __name__ == "__main__":
+    try:
+        launch(sys.argv[1])
+    except Exception:
+        with (ROOT / "data" / "windowless-startup.log").open("a", encoding="utf8") as log:
+            traceback.print_exc(file=log)
+        raise

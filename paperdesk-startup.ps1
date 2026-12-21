@@ -1,0 +1,56 @@
+param(
+    [Parameter(Mandatory)][ValidateSet('phase15','shadow')][string]$Task,
+    [ValidateSet('Install','Uninstall','Status')][string]$Action = 'Install'
+)
+$ErrorActionPreference = 'Stop'
+$legacy = Join-Path $PSScriptRoot '.venv\Scripts\pythonw.exe'
+$launcher = Join-Path $PSScriptRoot 'paperdesk_windowless.py'
+if ($Task -eq 'phase15') {
+    $name = 'Paper Desk Phase 15'
+    $oldArgs = '-m server.phase15_start'
+} else {
+    $name = 'Paper Desk Shadow'
+    $oldArgs = '-m server.forward_watch watch'
+}
+$link = Join-Path ([Environment]::GetFolderPath('Startup')) "$name.lnk"
+$arguments = '-I -S "' + $launcher + '" ' + $Task
+$shell = New-Object -ComObject WScript.Shell
+$shortcut = $shell.CreateShortcut($link)
+$exists = Test-Path -LiteralPath $link
+$old = $shortcut.TargetPath -eq $legacy -and $shortcut.Arguments -eq $oldArgs
+$managed = $exists -and [IO.Path]::GetFileName($shortcut.TargetPath) -eq 'pythonw.exe' -and $shortcut.Arguments -eq $arguments
+if ($exists -and ($shortcut.WorkingDirectory -ne $PSScriptRoot -or !($old -or $managed))) {
+    throw 'A different shortcut already uses this name.'
+}
+if ($Action -eq 'Uninstall') {
+    if ($exists) { Remove-Item -LiteralPath $link }
+    return
+}
+if ($Action -eq 'Status' -and !$exists) { Write-Host "$name disabled"; return }
+if ($Action -eq 'Status' -and $old) { Write-Host "$name legacy shortcut. Run Install to upgrade."; return }
+
+# Some virtual environment shims named pythonw.exe are console applications.
+$config = Get-Content -LiteralPath (Join-Path $PSScriptRoot '.venv\pyvenv.cfg') | Select-String '^home\s*=\s*(.+)$'
+$python = Join-Path $config.Matches[0].Groups[1].Value.Trim() 'pythonw.exe'
+$bytes = [IO.File]::ReadAllBytes($python)
+if ([BitConverter]::ToUInt16($bytes,[BitConverter]::ToInt32($bytes,60)+92) -ne 2) {
+    throw 'The base Python installation needs a Windows GUI pythonw.exe.'
+}
+if (!(Test-Path -LiteralPath $launcher -PathType Leaf)) { throw 'Missing Paper Desk launcher.' }
+if ($Action -eq 'Status') {
+    if ($shortcut.TargetPath -ne $python) { throw 'Python changed. Run Install again.' }
+} else {
+    if ($Task -eq 'phase15') {
+        foreach ($file in 'web\dist\index.html','data\phase15.sqlite3') {
+            if (!(Test-Path -LiteralPath (Join-Path $PSScriptRoot $file) -PathType Leaf)) {
+                throw 'Run start.ps1 -Phase15 first.'
+            }
+        }
+    }
+    $shortcut.TargetPath = $python
+    $shortcut.Arguments = $arguments
+    $shortcut.WorkingDirectory = $PSScriptRoot
+    $shortcut.Description = "Start $name without a console at Windows sign-in"
+    $shortcut.Save()
+}
+Write-Host "Enabled at sign-in without a console. $link"

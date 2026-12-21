@@ -1,0 +1,55 @@
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows GUI startup")
+def test_windowless_workers(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    if not (root / ".venv/Lib/site-packages").is_dir():
+        pytest.skip("Requires the installed Windows virtual environment")
+    probe = tmp_path / "probe.py"
+    probe.write_text(r'''
+import ctypes
+import multiprocessing as mp
+import sys
+import traceback
+from pathlib import Path
+
+def verify():
+    assert not ctypes.windll.kernel32.GetConsoleWindow()
+    import server.phase15_start
+    import server.strategy_forward
+    import server.gap_recovery
+
+def check(module, **options):
+    assert options["run_name"] == "__main__"
+    assert sys.argv == {"server.forward_watch": ["server.forward_watch", "watch"],
+                        "server.phase15_start": ["server.phase15_start"]}[module]
+    verify()
+    if module == "server.forward_watch":
+        worker = mp.get_context("spawn").Process(target=verify)
+        worker.start()
+        worker.join(45)
+        assert worker.exitcode == 0, worker.exitcode
+
+if __name__ == "__main__":
+    result = Path(__file__).with_suffix(".txt")
+    try:
+        sys.path.insert(0, str(Path.cwd()))
+        import paperdesk_windowless as launcher
+        launcher.runpy.run_module = check
+        launcher.launch("phase15")
+        launcher.launch("shadow")
+        result.write_text("ok")
+    except Exception:
+        result.write_text(traceback.format_exc())
+        raise
+''', encoding="utf8")
+    result = probe.with_suffix(".txt")
+    exe = Path(sys.base_prefix) / "pythonw.exe"
+    process = subprocess.run([exe, "-I", "-S", probe], cwd=root, timeout=90)
+    assert process.returncode == 0 and result.read_text() == "ok", result.read_text()
