@@ -323,7 +323,15 @@ class Engine:
             feed_state = ("REALTIME" if quote else "STALE" if status == "Connected" else
                           "DISCONNECTED" if status in {"Connecting", "Recovering", "Disconnected · reconnecting"}
                           else "UNAVAILABLE")
-            assets.append(dict(asdict(asset), price=tick.price if tick else None,
+            limits = None
+            if self.paper and quote and asset.provider == "Binance":
+                try:
+                    step, minimum, maximum, price_step, notional = self.paper.rules(symbol, "LIMIT")
+                    limits = dict(step=float(step), minimum=float(minimum), maximum=float(maximum),
+                                  tick=float(price_step), notional=float(notional))
+                except (KeyError, ValueError):
+                    pass
+            assets.append(dict(asdict(asset), price=tick.price if tick else None, limits=limits,
                                time=tick.time if tick else None,
                                status="Live" if tick else "No recent trades" if status == "Connected" else status,
                                signal=signal if tick else None,

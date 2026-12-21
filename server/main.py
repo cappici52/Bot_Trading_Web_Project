@@ -17,6 +17,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .book import Book
 from .engine import Engine, now_ms
+from .fed_feed import FedFeed
 from .market_data.binance import run_binance
 from .market_data.iex import ALPACA, oauth_token, run_iex
 from .market_data.iex_calendar import equities_session
@@ -150,6 +151,12 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
             return {"status": "ready", **study_report(study_dir, now_ms())}
         except (sqlite3.Error, OSError, TypeError, KeyError, ValueError) as exc:
             raise HTTPException(503, "Shadow study unavailable") from exc
+
+    fed = FedFeed()
+
+    @app.get("/api/fed-news")
+    async def fed_news():
+        return await fed.get() if live else []
 
     @app.get("/api/journal")
     async def journal():

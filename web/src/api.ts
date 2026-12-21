@@ -27,6 +27,7 @@ export type TradePlan =
       trailing_stop: number | null; total?: number; sell_price?: number; sell_quantity?: number }
 
 export interface Asset {
+  limits?: { step: number; minimum: number; maximum: number; tick: number; notional: number } | null
   symbol: string
   label: string
   category: string
