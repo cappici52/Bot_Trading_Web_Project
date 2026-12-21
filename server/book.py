@@ -7,6 +7,9 @@ from pathlib import Path
 from .models import Bar, Settings
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS desk_journal (
+    id INTEGER PRIMARY KEY, time INTEGER NOT NULL, symbol TEXT NOT NULL, note TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS control (
     id INTEGER PRIMARY KEY CHECK (id = 1), config TEXT NOT NULL, halted INTEGER NOT NULL DEFAULT 0
 );

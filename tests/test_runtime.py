@@ -31,3 +31,22 @@ def test_health_and_local_origin_guards(tmp_path):
             assert not any(path.startswith("/api/live") for path in schema["paths"])
 
     asyncio.run(run())
+
+
+def test_journal_persists_without_trading(tmp_path):
+    async def run():
+        for first in [True, False]:
+            app = create_app(tmp_path / "journal.sqlite3", live=False)
+            async with app.router.lifespan_context(app), httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://localhost",
+            ) as client:
+                url = "/api/journal"
+                if first:
+                    for symbol, note in [("BTCUSDT", "  "), ("invalid", "note"), ("BTCUSDT", "a"*2001)]:
+                        assert (await client.post(url, json={"symbol": symbol, "note": note})).status_code == 422
+                    assert (await client.post(url, json={"symbol": "SOLUSDT", "note": " test "})).status_code == 201
+                rows = (await client.get(url)).json()
+                assert len(rows) == 1 and rows[0]["note"] == "test" and rows[0]["symbol"] == "SOLUSDT"
+                assert not app.state.engine.book.fills()
+
+    asyncio.run(run())

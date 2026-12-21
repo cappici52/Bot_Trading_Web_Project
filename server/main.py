@@ -39,6 +39,11 @@ class Order(BaseModel):
     side: Literal["BUY", "SELL"]
 
 
+class JournalEntry(BaseModel):
+    symbol: str
+    note: str = Field(min_length=1, max_length=2000)
+
+
 class PaperOrder(Order):
     kind: Literal["MARKET", "LIMIT"] = "MARKET"
     quantity: Decimal | None = Field(None, gt=0, le=1e9, decimal_places=8)
@@ -145,6 +150,21 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
             return {"status": "ready", **study_report(study_dir, now_ms())}
         except (sqlite3.Error, OSError, TypeError, KeyError, ValueError) as exc:
             raise HTTPException(503, "Shadow study unavailable") from exc
+
+    @app.get("/api/journal")
+    async def journal():
+        return [dict(row) for row in app.state.engine.book.db.execute(
+            "SELECT id,time,symbol,note FROM desk_journal ORDER BY id DESC LIMIT 200")]
+
+    @app.post("/api/journal", status_code=201)
+    async def add_note(entry: JournalEntry):
+        if entry.symbol not in ASSETS or not entry.note.strip():
+            raise HTTPException(422, "Invalid journal entry")
+        book = app.state.engine.book
+        with book.transaction():
+            cursor = book.db.execute("INSERT INTO desk_journal(time,symbol,note) VALUES (?,?,?)",
+                                     (now_ms(), entry.symbol, entry.note.strip()))
+        return {"id": cursor.lastrowid}
 
     @app.get("/api/state")
     async def state():
