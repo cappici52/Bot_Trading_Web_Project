@@ -23,6 +23,7 @@ from .observations import Observations
 from .accuracy import report as accuracy_report
 from .market_context import MarketContext, compare_flow
 from .league import League
+from .allocation_forward import AllocationForward
 from .entry_audit import OUTPUT as ENTRY_REPORT
 from .regime_audit import OUTPUT as REGIME_REPORT
 from .timeframe_audit import OUTPUT as TIMEFRAME_REPORT
@@ -117,6 +118,8 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
                 engine.session_guards[ALPACA] = equities_session
                 if live:
                     app.state.league = League(engine, books, now_ms())
+                    app.state.allocation_forward = AllocationForward(engine, books)
+                    workers.append(asyncio.create_task(app.state.allocation_forward.run(), name="allocation-forward"))
                     workers.append(asyncio.create_task(app.state.league.run(), name="strategy-league"))
                     engine.context = MarketContext(app.state.macro, fed)
                     workers.append(asyncio.create_task(engine.context.run(), name="market-context"))
@@ -217,6 +220,12 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
             return live_report(path.parent / (path.name+".league") / f"{role}.sqlite3")
         except (OSError, sqlite3.Error, ValueError, ArithmeticError):
             raise HTTPException(503, "Unavailable") from None
+
+    @app.get("/api/allocation-forward")
+    async def allocation_forward():
+        if not live:
+            raise HTTPException(503, "Unavailable")
+        return app.state.allocation_forward.report(now_ms())
 
     @app.get("/api/league")
     async def league():
@@ -324,6 +333,7 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         if live and control.halted:
             app.state.engine.league_hours.clear()
             app.state.league.step(now_ms())
+            app.state.allocation_forward.step(now_ms())
         return control
 
     @app.post("/api/paper/bot/{action}")
