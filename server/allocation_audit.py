@@ -38,6 +38,7 @@ def replay(prices, states, config, fixed=None, *, bars_per_day=24):
     """Rebalance one bar after the daily close. Sell at the last scheduled open."""
     cash = config.usdt_capital
     units = np.zeros(prices.shape[1])
+    flows = np.zeros_like(units)
     equity = np.empty(len(states)+1)
     equity[0] = cash
     exposure = np.empty(len(states))
@@ -51,11 +52,12 @@ def replay(prices, states, config, fixed=None, *, bars_per_day=24):
             delta = target/opening - units
             if np.any(delta):
                 batches += 1
-                for mark, quantity in zip(opening, delta, strict=True):
+                for index, (mark, quantity) in enumerate(zip(opening, delta, strict=True)):
                     fill = config.fill_price(mark, "BUY" if quantity > 0 else "SELL")
                     fee = config.fee(abs(quantity)*fill)
                     costs += fee + abs(quantity*(fill-mark))
                     cash -= quantity*fill + fee
+                    flows[index] -= quantity*fill + fee
                 units += delta
                 if cash < -1e-7 or units.min() < -1e-9:
                     raise ValueError("Leveraged or short portfolio")
@@ -64,21 +66,22 @@ def replay(prices, states, config, fixed=None, *, bars_per_day=24):
         exposure[i] = invested/equity[i+1]
     changes = np.diff(np.log(equity))
     return changes, dict(net=100*(equity[-1]/equity[0]-1), cost=float(costs), batches=batches,
+                         asset_pnl=flows.tolist(),
                          exposure=float(exposure.mean()*100), vol=volatility(changes,bars_per_day),
                          drawdown=float(100*np.max(1-equity/np.maximum.accumulate(equity))))
 
 
-def match(prices, states, config):
-    target = replay(prices, states, config)[1]["vol"]
+def match(prices, states, config, bars_per_day=24):
+    target = replay(prices, states, config, bars_per_day=bars_per_day)[1]["vol"]
     # Choose by volatility only. Keep the same initial allocation for both cost scenarios.
     lo, hi = 0., .99
     for _ in range(12):
         mid = (lo+hi)/2
-        if replay(prices, states, config, mid)[1]["vol"] < target:
+        if replay(prices, states, config, mid, bars_per_day=bars_per_day)[1]["vol"] < target:
             lo = mid
         else:
             hi = mid
-    return min((lo,hi), key=lambda w:abs(replay(prices, states, config, w)[1]["vol"]-target))
+    return min((lo,hi), key=lambda w:abs(replay(prices, states, config, w, bars_per_day=bars_per_day)[1]["vol"]-target))
 
 
 def summarize(samples, states, bars_per_day=24):
