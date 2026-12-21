@@ -24,6 +24,7 @@ from .accuracy import report as accuracy_report
 from .market_context import MarketContext, compare_flow
 from .league import League
 from .entry_audit import OUTPUT as ENTRY_REPORT
+from .regime_audit import OUTPUT as REGIME_REPORT
 from .loss_audit import OUTPUT as LOSS_REPORT, live_report
 from .validation_report import latest as latest_validation
 from .market_data.binance import run_binance
@@ -157,6 +158,13 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         return {"status": "ok" if "stopped" not in workers.values() else "degraded", "paper_only": True,
                 "bot_mode": "HALTED" if engine.halted else engine.bot_mode,
                 "feeds": engine.feeds, "workers": workers}
+
+    @app.get("/api/regime-audit")
+    def regime_audit():
+        try:
+            return json.loads(REGIME_REPORT.read_text(encoding="utf8")) if REGIME_REPORT.is_file() else None
+        except (OSError, ValueError):
+            raise HTTPException(503, "Unavailable") from None
 
     @app.get("/api/entry-audit")
     def entry_audit():
