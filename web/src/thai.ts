@@ -1,4 +1,13 @@
 export const thai: Record<string, string> = {
+  'Liquidity and order flow': 'สภาพคล่องและแรงซื้อขาย',
+  'Book imbalance · 10 levels per side': 'ส่วนต่างคำสั่งรอจับคู่ · ฝั่งละ 10 ระดับ',
+  'Volume delta · 1m': 'ยอดซื้อขายสุทธิ · 1 นาที',
+  'Resting orders can be cancelled. This is not a win probability.': 'คำสั่งรอจับคู่ยกเลิกได้ ตัวเลขนี้ไม่ใช่โอกาสชนะ',
+  'Taker buys minus sells. Minute closed at': 'มูลค่าฝั่งที่เข้าซื้อลบฝั่งที่เข้าขาย แท่งปิดเมื่อ',
+  'Waiting for a closed 1m volume update': 'รอยอดซื้อขายจากแท่ง 1 นาทีที่ปิดแล้ว',
+  'Initial imbalance (%)': 'ส่วนต่างคำสั่งตอนสร้างแผน (%)',
+  'Initial 1m delta (USDT)': 'ยอดสุทธิ 1 นาทีตอนสร้างแผน (USDT)',
+  'Crossed order book': 'ราคาเสนอซื้อสูงกว่าหรือเท่ากับราคาเสนอขาย',
   'Pooled model validation': 'ผลทดสอบโมเดลหลายเหรียญ',
   'Technical with time limit': 'กฎเทคนิคที่จำกัดเวลาถือ',
   'Probability average': 'เฉลี่ยสองโมเดล',

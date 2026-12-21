@@ -3,6 +3,7 @@ import { api, type State } from './api'
 import { useLocale } from './locale'
 
 export type Observation = {
+  imbalance:number|null; delta:number|null
   score:number|null; detail:string|null
   aligned:number|null; confirmed:number|null
   id:number; symbol:string; frame:string; side:string; level:number; risk:number; created:number; zone:number
@@ -106,7 +107,7 @@ export function Simulation({state, rows, plot}: {state: State; rows: Observation
           const stats=summary(filtered.filter(r=>r.regime===k))
           return <p key={k}>{t(k??'Unknown')} · {stats.wins} / {stats.flat} / {stats.losses} · {format(stats.balance-1000)} USDT</p>
         })}{!subset('Closed').length && <p className="hint">{t('No closed observations')}</p>}</details>
-      <div className="table-scroll"><table><thead><tr>{['Time','Asset','TF','Side','Initial score','Status','Entry','SL','TP2','Exit','Realized P&L','Reason','Chart'].map(k=><th key={k}>{t(k)}</th>)}</tr></thead>
+      <div className="table-scroll"><table><thead><tr>{['Time','Asset','TF','Side','Initial score','Status','Entry','SL','TP2','Exit','Realized P&L','Reason','Chart','Initial imbalance (%)','Initial 1m delta (USDT)'].map(k=><th key={k}>{t(k)}</th>)}</tr></thead>
       <tbody>{current.slice(index*size,(index+1)*size).map(r=>{
         const sign=r.side==='BUY'?1:-1, entry=r.entry??r.level
         return <tr key={r.id}><td>{timestamp(r.opened??r.created)}</td><th>{r.symbol}</th><td>{r.frame}</td>
@@ -114,7 +115,8 @@ export function Simulation({state, rows, plot}: {state: State; rows: Observation
           <td>{format(entry)}</td><td>{format(entry-sign*r.risk)}</td><td>{format(entry+2*sign*r.risk)}</td>
           <td>{format(r.exit)}</td><td className={(r.pnl??0)<0?'negative':''}>{format(r.pnl)}</td>
           <td>{[r.reason,r.detail,r.exit_reason].filter(Boolean).map(v=>t(v!)).join(' · ')||'—'}</td>
-          <td><button className="sky" onClick={()=>plot(r)}>{t('Chart')} ↗</button></td></tr>
+          <td><button className="sky" onClick={()=>plot(r)}>{t('Chart')} ↗</button></td>
+          <td>{format(r.imbalance)}</td><td>{format(r.delta)}</td></tr>
       })}</tbody></table></div>
       {!current.length && <p className="empty">{t('No observations in this view')}</p>}
       <div className="desk-row"><select aria-label={t('Rows per page')} value={size} onChange={e=>{setSize(+e.target.value);setPage(0)}}>

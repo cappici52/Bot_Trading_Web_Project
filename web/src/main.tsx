@@ -4,7 +4,6 @@ import { Activity, CandlestickChart, CircleStop, FlaskConical, RadioTower, Setti
 import { ForwardStudy, studyWarning, useStudy } from './ForwardStudy'
 import { Terminal } from './Terminal'
 import { Simulation, useObservations, type Observation } from './Simulation'
-import { MacroDesk } from './MacroDesk'
 import { NotebookPen, ChartNoAxesCombined } from 'lucide-react'
 import { api, type Bar, type Settings, type State } from './api'
 import { LocaleProvider, useLocale } from './locale'
@@ -17,6 +16,7 @@ import './style.css'
 
 const ResearchPage = lazy(() => import('./Research').then(m=>({default:m.ResearchPage})))
 const Accuracy = lazy(() => import('./Accuracy').then(m=>({default:m.Accuracy})))
+const MacroDesk = lazy(() => import('./MacroDesk').then(m=>({default:m.MacroDesk})))
 const SettingsPage = lazy(() => import('./Settings').then(m=>({default:m.SettingsPage})))
 const tabs = [
   { label: 'Live Desk', Icon: ChartNoAxesCombined, description: 'Closed bars only' },
@@ -187,7 +187,7 @@ function App() {
         {tab === 'Markets' && simulationPage==='results' && <Simulation state={state} rows={observations} plot={r=>{
           setPlot(r); setSymbol(r.symbol); setTab('Live Desk'); window.scrollTo(0,0)
         }}/>}
-        {tab === 'Macro & Journal' && <MacroDesk assets={state.assets} symbol={symbol} />}
+        {tab === 'Macro & Journal' && <Suspense fallback={<p>…</p>}><MacroDesk assets={state.assets} symbol={symbol} /></Suspense>}
         {((tab === 'Markets' && orders) || tab === 'Settings') && <section className="panel panel-pad bot-controls">
           <div><h2>{t('Paper bot')}</h2><p className="hint">{t(state.halted ? 'HALTED' : state.bot_mode ?? 'PAUSED')}</p></div>
           <div className="flex flex-wrap gap-2">

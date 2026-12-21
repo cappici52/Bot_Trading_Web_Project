@@ -10,6 +10,50 @@ import { scan, period, type ScanFrame } from './scan'
 import { useLocale } from './locale'
 
 type Readings = Record<Frame, ReturnType<typeof analyse>>
+
+function Liquidity({asset, now}: {asset:Asset;now:number}) {
+  const {t,format,timestamp} = useLocale()
+  const depth = asset.feed_state==='REALTIME' && asset.quote && now >= asset.quote.received_at &&
+    asset.liquidity && now <= asset.liquidity.valid_until ? asset.liquidity : null
+  const flow = depth?.flow && now >= depth.flow.minute + 60000 && now < depth.flow.minute + 120000 ? depth.flow : null
+  function pressure(label:string, buy:number, sell:number, value:number, unit:string) {
+    const share = buy+sell ? 100*buy/(buy+sell) : null
+    return <div className="grid gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong>{t(label)}</strong>
+        <b className={value>0?'positive':value<0?'negative':''}>{value>0?'+':''}{format(value)} {unit}</b>
+      </div>
+      {share!=null && <div className="h-1.5 rounded-sm overflow-hidden bg-[#fc6579]" aria-hidden="true">
+        <div className="h-full bg-[#1cc99c]" style={{width:share+'%'}} />
+      </div>}
+      <div className="flex flex-wrap justify-between gap-1 text-xs tabular-nums">
+        <span className="positive">{t('BUY')} {format(buy)}</span>
+        <span className="negative">{t('SELL')} {format(sell)}</span>
+      </div>
+    </div>
+  }
+  return <section className="panel">
+    <div className="desk-row">
+      <h2>{t('Liquidity and order flow')}</h2><span className="tag">{asset.symbol} · USDT</span>
+      {depth && <span className="hint">{t('Spread (bps)')} · {format(depth.spread_bps,4)}</span>}
+      <span className="hint ms-auto">{t('Observation only')}</span>
+    </div>
+    {!depth ? <p className="hint panel-pad">{t('Unavailable')}</p> :
+      <div className="panel-pad grid gap-6 md:grid-cols-2">
+        <div className="grid gap-2 content-start">
+          {pressure('Book imbalance · 10 levels per side',depth.bid_depth,depth.ask_depth,depth.imbalance,'%')}
+          <p className="hint">{t('Resting orders can be cancelled. This is not a win probability.')}</p>
+        </div>
+        <div className="grid gap-2 content-start">
+          {flow ? <>
+            {pressure('Volume delta · 1m',flow.buy,flow.sell,flow.delta,'USDT')}
+            <p className="hint">{t('Taker buys minus sells. Minute closed at')} {timestamp(flow.minute+60000)}</p>
+          </> : <p className="hint">{t('Waiting for a closed 1m volume update')}</p>}
+        </div>
+      </div>}
+  </section>
+}
+
 export function Terminal({ asset, state, select, simulate, plotted, observations }: {
   plotted?: Observation; observations: Observation[]
   asset: Asset; state: State; select: (symbol: string) => void; simulate: () => void
@@ -124,6 +168,7 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
       <div className="chart-footer hint"><span>{t(info.sweep)} · {info.gaps.length} FVG · {t(info.harmonic)} · UTC · {row?.bars.length ?? 0} {rsi && ' · RSI(14)'}</span>
         <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™ © 2025 TradingView, Inc.</a></div>
     </section>
+    {asset.provider==='Binance' && <Liquidity asset={asset} now={now} />}
     <div className="desk-lower">
       <section className="panel">
         <div className="panel-heading"><h2>{t('Trend by timeframe')}</h2><span className="hint">EMA 20 / 50</span></div>
