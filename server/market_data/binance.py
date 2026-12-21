@@ -2,6 +2,8 @@ import asyncio
 import json
 import logging
 import math
+from collections import deque
+from statistics import fmean, pstdev
 from heapq import nlargest, nsmallest
 from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
@@ -117,6 +119,20 @@ def minute_flow(entry):
     return dict(minute=int(entry["t"]), buy=float(buy), sell=float(total-buy), delta=float(2*buy-total))
 
 
+def flow_surprise(history, flow):
+    if not flow:
+        history.clear()
+        return None
+    if history and flow["minute"] != history[-1][0] + 60_000:
+        history.clear()
+    values = [amount for _,amount in history]
+    size = abs(flow["delta"])
+    deviation = pstdev(values) if len(values)==30 else 0
+    z = (size - fmean(values))/deviation if deviation else None
+    history.append((flow["minute"], size))
+    return {**flow, "z":z, "prior":len(values)}
+
+
 class BinanceSession:
     def __init__(self, engine):
         self.engine = engine
@@ -126,6 +142,7 @@ class BinanceSession:
         self.offset = 0
         self.verified_at = 0
         self.refresh_after = {}
+        self.history = {symbol:deque(maxlen=30) for symbol in SYMBOLS}
 
     async def refresh_book(self, client, symbol):
         # The socket reader and the verified book stay active during the request.
@@ -203,7 +220,7 @@ class BinanceSession:
             self.engine.candles_closed[symbol, timeframe] = bar.time
             self.engine.live_candles[symbol, timeframe] = bar.time
             if timeframe == "1m":
-                self.engine.minute_flow[symbol] = minute_flow(entry)
+                self.engine.minute_flow[symbol] = flow_surprise(self.history[symbol], minute_flow(entry))
 
     async def run(self):
         # Buffer events received while the REST snapshots are being reconciled.

@@ -21,6 +21,7 @@ from .fed_feed import FedFeed
 from .macro import Macro
 from .observations import Observations
 from .accuracy import report as accuracy_report
+from .market_context import MarketContext, compare_flow
 from .validation_report import latest as latest_validation
 from .market_data.binance import run_binance
 from .market_data.iex import ALPACA, oauth_token, run_iex
@@ -107,6 +108,8 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
                 engine.models, engine.shadow = app.state.models, app.state.shadow
                 engine.session_guards[ALPACA] = equities_session
                 if live:
+                    engine.context = MarketContext(app.state.macro, fed)
+                    workers.append(asyncio.create_task(engine.context.run(), name="market-context"))
                     observations = Observations(engine)
                     workers.append(asyncio.create_task(observations.run(), name="setup-observations"))
                     workers.extend([asyncio.create_task(run_binance(engine), name="binance"),
@@ -173,7 +176,8 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
                  frame: Literal["All", "15m", "1h"] = "All", side: Literal["All", "BUY", "SELL"] = "All"):
         if not live:
             raise HTTPException(503, "Unavailable")
-        return accuracy_report(path, symbol, frame, side)
+        return {**accuracy_report(path, symbol, frame, side),
+                "flow":compare_flow(path, symbol, frame, side)}
 
     @app.get("/api/strategy-forward")
     def forward_status():

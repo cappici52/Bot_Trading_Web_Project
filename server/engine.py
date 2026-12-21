@@ -40,6 +40,7 @@ class Engine:
         self.quotes: dict[str, Quote] = {}
         self.depth = {}
         self.minute_flow = {}
+        self.context = None
         self.sessions: dict[str, str] = {}
         self.session_guards = {}
         self.entitlements = {"Binance": "PUBLIC"}
@@ -358,6 +359,7 @@ class Engine:
                                pending=pending,
                                quote=asdict(quote) if quote else None, feed_state=feed_state,
                                liquidity=self.liquidity(quote, at),
+                               context=self.context.snapshot(symbol, at) if self.context and asset.provider=="Binance" else None,
                                market_session=self.market_session(symbol, at),
                                data_age_ms=at - quote.received_at if quote else None,
                                last_candle=self.candles_closed.get((symbol, "1m")),

@@ -116,6 +116,10 @@ class Observations:
                 id INTEGER PRIMARY KEY, sequence INTEGER, bid_depth REAL, ask_depth REAL,
                 imbalance REAL, spread_bps REAL, minute INTEGER, delta REAL
             );
+            CREATE TABLE IF NOT EXISTS setup_context (
+                id INTEGER PRIMARY KEY, funding REAL, funding_time INTEGER, interest REAL,
+                interest_time INTEGER, fed_risk TEXT, delta_z REAL
+            );
             CREATE TABLE IF NOT EXISTS setup_evidence (
                 id INTEGER PRIMARY KEY, confirmed INTEGER, confirmation_close REAL, aligned INTEGER,
                 entry_time INTEGER, entry_seq INTEGER, entry_bid TEXT, entry_ask TEXT,
@@ -180,8 +184,14 @@ class Observations:
                         self.db.execute("INSERT INTO setup_forecasts VALUES (?,?,?,?,?,?,?,?)",
                                         (inserted.lastrowid, *initial_score(plan, metrics, q, self.engine.settings)))
                         depth = self.engine.liquidity(q, at)
+                        flow = (depth or {}).get("flow") or {}
+                        if self.engine.context:
+                            context = self.engine.context.snapshot(symbol, at)
+                            rate, oi = context["funding"] or {}, context["interest"] or {}
+                            self.db.execute("INSERT INTO setup_context VALUES (?,?,?,?,?,?,?)",
+                                            (inserted.lastrowid, rate.get("value"), rate.get("at"), oi.get("value"),
+                                             oi.get("at"), context["risk"], flow.get("z")))
                         if depth:
-                            flow = depth["flow"] or {}
                             self.db.execute("INSERT INTO setup_liquidity VALUES (?,?,?,?,?,?,?,?)",
                                             (inserted.lastrowid, q.sequence, depth["bid_depth"], depth["ask_depth"],
                                              depth["imbalance"], depth["spread_bps"], flow.get("minute"), flow.get("delta")))
