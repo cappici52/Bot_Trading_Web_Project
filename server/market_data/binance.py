@@ -219,6 +219,8 @@ class BinanceSession:
             self.closed[symbol, timeframe] = bar.time
             self.engine.candles_closed[symbol, timeframe] = bar.time
             self.engine.live_candles[symbol, timeframe] = bar.time
+            if timeframe == "1h" and not self.engine.halted:
+                self.engine.league_hours[symbol] = bar.time
             if timeframe == "1m":
                 self.engine.minute_flow[symbol] = flow_surprise(self.history[symbol], minute_flow(entry))
 

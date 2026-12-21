@@ -2,7 +2,7 @@ import asyncio
 import json
 import os
 import sqlite3
-from contextlib import asynccontextmanager, nullcontext
+from contextlib import ExitStack, asynccontextmanager, nullcontext
 from dataclasses import asdict
 from decimal import Decimal
 from pathlib import Path
@@ -22,6 +22,7 @@ from .macro import Macro
 from .observations import Observations
 from .accuracy import report as accuracy_report
 from .market_context import MarketContext, compare_flow
+from .league import League
 from .validation_report import latest as latest_validation
 from .market_data.binance import run_binance
 from .market_data.iex import ALPACA, oauth_token, run_iex
@@ -95,7 +96,7 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
                study_dir: Path = STUDY_DIR) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        with execution_lock(path) if live else nullcontext():
+        with execution_lock(path) if live else nullcontext(), ExitStack() as books:
             book = Book(path)
             workers = []
             try:
@@ -108,6 +109,8 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
                 engine.models, engine.shadow = app.state.models, app.state.shadow
                 engine.session_guards[ALPACA] = equities_session
                 if live:
+                    app.state.league = League(engine, books, now_ms())
+                    workers.append(asyncio.create_task(app.state.league.run(), name="strategy-league"))
                     engine.context = MarketContext(app.state.macro, fed)
                     workers.append(asyncio.create_task(engine.context.run(), name="market-context"))
                     observations = Observations(engine)
@@ -152,6 +155,12 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         return {"status": "ok" if "stopped" not in workers.values() else "degraded", "paper_only": True,
                 "bot_mode": "HALTED" if engine.halted else engine.bot_mode,
                 "feeds": engine.feeds, "workers": workers}
+
+    @app.get("/api/league")
+    async def league():
+        if not live:
+            raise HTTPException(503, "Unavailable")
+        return app.state.league.report(now_ms())
 
     @app.get("/api/observations")
     async def observations():
@@ -250,6 +259,9 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
     @app.post("/api/halt")
     async def halt(control: Halt):
         app.state.engine.halt(control.halted)
+        if live and control.halted:
+            app.state.engine.league_hours.clear()
+            app.state.league.step(now_ms())
         return control
 
     @app.post("/api/paper/bot/{action}")

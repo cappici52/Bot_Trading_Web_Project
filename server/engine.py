@@ -48,6 +48,7 @@ class Engine:
         self.instrument_rules: dict[str, dict] = {}
         self.candles_closed: dict[tuple[str, str], int] = {}
         self.live_candles: dict[tuple[str, str], int] = {}
+        self.league_hours = {}
         self.models = None
         self.shadow = None
         self.bot_mode = "PAUSED"
@@ -68,6 +69,7 @@ class Engine:
                     self.sessions.pop(symbol, None)
                     self.intents.pop(symbol, None)
                     self.signals.pop(symbol, None)
+                    self.league_hours.pop(symbol, None)
                     for timeframe in SWING_TIMEFRAMES:
                         self.swing_seen.pop((symbol, timeframe), None)
                         self.live_candles.pop((symbol, timeframe), None)
