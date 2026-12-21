@@ -11,6 +11,15 @@ export function Journal({assets, initial}: {assets: Asset[]; initial: string}) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const [version, refresh] = useState(0)
+  const [copied, setCopied] = useState('')
+  async function copyNotes() {
+    const rows = notes.map(n => [new Date(n.time).toISOString(),n.symbol,
+      n.note.replace(/[\t\r\n]+/g,' ').replace(/^(\s*[=+@-])/, "'$1")].join('\t'))
+    try {
+      await navigator.clipboard.writeText(['UTC\tSymbol\tNote', ...rows].join('\n'))
+      setCopied('Copied')
+    } catch { setCopied('Copy failed') }
+  }
   useEffect(() => {
     const controller = new AbortController()
     api<Note[]>('/journal', {signal: controller.signal}).then(rows => {
@@ -35,7 +44,8 @@ export function Journal({assets, initial}: {assets: Asset[]; initial: string}) {
       <button className="button primary" disabled={busy || !note.trim()}>{t('Save note')}</button>
       {error && <p className="error" role="alert">{t('Journal unavailable')}</p>}
     </form>
-    <section className="panel"><h2 className="panel-heading">{t('Recent notes')}</h2>
+    <section className="panel"><div className="desk-row"><h2>{t('Recent notes')} ({notes.length})</h2>
+      <button disabled={!notes.length} onClick={copyNotes}>{t('Copy TSV')}</button><span role="status">{t(copied)}</span></div>
       {notes.map(row => <article key={row.id} className="panel-pad"><strong>{row.symbol}</strong> · {timestamp(row.time)}
         <p className="whitespace-pre-wrap wrap-anywhere">{row.note}</p></article>)}
       {!error && !notes.length && <p className="empty">{t('No saved notes')}</p>}

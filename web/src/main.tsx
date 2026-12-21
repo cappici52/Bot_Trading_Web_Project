@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Activity, CandlestickChart, CircleStop, FlaskConical, RadioTower, Settings2, Wallet } from 'lucide-react'
 import { ForwardStudy, studyWarning, useStudy } from './ForwardStudy'
 import { Terminal } from './Terminal'
-import { Journal } from './Journal'
+import { MacroDesk } from './MacroDesk'
 import { NotebookPen, ChartNoAxesCombined } from 'lucide-react'
 import { api, type Bar, type Settings, type State } from './api'
 import { LocaleProvider, useLocale } from './locale'
@@ -19,7 +19,7 @@ import './style.css'
 const tabs = [
   { label: 'Live Desk', Icon: ChartNoAxesCombined, description: 'Closed bars only' },
   { label: 'Markets', Icon: CandlestickChart, description: 'Live market data, signals and simulated execution' },
-  { label: 'Journal', Icon: NotebookPen, description: 'Market notes stored on this computer' },
+  { label: 'Macro & Journal', Icon: NotebookPen, description: 'Market notes stored on this computer' },
   { label: 'Portfolio', Icon: Wallet, description: 'Virtual balances, exposure and fill history' },
   { label: 'Research', Icon: FlaskConical, description: 'Historical backtests and out-of-sample performance' },
   { label: 'Shadow study', Icon: RadioTower, description: 'Hourly signals and simulated trading on Binance' },
@@ -165,7 +165,7 @@ function App() {
       {!state && !connectionError && <p className="panel empty" role="status">{t('Connecting to the local backend…')}</p>}
       {state && !connectionError && <>
         {tab === 'Live Desk' && selected && <Terminal asset={selected} state={state} select={setSymbol} simulate={() => setTab('Markets')} />}
-        {tab === 'Journal' && <Journal assets={state.assets} initial={symbol} />}
+        {tab === 'Macro & Journal' && <MacroDesk assets={state.assets} symbol={symbol} />}
         {(tab === 'Markets' || tab === 'Settings') && <section className="panel panel-pad bot-controls">
           <div><h2>{t('Paper bot')}</h2><p className="hint">{t(state.halted ? 'HALTED' : state.bot_mode ?? 'PAUSED')}</p></div>
           <div className="flex flex-wrap gap-2">

@@ -18,6 +18,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .book import Book
 from .engine import Engine, now_ms
 from .fed_feed import FedFeed
+from .macro import Macro
 from .market_data.binance import run_binance
 from .market_data.iex import ALPACA, oauth_token, run_iex
 from .market_data.iex_calendar import equities_session
@@ -96,6 +97,7 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
             try:
                 engine = Engine(book, production=live)
                 app.state.engine = engine
+                app.state.macro = Macro(book.db)
                 app.state.research_lock = asyncio.Lock()
                 app.state.models = Models(book)
                 app.state.shadow = ShadowRegistry(book, app.state.models)
@@ -153,6 +155,10 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
             raise HTTPException(503, "Shadow study unavailable") from exc
 
     fed = FedFeed()
+
+    @app.get("/api/macro/{source}")
+    async def macro(source: Literal["bls", "fed"]):
+        return await app.state.macro.read(source) if live else None
 
     @app.get("/api/fed-news")
     async def fed_news():

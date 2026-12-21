@@ -47,3 +47,18 @@ export function analyse(bars: Bar[]) {
     support: recent.length === 20 ? Math.min(...recent.map(b => b.low)) : null,
     resistance: recent.length === 20 ? Math.max(...recent.map(b => b.high)) : null }
 }
+
+export function correlation(a: Bar[], b: Bar[], size = 48) {
+  const x = a.slice(-size - 1), y = b.slice(-size - 1)
+  if (x.length !== size + 1 || y.length !== x.length ||
+    x.some((v,i) => v.time !== y[i].time || (i && v.time-x[i-1].time !== 3600000))) return null
+  const centered = (rows: Bar[]) => {
+    const r = rows.slice(1).map((v,i) => Math.log(v.close/rows[i].close))
+    const mean = r.reduce((s,v)=>s+v,0)/size
+    return r.map(v => v-mean)
+  }
+  const left=centered(x), right=centered(y)
+  const dot = (p:number[], q:number[]) => p.reduce((s,v,i)=>s+v*q[i],0)
+  const denom = Math.sqrt(dot(left,left)*dot(right,right))
+  return denom > 0 ? dot(left,right)/denom : null
+}

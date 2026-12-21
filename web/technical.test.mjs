@@ -52,3 +52,11 @@ test('breached BUY stops never display a size or confirmation', () => {
   assert.equal(buys.length,2)
   assert.ok(buys.every(p=>p.invalid && !p.confirmed && p.quantity===null))
 })
+
+import { correlation } from './src/technical.ts'
+test('correlation requires aligned contiguous observations', () => {
+  const a = rows.map((r,i)=>({...r,time:i*3600000}))
+  assert.equal(correlation(a,a),1)
+  assert.equal(correlation(a,a.slice(0,-1)),null)
+  assert.equal(correlation(a,a.map(r=>({...r,close:3}))),null)
+})
