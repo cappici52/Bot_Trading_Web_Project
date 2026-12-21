@@ -23,6 +23,7 @@ from .observations import Observations
 from .accuracy import report as accuracy_report
 from .market_context import MarketContext, compare_flow
 from .league import League
+from .loss_audit import OUTPUT as LOSS_REPORT, live_report
 from .validation_report import latest as latest_validation
 from .market_data.binance import run_binance
 from .market_data.iex import ALPACA, oauth_token, run_iex
@@ -155,6 +156,19 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         return {"status": "ok" if "stopped" not in workers.values() else "degraded", "paper_only": True,
                 "bot_mode": "HALTED" if engine.halted else engine.bot_mode,
                 "feeds": engine.feeds, "workers": workers}
+
+    @app.get("/api/loss-audit")
+    def loss_audit(role: Literal["history","A","B","C","D","E","F","G","H"]="history"):
+        try:
+            if role == "history":
+                if not LOSS_REPORT.is_file():
+                    return None
+                return json.loads(LOSS_REPORT.read_text(encoding="utf8"))
+            if not live:
+                raise HTTPException(503, "Unavailable")
+            return live_report(path.parent / (path.name+".league") / f"{role}.sqlite3")
+        except (OSError, sqlite3.Error, ValueError, ArithmeticError):
+            raise HTTPException(503, "Unavailable") from None
 
     @app.get("/api/league")
     async def league():
