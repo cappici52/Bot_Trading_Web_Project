@@ -2,7 +2,6 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Activity, CandlestickChart, CircleStop, FlaskConical, RadioTower, Settings2, Wallet } from 'lucide-react'
 import { ForwardStudy, studyWarning, useStudy } from './ForwardStudy'
-import { Terminal } from './Terminal'
 import { Simulation, useObservations, type Observation } from './Simulation'
 import { NotebookPen, ChartNoAxesCombined } from 'lucide-react'
 import { api, type Bar, type Settings, type State } from './api'
@@ -15,6 +14,7 @@ import { TradePlan } from './TradePlan'
 import './style.css'
 
 const ResearchPage = lazy(() => import('./Research').then(m=>({default:m.ResearchPage})))
+const Terminal = lazy(() => import('./Terminal').then(m=>({default:m.Terminal})))
 const Accuracy = lazy(() => import('./Accuracy').then(m=>({default:m.Accuracy})))
 const MacroDesk = lazy(() => import('./MacroDesk').then(m=>({default:m.MacroDesk})))
 const SettingsPage = lazy(() => import('./Settings').then(m=>({default:m.SettingsPage})))
@@ -175,9 +175,9 @@ function App() {
       </p>}
       {!state && !connectionError && <p className="panel empty" role="status">{t('Connecting to the local backend…')}</p>}
       {state && !connectionError && <>
-        {tab === 'Live Desk' && selected && <Terminal key={symbol} asset={selected} state={state}
+        {tab === 'Live Desk' && selected && <Suspense fallback={<p>…</p>}><Terminal key={symbol} asset={selected} state={state}
           plotted={plot?.symbol===symbol ? plot : undefined} observations={observations??[]}
-          select={setSymbol} simulate={() => { setSimulationPage('orders'); setTab('Markets') }} />}
+          select={setSymbol} simulate={() => { setSimulationPage('orders'); setTab('Markets') }} /></Suspense>}
         {tab === 'Markets' && <div className="segmented flex-wrap">
           <button className={simulationPage==='results'?'selected':''} onClick={()=>setSimulationPage('results')}>{t('Simulation & analytics')}</button>
           <button className={simulationPage==='accuracy'?'selected':''} onClick={()=>setSimulationPage('accuracy')}>{t('Accuracy')}</button>
@@ -229,7 +229,8 @@ function App() {
               </div>)}
             </section>
             <div className="grid min-w-0 gap-3.5">
-              {selected.trade_plan != null && <TradePlan key={symbol} asset={selected} offline={!!connectionError} mode={state.bot_mode} />}
+                {selected.trade_plan != null && <TradePlan key={symbol} asset={selected} offline={!!connectionError}
+                  mode={state.bot_mode} auto={state.settings.auto_trade} halted={state.halted} />}
               <section className="panel chart-panel">
                 <div className="chart-header">
                   <div><h2>{selected.symbol}</h2><p className="hint">{t(selected.label)} · {selected.provider ?? t('No provider')}</p></div>

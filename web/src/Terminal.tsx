@@ -188,6 +188,9 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
       <div className="chart-footer hint"><span>{t(info.sweep)} · {info.gaps.length} FVG · {t(info.harmonic)} · UTC · {row?.bars.length ?? 0} {rsi && ' · RSI(14)'}</span>
         <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™ © 2025 TradingView, Inc.</a></div>
     </section>
+    {asset.trade_plan && <TradePlan key={symbol} asset={asset} offline={false} mode={state.bot_mode}
+      auto={state.settings.auto_trade} halted={state.halted}
+      trend={values?.['4h'].bars.at(-1)?.time===Math.floor(now/14400000)*14400000-14400000 ? values['4h'].trend : null} />}
     {asset.provider==='Binance' && <Liquidity asset={asset} now={now} />}
     <div className="desk-lower">
       <section className="panel">
@@ -232,6 +235,5 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
           document.querySelector('.terminal')?.scrollIntoView({block:'start'})
         }
       }} />
-    {asset.trade_plan && <TradePlan key={symbol} asset={asset} offline={false} mode={state.bot_mode} />}
   </>
 }

@@ -23,10 +23,12 @@ export interface Settings {
 export type TradePlan =
   | { action: 'WAIT'; reason: string }
   | { action: 'BUY' | 'HOLD' | 'SELL'; reason: string; quote_time: number; valid_for_ms: number;
+      expires_at:number; net_at_stop:number; net_at_target:number;
       price_digits: number; entry: number; quantity: number; stop_loss: number; take_profit: number;
       trailing_stop: number | null; total?: number; sell_price?: number; sell_quantity?: number }
 
 export interface Asset {
+  plan_evidence?:{count:number;wins:number;losses:number;mean:number|null;ci:[number,number]|null;days:number}|null
   context?: {
     funding:{at:number;value:number}|null; interest:{at:number;value:number}|null
     risk:string; meeting:[string,string]|null; release:{url:string;title:string;published:number}|null
@@ -51,6 +53,7 @@ export interface Asset {
   last_candle: number | null
   entitlement: string
   signal: { action: string; regime: string; bars: number; time: number; indicators: Record<string, number>;
+    entry_checks?:{rule:string;passed:boolean}[]
     timeframe?: string; model_version?: string; signal_reasons?: string[]; ml_score?: number | null } | null
   pending: { id?: number; side: string; reason: string; status?: string } | null
   trade_plan?: TradePlan | null
