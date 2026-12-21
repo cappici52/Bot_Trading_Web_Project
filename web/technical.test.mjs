@@ -60,3 +60,14 @@ test('correlation requires aligned contiguous observations', () => {
   assert.equal(correlation(a,a.slice(0,-1)),null)
   assert.equal(correlation(a,a.map(r=>({...r,close:3}))),null)
 })
+
+import { structure, patterns, efficiency } from './src/technical.ts'
+test('closed price structure, gap fill and directional efficiency', () => {
+  assert.equal(structure(rows), 'Higher high and low')
+  assert.equal(efficiency(rows),1)
+  assert.equal(efficiency([]),null)
+  const gap = [...rows.slice(0,2),rows[10]]
+  assert.equal(patterns(gap).gaps.length,1)
+  assert.equal(patterns([...gap,rows[0]]).gaps.length,0)
+  assert.equal(patterns([]).sweep,'Unavailable')
+})

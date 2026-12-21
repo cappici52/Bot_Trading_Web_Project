@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Activity, CandlestickChart, CircleStop, FlaskConical, RadioTower, Settings2, Wallet } from 'lucide-react'
 import { ForwardStudy, studyWarning, useStudy } from './ForwardStudy'
 import { Terminal } from './Terminal'
+import { Simulation, useObservations, type Observation } from './Simulation'
 import { MacroDesk } from './MacroDesk'
 import { NotebookPen, ChartNoAxesCombined } from 'lucide-react'
 import { api, type Bar, type Settings, type State } from './api'
@@ -11,11 +12,11 @@ import { MarketChart } from './MarketChart'
 import { Orders } from './Orders'
 import { AccountCards, Fills, OrderHistory, Positions } from './Portfolio'
 import { PortfolioEquity } from './PortfolioEquity'
-import { ResearchPage } from './Research'
 import { SettingsPage } from './Settings'
 import { TradePlan } from './TradePlan'
 import './style.css'
 
+const ResearchPage = lazy(() => import('./Research').then(m=>({default:m.ResearchPage})))
 const tabs = [
   { label: 'Live Desk', Icon: ChartNoAxesCombined, description: 'Closed bars only' },
   { label: 'Markets', Icon: CandlestickChart, description: 'Live market data, signals and simulated execution' },
@@ -37,6 +38,9 @@ function App() {
   const { language, setLanguage, t, format, timestamp, status, error } = useLocale()
   const [tab, setTab] = useState<typeof tabs[number]['label']>('Live Desk')
   const study = useStudy(tab === 'Shadow study')
+  const observations = useObservations(tab === 'Markets' || tab === 'Live Desk')
+  const [plot, setPlot] = useState<Observation>()
+  const [orders, setOrders] = useState(false)
   const [state, setState] = useState<State | null>(null)
   const [symbol, setSymbol] = useState('BTCUSDT')
   const [watchlist, setWatchlist] = useState(savedWatchlist)
@@ -79,7 +83,7 @@ function App() {
   const selected = state?.assets.find(asset => asset.symbol === symbol)
   const candleTime = selected?.last_candle ?? selected?.signal?.time
   useEffect(() => {
-    if (tab !== 'Markets') return
+    if (tab !== 'Markets' || !orders) return
     const controller = new AbortController()
     let timer: number
     async function load() {
@@ -93,7 +97,7 @@ function App() {
     }
     void load()
     return () => { controller.abort(); window.clearTimeout(timer) }
-  }, [symbol, tab, candleTime])
+  }, [symbol, tab, candleTime, orders])
 
   async function mutate(path: string, method: string, body: object, message: string, side?: string) {
     setBusy(true)
@@ -128,8 +132,9 @@ function App() {
     <aside className="sidebar">
       <div className="brand"><div className="brand-icon"><Activity size={24} /></div><div><strong>Paper Desk</strong><span>{t('Local trading terminal')}</span></div></div>
       <nav aria-label={t('Workspace')} className="navigation">
-        {tabs.map(({ label, Icon }) => <button key={label} aria-current={tab === label ? 'page' : undefined}
-          onClick={() => { setTab(label); setFeedback(null) }} className={tab === label ? 'active' : ''}><Icon size={16} /><span>{t(label === 'Markets' ? 'Simulation' : label)}</span></button>)}
+        {tabs.map(({ label, Icon },i) => <button key={label} aria-current={tab === label ? 'page' : undefined}
+          onClick={() => { setTab(label); setOrders(false); setPlot(undefined); setFeedback(null) }}
+          className={(tab === label ? 'active ' : '') + (i>2 ? 'aux-tab' : '')}><Icon size={16} /><span>{t(label === 'Markets' ? 'Simulation' : label)}</span></button>)}
       </nav>
       <div className="sidebar-footer"><span className="status-dot" />{t('Local simulation')}</div>
     </aside>
@@ -141,7 +146,11 @@ function App() {
             <button key={a.symbol} onClick={() => setSymbol(a.symbol)} aria-pressed={a.symbol === symbol}>
               {a.symbol.replace('USDT','')} <b>{connectionError ? '—' : format(a.price)}</b></button>)}
           <span title={t('Unavailable')}>XAU/USD — · DXY —</span>
-          {state && !connectionError && <span className="tag">{t(state.halted ? 'HALTED' : state.bot_mode ?? 'PAUSED')}</span>}
+          {state && !connectionError && <>
+            <span className="tag">{t(selected?.signal?.regime ?? 'UNKNOWN')}</span>
+            <span className="tag">CB · {t(state.halted || state.accounts.some(a=>a.risk_halted) ? 'HALTED' : 'Clear')}</span>
+            <span className="tag">{t(selected?.market_session ?? 'UNKNOWN')}</span>
+          </>}
         </div> : <div><h1>{t(tab === 'Markets' ? 'Simulation' : tab)}</h1><p>{t(active.description)}</p></div>}
         <div className="header-actions">
           <div className="segmented language-switch" role="group" aria-label={t('Language')}>
@@ -164,9 +173,18 @@ function App() {
       </p>}
       {!state && !connectionError && <p className="panel empty" role="status">{t('Connecting to the local backend…')}</p>}
       {state && !connectionError && <>
-        {tab === 'Live Desk' && selected && <Terminal asset={selected} state={state} select={setSymbol} simulate={() => setTab('Markets')} />}
+        {tab === 'Live Desk' && selected && <Terminal key={symbol} asset={selected} state={state}
+          plotted={plot?.symbol===symbol ? plot : undefined} observations={observations??[]}
+          select={setSymbol} simulate={() => { setOrders(true); setTab('Markets') }} />}
+        {tab === 'Markets' && <div className="segmented">
+          <button className={!orders?'selected':''} onClick={()=>setOrders(false)}>{t('Simulation & analytics')}</button>
+          <button className={orders?'selected':''} onClick={()=>setOrders(true)}>{t('Paper bot')}</button>
+        </div>}
+        {tab === 'Markets' && !orders && <Simulation state={state} rows={observations} plot={r=>{
+          setPlot(r); setSymbol(r.symbol); setTab('Live Desk'); window.scrollTo(0,0)
+        }}/>}
         {tab === 'Macro & Journal' && <MacroDesk assets={state.assets} symbol={symbol} />}
-        {(tab === 'Markets' || tab === 'Settings') && <section className="panel panel-pad bot-controls">
+        {((tab === 'Markets' && orders) || tab === 'Settings') && <section className="panel panel-pad bot-controls">
           <div><h2>{t('Paper bot')}</h2><p className="hint">{t(state.halted ? 'HALTED' : state.bot_mode ?? 'PAUSED')}</p></div>
           <div className="flex flex-wrap gap-2">
             <button className="button primary" disabled={busy || state.halted || state.bot_mode === 'RUNNING' || !liveCount}
@@ -177,8 +195,8 @@ function App() {
               onClick={() => void mutate('/paper/bot/stop', 'POST', {}, 'Paper bot stopped.')}>{t('Stop')}</button>
           </div>
         </section>}
-        {(tab === 'Markets' || tab === 'Portfolio') && <AccountCards state={state} />}
-        {tab === 'Markets' && selected && <>
+        {((tab === 'Markets' && orders) || tab === 'Portfolio') && <AccountCards state={state} />}
+        {tab === 'Markets' && orders && selected && <>
           <div className="market-grid">
             <section className="panel watchlist">
               <div className="panel-heading"><h2>{t('Watchlist')}</h2></div>
@@ -242,7 +260,7 @@ function App() {
             </li>)}</ul>
           </section>}
         </>}
-        {tab === 'Research' && <ResearchPage assets={state.assets} initial={symbol} />}
+        {tab === 'Research' && <Suspense fallback={<p>…</p>}><ResearchPage assets={state.assets} initial={symbol} /></Suspense>}
         {tab === 'Settings' && <>
           <SettingsPage settings={state.settings} busy={busy}
             save={(next: Settings) => mutate('/settings', 'PUT', next, 'Settings saved locally.')} />

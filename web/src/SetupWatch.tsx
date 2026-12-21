@@ -3,8 +3,10 @@ import { Bookmark, ChartCandlestick, NotebookPen } from 'lucide-react'
 import { api } from './api'
 import { useLocale } from './locale'
 import type { ScanFrame, Setup } from './scan'
+import type { Observation } from './Simulation'
 
 type Props = {
+  observations: Observation[]
   symbol: string; plans: Setup[]; frame: ScanFrame; change: (frame: ScanFrame) => void
   selected: string; show: (id: string) => void; seconds: number
 }
@@ -17,13 +19,15 @@ function readQueue(): Record<string, number> {
   } catch { return {} }
 }
 
-export function SetupWatch({symbol, plans, frame, change, selected, show, seconds}: Props) {
+export function SetupWatch({symbol, plans, frame, change, selected, show, seconds, observations}: Props) {
   const {t} = useLocale()
   const [queue, setQueue] = useState(readQueue)
   const [watching, watch] = useState(false)
   const [side, filter] = useState('All')
   const [memoryOnly, warn] = useState(false)
-  const tracked = plans.filter(p => queue[p.id] && !p.invalid)
+  const relevant = observations.filter(r=>r.frame===frame)
+  const record = (p:Setup) => relevant.find(r=>r.side===p.side && r.zone===p.zone && r.level===p.entry && r.created<p.expires && r.created>=p.expires-(p.frame==='1h'?3600000:900000))
+  const tracked = plans.filter(p => !p.invalid && (queue[p.id] || ['READY','OPEN','EXIT'].includes(record(p)?.status??'')))
   const list = watching ? tracked : plans
   const visible = (s: string) => list.filter(p => s === 'All' || s === p.side)
   function toggle(p: Setup) {
@@ -35,7 +39,8 @@ export function SetupWatch({symbol, plans, frame, change, selected, show, second
   }
   return <section className="scanner">
     <div className="desk-row">
-      <h2>{t('Setup watch')} · {symbol}</h2>
+      <h2>{t('Master orders')} · {symbol}</h2>
+      <small>{relevant.filter(r=>['OPEN','EXIT'].includes(r.status)).length} {t('OPEN')} · {relevant.filter(r=>['WAIT','READY'].includes(r.status)).length} {t('PENDING')}</small>
       <button aria-pressed={!watching} onClick={() => {watch(false); filter('All')}}>{t('Live scan')} ({plans.length})</button>
       <button aria-pressed={watching} onClick={() => {watch(true); filter('All')}}>{t('Watch queue')} ({tracked.length})</button>
       <span className="hint">{t('Next close')} · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2,'0')}</span>
@@ -49,12 +54,13 @@ export function SetupWatch({symbol, plans, frame, change, selected, show, second
     {memoryOnly && <p role="alert">{t('Queue saved in memory only')}</p>}
     {!plans.length ? <p className="panel panel-pad">{t('Waiting for fresh Binance quotes, account data and 15 closed bars.')}</p> :
       !visible(side).length ? <p className="panel panel-pad">{t('No matching setups. Pin a card in Live scan until the next close.')}</p> :
-      <div className="scan-grid">{visible(side).map(p => <Card key={p.id} p={p} symbol={symbol} pinned={!!queue[p.id]}
+      <div className="scan-grid">{visible(side).map(p => <Card key={p.id} p={p} symbol={symbol} pinned={!!queue[p.id]} observation={record(p)}
         toggle={() => toggle(p)} active={selected === p.id} chart={() => show(selected === p.id ? '' : p.id)} />)}</div>}
   </section>
 }
 
-function Card({p, symbol, pinned, toggle, active, chart}: {
+function Card({p, symbol, pinned, toggle, active, chart, observation}: {
+  observation?: Observation
   p: Setup; symbol: string; pinned: boolean; toggle: () => void; active: boolean; chart: () => void
 }) {
   const {t,format,timestamp} = useLocale()
@@ -81,7 +87,8 @@ function Card({p, symbol, pinned, toggle, active, chart}: {
   return <article className="panel scan-card">
     <header><strong>{p.side}_ZONE_{p.zone}</strong><b className={buy ? 'positive':'negative'}>{t(p.side)}</b>
       <span>{p.frame}</span><span className="ms-auto">{t('Setup points')} <b>{p.score}/100</b></span></header>
-    <div className={p.invalid ? 'negative' : p.confirmed ? 'positive' : 'gold'}>{t(status)} · USDT</div>
+    <div className={p.invalid ? 'negative' : p.confirmed ? 'positive' : 'gold'}>
+      {t(status)} · {observation ? t(observation.status) : t('Live scan')} · USDT</div>
     <dl>{metrics.map(([label,value,color]) => <div key={label}><dt>{label}</dt><dd className={color}>{value}</dd></div>)}</dl>
     {buy && <p className="hint">{t('Position value')} · {format(p.quantity && p.entry * p.quantity)} USDT</p>}
     <footer>
@@ -90,6 +97,7 @@ function Card({p, symbol, pinned, toggle, active, chart}: {
       <button disabled={saved === '…' || saved === 'Note saved'} onClick={journal}><NotebookPen size={14}/>{t(saved || 'Journal')}</button>
     </footer>
     <details><summary>{t('Show reasoning')}</summary>
+      <p>{t('Wait for a closed 5m engulfing candle in the zone.')} {observation && t(observation.reason)}</p>
       <p>{t('Range of 15 closed bars. Zone 2 uses the extreme. Zone 1 shifts inward by half ATR. Stop distance is one ATR.')}</p>
       <p>ATR {format(p.atr)} · RSI {format(p.rsi)} · {buy ? 'Ask' : 'Bid'} {format(p.price)}</p>
       {p.checks.map(c => <div key={c.key}><span className={c.pass ? 'positive' : 'negative'}>{c.pass ? '✓' : '×'} </span>

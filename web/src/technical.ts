@@ -62,3 +62,54 @@ export function correlation(a: Bar[], b: Bar[], size = 48) {
   const denom = Math.sqrt(dot(left,left)*dot(right,right))
   return denom > 0 ? dot(left,right)/denom : null
 }
+
+export function structure(bars: Bar[]) {
+  const last = bars.at(-1), previous = bars.at(-2)
+  if (!last || !previous) return 'Unavailable'
+  if (previous.close < previous.open && last.close > last.open && last.close >= previous.open && last.open <= previous.close) return 'Bullish engulfing'
+  if (previous.close > previous.open && last.close < last.open && last.close <= previous.open && last.open >= previous.close) return 'Bearish engulfing'
+  if (last.high > previous.high && last.low > previous.low) return 'Higher high and low'
+  if (last.high < previous.high && last.low < previous.low) return 'Lower high and low'
+  return 'Inside or overlapping'
+}
+
+export function patterns(bars: Bar[]) {
+  const recent = bars.slice(-100)
+  const prior = recent.slice(-21,-1)
+  const last = recent.at(-1)
+  const low=Math.min(...prior.map(b=>b.low)), high=Math.max(...prior.map(b=>b.high))
+  const sweep = prior.length < 20 || !last ? 'Unavailable' :
+    last.low < low && last.close > low ? 'Low sweep' : last.high > high && last.close < high ? 'High sweep' : 'No sweep'
+  const gaps: {low:number;high:number;side:string}[]=[]
+  const pivots: {high:boolean;price:number}[]=[]
+  recent.forEach((bar,i)=>{
+    if(i<2) return
+    const before=recent[i-2]
+    if(bar.low>before.high && recent.slice(i+1).every(b=>b.low>before.high))
+      gaps.push({low:before.high,high:bar.low,side:'BUY'})
+    if(bar.high<before.low && recent.slice(i+1).every(b=>b.high<before.low))
+      gaps.push({low:bar.high,high:before.low,side:'SELL'})
+    if(i+2>=recent.length) return
+    const neighbors=recent.slice(i-2,i+3).filter(x=>x!==bar)
+    const peak=neighbors.every(b=>b.high<bar.high), trough=neighbors.every(b=>b.low>bar.low)
+    if(peak===trough) return
+    const price=peak?bar.high:bar.low
+    const prev=pivots.at(-1)
+    if(prev && prev.high===peak) prev.price=peak?Math.max(price,prev.price):Math.min(price,prev.price)
+    else pivots.push({high:peak,price})
+  })
+  let harmonic='—'
+  if(pivots.length>=4) {
+    const [a,b,c,d]=pivots.slice(-4).map(p=>p.price)
+    const retrace=Math.abs((c-b)/(b-a)), ratio=Math.abs((d-c)/(b-a))
+    if(retrace>=.382 && retrace<=.886 && Math.abs(ratio-1)<=.1) harmonic=d<c?'Bullish AB=CD':'Bearish AB=CD'
+  }
+  return {sweep,gaps,harmonic}
+}
+
+export function efficiency(bars: Bar[]) {
+  if (bars.length<15) return null
+  const rows=bars.slice(-15)
+  const path=rows.slice(1).reduce((n,b,i)=>n+Math.abs(b.close-rows[i].close),0)
+  return path ? Math.abs(rows[14].close-rows[0].close)/path : 0
+}

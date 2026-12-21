@@ -1,19 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Maximize, RefreshCw } from 'lucide-react'
 import { api, type Asset, type Bar, type State } from './api'
-import { analyse, closedBars, frames, type Frame } from './technical'
+import { analyse, closedBars, frames, efficiency, patterns, structure, type Frame } from './technical'
+import type { Observation } from './Simulation'
 import { MarketChart } from './MarketChart'
 import { TradePlan } from './TradePlan'
-import { SetupWatch, FedNews } from './SetupWatch'
+import { SetupWatch } from './SetupWatch'
 import { scan, period, type ScanFrame } from './scan'
 import { useLocale } from './locale'
 
 type Readings = Record<Frame, ReturnType<typeof analyse>>
-export function Terminal({ asset, state, select, simulate }: {
+export function Terminal({ asset, state, select, simulate, plotted, observations }: {
+  plotted?: Observation; observations: Observation[]
   asset: Asset; state: State; select: (symbol: string) => void; simulate: () => void
 }) {
   const { t, format, timestamp } = useLocale()
-  const [frame, setFrame] = useState<Frame>('1h')
+  const [frame, setFrame] = useState<Frame>(plotted?.frame==='15m'?'15m':'1h')
+  const [layer,setLayer]=useState(plotted?'Sim orders':'Setup watch')
   const [scanFrame, setScanFrame] = useState<ScanFrame>('1h')
   const [overlay, setOverlay] = useState('')
   const [, tick] = useState(0)
@@ -51,17 +54,43 @@ export function Terminal({ asset, state, select, simulate }: {
   const now = Date.now()
   const plans = scan(asset, state, values?.[scanFrame], scanFrame, now)
   const active = plans.find(p => p.id === overlay)
+  const best = active ?? plans.filter(p=>!p.invalid).sort((a,b)=>b.score-a.score||a.distance-b.distance)[0]
+  const match = observations.filter(r=>r.symbol===symbol)
+  const candidate = best && match.find(r=>r.frame===scanFrame && r.side===best.side && r.zone===best.zone &&
+    r.level===best.entry && r.created>=best.expires-period[scanFrame] && r.created<best.expires)
+  const ready = best && !best.invalid && candidate && ['READY','OPEN'].includes(candidate.status)
+  const similar = best ? match.filter(r=>r.status==='CLOSED' && r.frame===scanFrame && r.side===best.side && r.zone===best.zone) : []
+  const logged = plotted ?? match.find(r=>r.entry!=null)
+  const info = useMemo(()=>patterns(row?.bars??[]),[row])
+  const hour=values?.['1h'], day=values?.['1d'].bars.at(-1)
+  const er=efficiency(hour?.bars??[])
+  const adx=asset.signal?.indicators?.adx
+  const regime=er==null || adx==null ? 'Unavailable' : adx>=25 && er>=.3 ? 'Trend' : er<.15 ? 'Tight range':'Wide range'
+  const validDay=day && day.time===Math.floor(now/86400000)*86400000-86400000 ? day : undefined
+  const range=hour?.bars.slice(-20)??[]
+  const box=range.length===20 ? [Math.min(...range.map(b=>b.low)),Math.max(...range.map(b=>b.high))] : null
   const seconds = Math.ceil((period[scanFrame] - now % period[scanFrame]) / 1000)
   const last = row?.bars.at(-1)
-  const lines = useMemo(() => active ? [
-    {price: active.entry, title: t('Entry'), color: '#ffc358'},
-    {price: active.stop, title: 'SL', color: '#fc6579'},
-    {price: active.tp1, title: 'TP1', color: '#1cc99c'},
-    {price: active.tp2, title: 'TP2', color: '#1cc99c'},
-  ] : levels && row?.support != null && row.resistance != null ? [
-    {price: row.support, title: t('Support'), color: '#1cc99c'},
-    {price: row.resistance, title: t('Resistance'), color: '#fc6579'},
-  ] : [], [levels, row, t, active?.id])
+  const lines = useMemo(() => {
+    const output: {price:number;title:string;color:string}[]=[]
+    function add(price:number,title:string,color='#ffc358') {
+      if(price>0 && !output.some(l=>l.price===price)) output.push({price,title,color})
+    }
+    if (logged && ['Sim orders','Both'].includes(layer)) {
+      const entry=logged.entry??logged.level, delta=logged.side==='BUY'?logged.risk:-logged.risk
+      add(entry,'Sim'); add(entry-delta,'SL','#fc6579'); add(entry+delta,'1R','#1cc99c'); add(entry+2*delta,'2R','#1cc99c')
+      if(logged.exit) add(logged.exit,t('Exit'),'#87baff')
+    }
+    if (best && (active || best.confirmed) && ['Setup watch','Both'].includes(layer)) {
+      add(best.entry,t('Entry')); add(best.stop,'SL','#fc6579'); add(best.tp1,'TP1','#1cc99c'); add(best.tp2,'TP2','#1cc99c')
+    }
+    if (levels && row) for(const n of [10,20,50]){
+      if(row.bars.length<n) continue
+      add(Math.min(...row.bars.slice(-n).map(b=>b.low)),'S'+n,'#1cc99c')
+      add(Math.max(...row.bars.slice(-n).map(b=>b.high)),'R'+n,'#fc6579')
+    }
+    return output
+  }, [levels,row,t,active?.id,best?.id,best?.confirmed,layer,logged?.id,logged?.entry,logged?.exit])
   const current = asset.price != null
   return <>
     <section className="panel terminal">
@@ -79,7 +108,10 @@ export function Terminal({ asset, state, select, simulate }: {
         </div>
       </div>
       <div className="desk-row hint">
-        <label><input type="checkbox" checked={levels && !active} onChange={e => {setOverlay(''); setLevels(e.target.checked)}} /> {t('Support / resistance (20 bars)')}</label>
+        <label>{t('Overlay')} <select value={layer} onChange={e=>setLayer(e.target.value)}>
+          {['Setup watch','Sim orders','Both','None'].map(k=><option key={k} value={k}>{t(k)}</option>)}</select></label>
+        <label><input type="checkbox" checked={levels} onChange={e=>setLevels(e.target.checked)} /> {t('Key levels')} (10/20/50)</label>
+        {layer==='Sim orders' && <span>{logged ? '#' + logged.id + ' · ' + timestamp(logged.opened??logged.created) : t('No observations in this view')}</span>}
         {active && <button onClick={() => setOverlay('')}>{active.side} {active.frame} · {active.zone} ×</button>}
         <span>{t('Bid / ask')} · {format(asset.quote?.bid)} / {format(asset.quote?.ask)}</span>
         <span className="ms-auto">{t('Last closed bar opened')} · {last ? timestamp(last.time) : '—'}</span>
@@ -89,34 +121,52 @@ export function Terminal({ asset, state, select, simulate }: {
       {row ? <MarketChart symbol={symbol + ' · ' + frame} bars={row.bars} mark={asset.price}
         showVolume={volume} oscillator={rsi ? row.rsi : undefined} levels={lines} fit={fit} />
         : <p className="empty">{t('Reading candles…')}</p>}
-      <div className="chart-footer hint"><span>{t('Closed bars only')} · UTC · {row?.bars.length ?? 0} {rsi && ' · Wilder RSI(14)  70 / 50 / 30'}</span>
+      <div className="chart-footer hint"><span>{t(info.sweep)} · {info.gaps.length} FVG · {t(info.harmonic)} · UTC · {row?.bars.length ?? 0} {rsi && ' · RSI(14)'}</span>
         <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™ © 2025 TradingView, Inc.</a></div>
     </section>
+    <div className="desk-lower">
+      <section className="panel">
+        <div className="panel-heading"><h2>{t('Trend by timeframe')}</h2><span className="hint">EMA 20 / 50</span></div>
+        <div className="table-scroll"><table><thead><tr><th>TF</th><th>{t('Direction')}</th><th>RSI</th><th>ATR</th><th>{t('Price action')}</th></tr></thead>
+          <tbody>{[...frames].reverse().map(f => {
+            const m = values?.[f]
+            return <tr key={f} className={frame === f ? 'desk-active' : ''}><th><button onClick={() => setFrame(f)}>{f}</button></th>
+              <td className={m?.trend === 'Bullish' ? 'positive' : m?.trend === 'Bearish' ? 'negative' : ''}>{m?.trend ? t(m.trend) : '—'}</td>
+              <td>{format(m?.rsi.at(-1)?.value)}</td><td>{format(m?.atr)}</td><td>{t(structure(m?.bars??[]))}</td></tr>
+          })}</tbody></table></div>
+        <p className="hint p-3">{t('A dash means insufficient contiguous history. Chart intervals do not change the bot.')}</p>
+      </section>
+      <div className="grid content-start gap-3">
+        <section className="panel panel-pad grid gap-2">
+          <h2>{t('Setup watch')} · {ready?t(best.side):t('WAIT')} · {best?.score??'—'}/100</h2>
+          {best && <div className="hint">{best.side} · {scanFrame} · {t('Entry')} {format(best.entry)} · {t(candidate?.status??'WAIT')}</div>}
+          <dl className="setup-targets">{[
+            ['SL',ready?best.stop:null],['TP1',ready?best.tp1:null],['TP2',ready?best.tp2:null],
+            ['TP3 (3R)',ready?best.entry+(best.side==='BUY'?3:-3)*best.risk:null]
+          ].map(([label,value])=><div key={String(label)}><dt>{label}</dt><dd>{format(typeof value==='number'?value:null)}</dd></div>)}</dl>
+          <div>{t(regime)} · ADX {format(adx)} · ER {format(er)}</div>
+          <div className="hint">{t('Active range')} · {box ? [box[0],(box[0]+box[1])/2,box[1]].map(v=>format(v)).join(' / ') : '—'}</div>
+          <div className="hint">PDH {format(validDay?.high)} · Mid {format(validDay && (validDay.high+validDay.low)/2)} · PDL {format(validDay?.low)}</div>
+          {asset.price!=null && validDay && <span className="hint">{t(asset.price>(validDay.high+validDay.low)/2?'Above previous midpoint':'At or below previous midpoint')}</span>}
+          <details><summary>{t('Show reasoning')}</summary>
+            <p>1h · {t(hour?.trend??'Unavailable')} / 4h · {t(values?.['4h'].trend??'Unavailable')}</p>
+            {info.gaps.slice(-3).map((g,i)=><p key={i}>FVG {t(g.side)} · {format(g.low)} – {format(g.high)}</p>)}
+            <p>{t('Wait for a closed 5m engulfing candle in the zone.')}</p>
+            <p>{t('Similar closed setups')} · {similar.filter(r=>r.pnl!>0).length} / {similar.length} {t('profitable')}</p>
+            <p>{t('Levels use the planned entry. TP3 is for reference only.')}</p>
+          </details>
+        </section>
+        <button className="button primary" onClick={simulate}>{t('Open simulation')} · {symbol}</button>
+      </div>
+    </div>
     <SetupWatch key={symbol} symbol={symbol} frame={scanFrame} plans={plans} selected={overlay} seconds={seconds}
-      change={f => {setScanFrame(f); setOverlay('')}} show={id => {
-        setOverlay(id)
+      observations={match} change={f => {setScanFrame(f); setOverlay('')}} show={id => {
+        setOverlay(id); setLayer('Setup watch')
         if (id) {
           setFrame(scanFrame)
           document.querySelector('.terminal')?.scrollIntoView({block:'start'})
         }
       }} />
-    <div className="desk-lower">
-      <section className="panel">
-        <div className="panel-heading"><h2>{t('Trend by timeframe')}</h2><span className="hint">EMA 20 / 50</span></div>
-        <div className="table-scroll"><table><thead><tr><th>TF</th><th>{t('Direction')}</th><th>RSI</th><th>ATR</th><th>{t('Support')}</th><th>{t('Resistance')}</th></tr></thead>
-          <tbody>{frames.map(f => {
-            const m = values?.[f]
-            return <tr key={f} className={frame === f ? 'desk-active' : ''}><th><button onClick={() => setFrame(f)}>{f}</button></th>
-              <td className={m?.trend === 'Bullish' ? 'positive' : m?.trend === 'Bearish' ? 'negative' : ''}>{m?.trend ? t(m.trend) : '—'}</td>
-              <td>{format(m?.rsi.at(-1)?.value)}</td><td>{format(m?.atr)}</td><td>{format(m?.support)}</td><td>{format(m?.resistance)}</td></tr>
-          })}</tbody></table></div>
-        <p className="hint p-3">{t('A dash means insufficient contiguous history. Chart intervals do not change the bot.')}</p>
-      </section>
-      <div className="grid content-start gap-3">
-        {asset.trade_plan && <TradePlan key={symbol} asset={asset} offline={false} mode={state.bot_mode} />}
-        <button className="button primary" onClick={simulate}>{t('Open simulation')} · {symbol}</button>
-      </div>
-    </div>
-    <FedNews />
+    {asset.trade_plan && <TradePlan key={symbol} asset={asset} offline={false} mode={state.bot_mode} />}
   </>
 }

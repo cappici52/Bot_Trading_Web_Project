@@ -240,3 +240,37 @@ tbody tr:last-child td { border-bottom: 0; }
 .scan-card summary { cursor: pointer; color: #86d3ff; }
 .scan-card details p { color: var(--muted); margin: 6px 0; }
 @media(max-width: 480px) { .scan-card dl { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+
+/* Compact terminal toolbar and observation analytics. */
+.pro .sidebar { padding: 7px 12px; gap: 8px 16px; }
+.pro .navigation { padding: 3px; border: 1px solid var(--line); border-radius: 7px; }
+.pro .navigation .aux-tab { font-size: .78rem; }
+.pro .workspace { gap: 10px; padding: 8px 10px 20px; }
+.pro .panel { border-radius: 7px; }
+.pro .panel-heading { min-height: 38px; padding: 8px 12px; }
+.pro .desk-row { font-size: .8rem; padding: 6px 10px; }
+.pro .desk-row button, .pro .desk-row select { padding: 4px 7px; }
+.pro .desk-row .gold, .pro .gold { color: var(--gold); }
+.pro .sky { color: #67cfff; }
+.pro summary { cursor: pointer; }
+.pro td, .pro th { padding: 8px 11px; }
+.sim-kpi { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(145px,100%),1fr)); gap: 12px; margin: 14px 0; }
+.sim-kpi dt { color: var(--muted); font-size: .82rem; }
+.sim-kpi dd { font: 600 1.05rem/1.6 ui-monospace,monospace; }
+.pro .scan-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.pro .scan-card { background: #111620; padding: 10px; font-size: .78rem; gap: 6px; }
+.pro .scan-card dl { gap: 6px; }
+.pro .scan-card dd { font-size: .84rem; }
+@media (max-width: 1220px) { .pro .scan-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 805px) { .pro .scan-grid { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 520px) {
+  .pro .navigation { width: 100%; }
+  .pro .navigation button { font-size: .78rem; }
+  .pro .desk-row label, .pro .desk-row .ms-auto { min-width: 0; max-width: 100%; margin-left: 0; }
+  .pro .desk-tools { flex-wrap: wrap; }
+}
+.setup-targets { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 5px; font-size: .81rem; }
+.setup-targets dt { color: var(--muted); }
+.setup-targets dd { color: var(--mint); font-weight: 600; overflow-wrap: anywhere; }
+.setup-targets div:first-child dd { color: var(--red); }
+@media (max-width:480px) { .setup-targets { grid-template-columns: repeat(2,minmax(0,1fr)); } }
