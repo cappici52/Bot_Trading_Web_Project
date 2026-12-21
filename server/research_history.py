@@ -18,7 +18,7 @@ def day_start(value):
 
 
 async def fetch_history(client, start, end, timeframe="1h"):
-    if timeframe not in ("1h", "15m"):
+    if timeframe not in ("1h", "15m", "4h"):
         raise ValueError("Unsupported research interval")
     step = INTERVALS[timeframe]
     venue_time = int((await get(client, "time"))["serverTime"])
@@ -56,7 +56,7 @@ def main():
     parser.add_argument("--start", required=True, type=day_start, help="First UTC day (YYYY-MM-DD)")
     parser.add_argument("--end", required=True, type=day_start, help="Exclusive UTC end day (YYYY-MM-DD)")
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--timeframe", choices=["1h", "15m"], default="1h")
+    parser.add_argument("--timeframe", choices=["1h", "15m", "4h"], default="1h")
     args = parser.parse_args()
     try:
         asyncio.run(download(args.start, args.end, args.output, args.timeframe))

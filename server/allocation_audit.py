@@ -20,22 +20,22 @@ FOLD, TRAIN = 60*24, 45*24
 WEIGHTS = {"up": .50, "range": .20, "down": 0.}
 
 
-def regimes(btc):
+def regimes(btc, bars_per_day=24):
     # Day d uses only the close of day d-1 and earlier observations.
-    daily = btc.close.iloc[23::24].reset_index(drop=True)
+    daily = btc.close.iloc[bars_per_day-1::bars_per_day].reset_index(drop=True)
     fast = daily.ewm(span=10, adjust=False, min_periods=10).mean()
     slow = daily.ewm(span=30, adjust=False, min_periods=30).mean()
     state = np.select([(daily > fast) & (fast > slow), (daily < fast) & (fast < slow)],
                       ["up", "down"], default="range")
-    return np.repeat(np.concatenate((["range"], state[:-1])), 24)
+    return np.repeat(np.concatenate((["range"], state[:-1])), bars_per_day)
 
 
-def volatility(changes):
-    return float(np.std(np.expm1(changes), ddof=1)*math.sqrt(365*24)*100)
+def volatility(changes, bars_per_day=24):
+    return float(np.std(np.expm1(changes), ddof=1)*math.sqrt(365*bars_per_day)*100)
 
 
-def replay(prices, states, config, fixed=None):
-    """Rebalance at 01:00 UTC after the daily close. Sell at the last scheduled open."""
+def replay(prices, states, config, fixed=None, *, bars_per_day=24):
+    """Rebalance one bar after the daily close. Sell at the last scheduled open."""
     cash = config.usdt_capital
     units = np.zeros(prices.shape[1])
     equity = np.empty(len(states)+1)
@@ -45,7 +45,7 @@ def replay(prices, states, config, fixed=None):
     for i, (opening, closing) in enumerate(prices.transpose(0,2,1)):
         final = i == len(states)-1
         weight = WEIGHTS[states[i]] if fixed is None else fixed
-        if final or (i % 24 == 1 and last != weight):
+        if final or (i % bars_per_day == 1 and last != weight):
             last = weight
             target = 0. if final else weight*(cash + units @ opening)/len(units)
             delta = target/opening - units
@@ -64,7 +64,7 @@ def replay(prices, states, config, fixed=None):
         exposure[i] = invested/equity[i+1]
     changes = np.diff(np.log(equity))
     return changes, dict(net=100*(equity[-1]/equity[0]-1), cost=float(costs), batches=batches,
-                         exposure=float(exposure.mean()*100), vol=volatility(changes),
+                         exposure=float(exposure.mean()*100), vol=volatility(changes,bars_per_day),
                          drawdown=float(100*np.max(1-equity/np.maximum.accumulate(equity))))
 
 
@@ -81,11 +81,11 @@ def match(prices, states, config):
     return min((lo,hi), key=lambda w:abs(replay(prices, states, config, w)[1]["vol"]-target))
 
 
-def summarize(samples, states):
+def summarize(samples, states, bars_per_day=24):
     changes = np.concatenate([c for c, _ in samples])
     curve = np.exp(np.r_[0., np.cumsum(changes)])
-    vol = volatility(changes)
-    return dict(net=100*(curve[-1]-1), vol=vol, sharpe=float(np.expm1(changes).mean()*365*24*100/vol) if vol else None,
+    vol = volatility(changes,bars_per_day)
+    return dict(net=100*(curve[-1]-1), vol=vol, sharpe=float(np.expm1(changes).mean()*365*bars_per_day*100/vol) if vol else None,
                 drawdown=float(100*np.max(1-curve/np.maximum.accumulate(curve))),
                 cost=sum(m["cost"] for _,m in samples), batches=sum(m["batches"] for _,m in samples),
                 exposure=float(np.mean([m["exposure"] for _,m in samples])),

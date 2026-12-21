@@ -71,16 +71,16 @@ def actions(frame, train_end, start, end, config):
     return cap, orders
 
 
-def lower_bound(differences, trials):
-    """Circular 24-hour blocks, synchronized across assets within each 90-day fold."""
+def lower_bound(differences, trials, bars_per_day=24):
+    """Circular 24-hour blocks, synchronized across assets within each fold."""
     rng = np.random.default_rng(10010)
     totals = np.zeros(20_000)
     for delta in differences:
-        if len(delta) % 24:
+        if len(delta) % bars_per_day:
             raise ValueError("Expected full days")
-        cumulative = np.cumsum(np.r_[0., delta, delta[:23]])
-        blocks = cumulative[24:] - cumulative[:-24]
-        totals += rng.choice(blocks, (len(totals), len(delta)//24)).sum(axis=1)
+        cumulative = np.cumsum(np.r_[0., delta, delta[:bars_per_day-1]])
+        blocks = cumulative[bars_per_day:] - cumulative[:-bars_per_day]
+        totals += rng.choice(blocks, (len(totals), len(delta)//bars_per_day)).sum(axis=1)
     return 100 * math.expm1(float(np.quantile(totals, .05/(2*trials))))
 
 

@@ -26,20 +26,20 @@ END = day_start("2026-12-21")
 BANDS = ("ADX < 25", "25 ≤ ADX < 35", "ADX ≥ 35")
 
 
-def load_window(path, start, end):
+def load_window(path, start, end, *, timeframe="1h"):
     raw = path.read_bytes()
     payload = json.loads(raw)
-    if (payload["source"] != "Binance" or payload["timeframe"] != "1h"
+    if (payload["source"] != "Binance" or payload["timeframe"] != timeframe
             or set(payload["bars"]) != set(SYMBOLS)
             or payload["start"] != start or payload["end"] < end):
-        raise ValueError("Expected the fixed Binance hourly export")
+        raise ValueError("Expected the fixed Binance export")
     frames = {}
-    times = list(range(start, end, HOUR))
+    times = list(range(start, end, {"1h":HOUR, "4h":4*HOUR}[timeframe]))
     for symbol in SYMBOLS:
         rows = payload["bars"][symbol][:len(times)]
         if [r[0] for r in rows] != times:
             raise ValueError("Incomplete hourly data")
-        frames[symbol] = swing_frame([candle(r[0], r[1:6], "1h") for r in rows])
+        frames[symbol] = swing_frame([candle(r[0], r[1:6], timeframe) for r in rows])
     return frames, hashlib.sha256(raw).hexdigest()
 
 
