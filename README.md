@@ -195,3 +195,19 @@ Simulation → Accuracy compares all plans with both initial readings against th
 Live Desk shows the hourly paper plan below the chart. The same plan appears in Simulation → Paper bot. A sell signal with no position means WAIT. A BUY preview uses the paper ledger's available funds, risk limits, venue sizing and ask plus simulated slippage. It does not submit an order. Automated buys need a new live hourly close, a running bot and automation enabled. HOLD and SELL refer to existing positions only. The stop estimate uses the tighter of the fixed and trailing stops. Net estimates assume the full quantity exits at the trigger bid after slippage and fees. Gaps, latency and partial fills may change the result.
 
 Check marks describe the technical buy rules. Four-hour trend, current order flow and Fed alerts are context only. Comparable entries come from the local paper ledger and require the same symbol, hourly strategy, mode, model version and market regime at entry. The bot order must match a recorded accepted decision. Partial fills count once after a full exit. Manual, mixed or unmatched trades and Live Scan scenarios are excluded. Historical sizing and exit settings can differ. The 95% interval resamples UTC entry days and needs 30 closed trips over at least 10 days. It describes historical mean net profit per trip, without estimating the next trade's win probability.
+
+### Strategy leaderboard
+
+Open **Simulation → Strategy leaderboard**. The live backend starts this experiment automatically. Closing the browser or pausing the main bot leaves it running. Keep the backend, computer and connection on. Emergency stop suspends this instance's league, cancels outstanding league orders and preserves positions. No fills or signals are reconstructed during downtime. On restart outstanding orders are cancelled and existing holdings resume with fresh quotes.
+
+Eight independent local SQLite accounts in `<database>.league/` copy the same USDT capital, costs, latency and sizing limits at first initialization. Later changes to the main account do not change this experiment. Each account simulates the same BTC, ETH and SOL market independently. The league shares the desk's Binance Spot feed and never writes to the main order ledger. New entries and rankings require all three feeds to be fresh. Existing positions can still receive protective exits when their own quote is eligible. The worker samples latest quotes every 250 ms and records bid/ask evidence at submission and fill. Gaps, fees, partial fills and expired remainders can affect returns.
+
+| Portfolio | Rules |
+| --- | --- |
+| A | Regime-switching technical baseline |
+| B / C / D | Trend following, mean reversion and momentum |
+| E / F | A with a positive ten-level imbalance or positive closed-minute delta respectively, applied to entries only. Missing readings suppress buys. |
+| G | A with the active hybrid filter. Requires promoted hourly models on all three assets. |
+| H | Passive benchmark. Attempts an initial purchase in each asset within normal sizing limits, keeps unallocated cash and holds without stops or rebalancing. Unfilled entries with no position may retry in a later hour. |
+
+A–G act only on new live hourly closes within 30 seconds. Select a portfolio for closed round trips by entry regime and cumulative execution costs. Equity is cash plus remaining positions marked at bid before future exit costs. Rank uses net return percentage minus maximum observed drawdown percentage. Ties use the fraction of profitable UTC days among days with fully closed positions. The table needs two eligible portfolios that have traded. Ranks are provisional, especially when a model joins late, exposure differs, or samples are small. This research never promotes a model or changes the main bot.
