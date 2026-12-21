@@ -280,3 +280,21 @@ python -m server.allocation_audit
 This offline test uses six independent 60-day windows starting with 10,000 USDT each. A closed UTC daily BTC close above EMA10 above EMA30 targets 50% invested. The reverse targets cash only. Other days target 20%. Split the invested amount equally among BTC, ETH and SOL at entry and on regime changes only. Weights drift between changes. Both portfolios trade at the next 01:00 UTC open after the daily signal and liquidate at the final scheduled hourly open. Day attribution includes the first hour before adjustment and costs. Batches count trading times, including liquidation.
 
 Before each window, the passive portfolio selects an initial investment from 0–99% to approximate the active portfolio’s annualized hourly volatility over the preceding 45 days. It holds until liquidation. The two cost scenarios share this weight. Actual volatility may diverge. Higher costs add 5 bps each to fees and slippage. Returns compound across windows, costs sum in USDT, and drawdown uses the linked equity curve. Sharpe assumes zero cash yield. The excess lower bound uses 20,000 paired 24-hour block resamples adjusted for cumulative trials and both scenarios. Keep the ledger and `data/ml-study/phase12-allocation.json` local. This report never changes paper trading.
+
+## Phase 13 sideways markets
+
+Open **Simulation → Loss analysis → Report source → Phase 13 · Sideways markets**. For a missing report, run once from the project root in the active environment. Skip the first command if the export exists.
+
+```sh
+python -m server.research_history --start 2020-11-01 --end 2022-01-01 --timeframe 4h --output data/phase13-binance.json
+python -m server.sideways_audit
+```
+
+The hourly export had gaps. This study uses complete Binance 4h BTC, ETH and SOL bars and reruns Phase 12 on the same grid. After 66 preparation days, six independent 60-day windows start with 10,000 USDT each. Daily BTC signals use completed UTC days. Allocation changes execute at 04:00 UTC, with liquidation at the last scheduled open. Sideways results include the first four hours and costs even when targeting cash.
+
+- Cash sets sideways exposure to zero.
+- Spacing requires two consecutive daily regime readings and at least three days between increases. Reductions remain immediate at the scheduled rebalance.
+- Breakout requires a daily close above the prior 20-day high, volume at least the prior 20-day average and true range at least its prior 14-day average. The following close must stay above that high. Until confirmed, keep the previous target instead of increasing to 50%. During an uptrend a close back at or below the original level triggers cash.
+- Combined applies all three filters.
+
+The retrospective failure count covers breakout days with three subsequent closes available. Any of those closes at or below the original high counts as a failure. Confirmation already excludes first-day failures. These overlapping events cannot establish improved accuracy by themselves. Outcomes never feed orders. Compare returns compounded across windows, costs summed in USDT and the trial-adjusted paired 24-hour bootstrap lower bound vs the rerun baseline. Stress adds 5 bps each to fees and slippage. The local ledger prevents reuse. The report at `data/ml-study/phase13-sideways.json` never changes the paper bot.
