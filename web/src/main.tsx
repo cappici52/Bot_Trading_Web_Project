@@ -12,11 +12,12 @@ import { MarketChart } from './MarketChart'
 import { Orders } from './Orders'
 import { AccountCards, Fills, OrderHistory, Positions } from './Portfolio'
 import { PortfolioEquity } from './PortfolioEquity'
-import { SettingsPage } from './Settings'
 import { TradePlan } from './TradePlan'
 import './style.css'
 
 const ResearchPage = lazy(() => import('./Research').then(m=>({default:m.ResearchPage})))
+const Accuracy = lazy(() => import('./Accuracy').then(m=>({default:m.Accuracy})))
+const SettingsPage = lazy(() => import('./Settings').then(m=>({default:m.SettingsPage})))
 const tabs = [
   { label: 'Live Desk', Icon: ChartNoAxesCombined, description: 'Closed bars only' },
   { label: 'Markets', Icon: CandlestickChart, description: 'Live market data, signals and simulated execution' },
@@ -40,7 +41,8 @@ function App() {
   const study = useStudy(tab === 'Shadow study')
   const observations = useObservations(tab === 'Markets' || tab === 'Live Desk')
   const [plot, setPlot] = useState<Observation>()
-  const [orders, setOrders] = useState(false)
+  const [simulationPage, setSimulationPage] = useState<'results'|'accuracy'|'orders'>('results')
+  const orders = simulationPage === 'orders'
   const [state, setState] = useState<State | null>(null)
   const [symbol, setSymbol] = useState('BTCUSDT')
   const [watchlist, setWatchlist] = useState(savedWatchlist)
@@ -133,7 +135,7 @@ function App() {
       <div className="brand"><div className="brand-icon"><Activity size={24} /></div><div><strong>Paper Desk</strong><span>{t('Local trading terminal')}</span></div></div>
       <nav aria-label={t('Workspace')} className="navigation">
         {tabs.map(({ label, Icon },i) => <button key={label} aria-current={tab === label ? 'page' : undefined}
-          onClick={() => { setTab(label); setOrders(false); setPlot(undefined); setFeedback(null) }}
+          onClick={() => { setTab(label); setSimulationPage('results'); setPlot(undefined); setFeedback(null) }}
           className={(tab === label ? 'active ' : '') + (i>2 ? 'aux-tab' : '')}><Icon size={16} /><span>{t(label === 'Markets' ? 'Simulation' : label)}</span></button>)}
       </nav>
       <div className="sidebar-footer"><span className="status-dot" />{t('Local simulation')}</div>
@@ -175,12 +177,14 @@ function App() {
       {state && !connectionError && <>
         {tab === 'Live Desk' && selected && <Terminal key={symbol} asset={selected} state={state}
           plotted={plot?.symbol===symbol ? plot : undefined} observations={observations??[]}
-          select={setSymbol} simulate={() => { setOrders(true); setTab('Markets') }} />}
-        {tab === 'Markets' && <div className="segmented">
-          <button className={!orders?'selected':''} onClick={()=>setOrders(false)}>{t('Simulation & analytics')}</button>
-          <button className={orders?'selected':''} onClick={()=>setOrders(true)}>{t('Paper bot')}</button>
+          select={setSymbol} simulate={() => { setSimulationPage('orders'); setTab('Markets') }} />}
+        {tab === 'Markets' && <div className="segmented flex-wrap">
+          <button className={simulationPage==='results'?'selected':''} onClick={()=>setSimulationPage('results')}>{t('Simulation & analytics')}</button>
+          <button className={simulationPage==='accuracy'?'selected':''} onClick={()=>setSimulationPage('accuracy')}>{t('Accuracy')}</button>
+          <button className={orders?'selected':''} onClick={()=>setSimulationPage('orders')}>{t('Paper bot')}</button>
         </div>}
-        {tab === 'Markets' && !orders && <Simulation state={state} rows={observations} plot={r=>{
+        {tab === 'Markets' && simulationPage==='accuracy' && <Suspense fallback={<p>…</p>}><Accuracy /></Suspense>}
+        {tab === 'Markets' && simulationPage==='results' && <Simulation state={state} rows={observations} plot={r=>{
           setPlot(r); setSymbol(r.symbol); setTab('Live Desk'); window.scrollTo(0,0)
         }}/>}
         {tab === 'Macro & Journal' && <MacroDesk assets={state.assets} symbol={symbol} />}
@@ -262,8 +266,8 @@ function App() {
         </>}
         {tab === 'Research' && <Suspense fallback={<p>…</p>}><ResearchPage assets={state.assets} initial={symbol} /></Suspense>}
         {tab === 'Settings' && <>
-          <SettingsPage settings={state.settings} busy={busy}
-            save={(next: Settings) => mutate('/settings', 'PUT', next, 'Settings saved locally.')} />
+          <Suspense fallback={<p>…</p>}><SettingsPage settings={state.settings} busy={busy}
+            save={(next: Settings) => mutate('/settings', 'PUT', next, 'Settings saved locally.')} /></Suspense>
           <section className="panel panel-pad">
             <h2>{t('Watchlist assets')}</h2>
             <div className="form-grid mt-3">{state.assets.map(asset => <label key={asset.symbol} className="check-field">
