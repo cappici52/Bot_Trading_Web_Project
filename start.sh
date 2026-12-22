@@ -19,6 +19,10 @@ fi
   npm run build
 )
 
+if [ "${1:-}" = "--phase18" ]; then
+  printf 'Open http://127.0.0.1:8781/ in your browser.\n'
+  exec .venv/bin/python -m server.phase18
+fi
 if [ "${1:-}" = "--phase17" ]; then
   printf 'Open http://127.0.0.1:8780/ in your browser.\n'
   exec .venv/bin/python -m server.phase17
