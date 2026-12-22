@@ -42,7 +42,7 @@ STYLES = {
 
 
 class Accounts:
-    def __init__(self, root, stack):
+    def __init__(self, root, stack, *, pilots=None):
         root.mkdir(exist_ok=True, parents=True)
         self.root = root
         self.source = Engine(stack.enter_context(open_book(root/"feed.sqlite3")))
@@ -58,12 +58,13 @@ class Accounts:
         self.last = {}
         self.started = self.db.execute("SELECT max(started) FROM trial").fetchone()[0]
         self.mark = self.db.execute("SELECT max(minute) FROM marks").fetchone()[0]
-        for role, style in STYLES.items():
+        for role, style in (STYLES if pilots is None else pilots).items():
             path = root/f"{role}.sqlite3"
             if self.started and not path.exists():
                 raise RuntimeError("Missing Phase 16 account")
             book = stack.enter_context(open_book(path))
-            arm = Engine(book, production=True, ledger_class=HoldLedger if role=="F" else AuditedLedger)
+            custom = pilots is not None or role=="F"
+            arm = Engine(book, production=True, ledger_class=HoldLedger if custom else AuditedLedger)
             if not book.existed:
                 arm.configure(style.settings())
             if arm.settings != style.settings():
