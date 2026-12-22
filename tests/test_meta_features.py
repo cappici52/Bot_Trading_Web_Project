@@ -7,11 +7,12 @@ from server.horizons import STYLES
 def test_future_and_expired_depth(tmp_path):
     market={}
     for r in "DEF":
-        t = np.arange(30000//STYLES[r].minutes+250)
+        t = np.arange(1000000//STYLES[r].minutes+250)
         c = 100+t*.02+np.sin(t/4)
         market[r] = pd.DataFrame(dict(open=c,high=c+1,low=c-1,close=c,volume=t+1,buy=t/2),
                                  index=t*STYLES[r].step)
     before = prepared(market,market,"E")
+    assert before[1].any()
     cut = market["E"].index[230]
     for r,b in market.items():
         b.loc[b.index+STYLES[r].step>cut] *= 2

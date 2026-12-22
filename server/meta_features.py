@@ -60,7 +60,8 @@ def prepared(market, btc, role):
     style = STYLES[role]
     bars = market[role]
     bench = btc[role].reindex(bars.index)
-    x = enrich(bars,bench,style)
+    groups = (bars.index.to_series().diff()!=style.step).cumsum()
+    x = pd.concat([enrich(chunk,bench.loc[chunk.index],style) for _,chunk in bars.groupby(groups)])
     at = bars.index+style.step
     aligned = []
     ready = np.ones(len(x),bool)
@@ -69,14 +70,16 @@ def prepared(market, btc, role):
         close = market[k].close
         good = close.index.to_series().diff(49)==49*step
         # Exact indexing prevents carrying a previous EMA across a missing higher bar.
-        side = (close>close.ewm(span=20,adjust=False).mean()).where(good)
+        segments = (close.index.to_series().diff()!=step).cumsum()
+        avg = close.groupby(segments).transform(lambda v:v.ewm(span=20,adjust=False).mean())
+        side = (close>avg).where(good)
         view = side.reindex(at//step*step-step)
         ready &= view.notna().to_numpy()
         aligned.append(view.eq(True).to_numpy(dtype=float))
     x["breadth"] = np.mean(aligned,axis=0)
     points = (x.trend>0).astype(int)+(x.ema>0).astype(int)+x.rsi.between(.45,.75).astype(int)
     points += (x.r3>0).astype(int)+(x.volume>=.8).astype(int)+(x.breadth>=.5).astype(int)
-    ready &= (bars.index.to_series().diff(40*style.factor)==40*style.factor).to_numpy()
+    ready &= (bars.index.to_series().diff(40*style.factor)==40*style.factor*style.step).to_numpy()
     ready &= bench.close.rolling(7).count().eq(7).to_numpy()
     ready &= x.notna().all(axis=1).to_numpy()
     buy = ready&(points>=5)&(x.trend>0)&(x.ema>0)&(x.rsi<=.75)
