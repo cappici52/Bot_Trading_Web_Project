@@ -1,7 +1,6 @@
 """Loopback-only Phase 16 service. Run with python -m server.phase16."""
 import asyncio
 import logging
-import os
 from contextlib import ExitStack, asynccontextmanager
 from logging.handlers import RotatingFileHandler
 
@@ -14,6 +13,7 @@ from .engine import now_ms
 from .horizon_clock import audit
 from .horizon_plans import Arena
 from .horizon_report import review, snapshot
+from .horizon_review import checkpoints, monitor_models, retrain
 from .horizon_scan import refresh
 from .horizons import ROOT
 from .market_data.binance import run_binance
@@ -56,6 +56,9 @@ def create_app(root=ROOT, live=True):
                     ("scan",3,lambda:refresh(root,arena.scan)),
                     ("review",15,lambda:review(root,now_ms())),
                     ("history",60,lambda:audit(root)),
+                    ("checks",60,lambda:checkpoints(root)),
+                    ("models",20,lambda:monitor_models(root,arena.scan)),
+                    ("training",300,lambda:retrain(root,arena.scan)),
                 ]
                 tasks = [asyncio.create_task(repeat(arena,state,*job)) for job in jobs]
                 tasks.append(asyncio.create_task(run_binance(arena.source)))

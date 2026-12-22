@@ -7,7 +7,7 @@ import numpy as np
 from .engine import now_ms
 from .horizon_history import archive, frame, request, sync
 from .horizon_models import features
-from .horizons import DAY, STYLES, SYMBOLS
+from .horizons import STYLES, SYMBOLS
 
 
 def analyze(bars, btc, style):

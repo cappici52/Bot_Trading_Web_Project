@@ -195,7 +195,11 @@ def train(root=ROOT):
             prev,n = db.execute("SELECT max(end),count(*) FROM attempts WHERE role=?",(role,)).fetchone()
             if prev and end-prev < 1000*style.step:
                 continue
-            frames = [frame(db,s,style,end) for s in SYMBOLS]
+            try:
+                frames = [frame(db,s,style,end) for s in SYMBOLS]
+            except ValueError:
+                # A historical gap may be filling while the live scanner catches up.
+                continue
             with db:
                 db.execute("INSERT INTO attempts VALUES(?,?)",(role,end))
             report,artifact = fit(frames,style,root,(n+1)*9)

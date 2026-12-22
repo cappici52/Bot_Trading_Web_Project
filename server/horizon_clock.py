@@ -1,6 +1,7 @@
 """Retrospective timing and gap diagnostics. Never route prices to the simulator."""
 from contextlib import closing
 
+import json
 import httpx
 import numpy as np
 import pandas as pd
@@ -8,11 +9,54 @@ import pandas as pd
 from .allocation_forward import daily_trend, WEIGHTS
 from .engine import now_ms
 from .horizon_history import archive, frame, request, sync
+from .horizon_models import features
 from .horizons import DAY, MINUTE, STYLES, SYMBOLS
 from .paper.ledger import amount
 from .strategy_forward import open_readonly
 
 HOUR = 60*MINUTE
+
+
+def opportunities(db,start,end):
+    """Count possible closed-bar BUY setups. Missing depth and execution are never replayed."""
+    signals = {}
+    for role,style in reversed(list(STYLES.items())):
+        step = style.step
+        first = start//step*step
+        last = (end-1)//step*step
+        count = 90 if role=="F" else 240
+        count += (last-first)//step
+        if count>20000:
+            continue
+        try:
+            bars = [frame(db,s,style,last,count) for s in SYMBOLS]
+        except ValueError:
+            continue
+        inputs = [features(b,bars[0],style) for b in bars]
+        for f in inputs:
+            f.index = f.index+step
+        signals[role] = inputs
+    result = {}
+    for role in "ABCDE":
+        relevant = [k for k in STYLES if k>=role]
+        if any(k not in signals for k in relevant):
+            continue
+        total = 0
+        valid = True
+        for i,f in enumerate(signals[role]):
+            f = f.loc[start:end-1]
+            if f.empty:
+                continue
+            trends = pd.concat([signals[k][i].ema.reindex(f.index,method="ffill") for k in relevant],axis=1)
+            if f.isna().any().any() or trends.isna().any().any():
+                valid = False
+                break
+            votes = (trends>0).sum(axis=1)>=len(relevant)/2
+            other = (f.rsi>=.45).astype(int)+(f.r3>0).astype(int)+(f.volume>=.8).astype(int)+votes.astype(int)
+            total += int(((f.trend>0)&(f.ema>0)&(f.rsi<=.75)&(other>=3)).sum())
+        if valid:
+            result[role] = total
+    return result
 
 
 def timing(hourly):
@@ -85,6 +129,15 @@ def audit(root):
                 if len(rows)==count:
                     changes[s] = rows[-1][2]-rows[0][1]
                     moves[s] = 100*changes[s]/rows[0][1]
-            result["gaps"].append(dict(start=start,end=end,moves=moves,
+            db.execute("CREATE TABLE IF NOT EXISTS missed(start INTEGER,end INTEGER,report TEXT,PRIMARY KEY(start,end))")
+            row = db.execute("SELECT report FROM missed WHERE start=? AND end=?",(start,end)).fetchone()
+            if row:
+                possible = json.loads(row[0])
+            else:
+                possible = opportunities(db,start,end)
+                if len(possible)==5:
+                    with db:
+                        db.execute("INSERT OR IGNORE INTO missed VALUES(?,?,?)",(start,end,json.dumps(possible)))
+            result["gaps"].append(dict(start=start,end=end,moves=moves,possible=possible,
                 impact=exposure(root,start,changes) if len(changes)==3 else None))
     return result

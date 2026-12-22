@@ -12,8 +12,12 @@ type Plan={symbol:string;action:string;reason:string;score:N;bid:number;ask:numb
   targets?:number[];stop?:number;trail?:number;risk?:number;rr?:number;expires:number;deadline:N;
   context:Record<string,boolean>;support?:number;resistance?:number;rsi?:number;depth?:N}
 type Row={role:string;net:N;cash:number;rank:N;equity:N;held:number;blocked:boolean;stats?:Stats;plans:Plan[]}
-type Gap={start:number;end:number;moves:Record<string,number>;impact:Record<string,number>|null}
+type Gap={start:number;end:number;moves:Record<string,number>;impact:Record<string,number>|null;possible:Record<string,number>}
+type Model={version:number;training:number;trials:number;family:string;device:string;qualified:boolean;cutoff:number;
+  test:{count:number;mean:N;stress:N;brier:number;ci:number[]|null};drift:N;observations:number;brier:N;expires:number;estimates:Record<string,number>;
+  validation:{family:string;cutoff:number;count:number;mean:N}[]}
 type Report={started:N;at:number;coverage:N;fresh:boolean;halted:boolean;workers:Record<string,boolean>;rows:Row[];
+  models:Record<string,Model[]>;checks:Record<string,Record<string,Stats&{at:number;net:number}>>;
   history?:{timing?:{days:number;morning:number;noon:number;difference:number};gaps:Gap[]}}
 const symbols=['BTCUSDT','ETHUSDT','SOLUSDT']
 
@@ -62,6 +66,8 @@ export default function Horizons(){
   const pct=(v?:N)=>v==null?'—':format(v,2)+'%'
   const color=(v?:N)=>v==null||v===0?'':v>0?'h-up':'h-down'
   const clock=data?.history?.timing
+  const models=data?.models[role]??[]
+  const checks=data?.checks[role]??{}
   const metric=(k:string,v:string)=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>
   return <main className="workspace hz mx-auto">
     <header className="desk-row">
@@ -102,6 +108,7 @@ export default function Horizons(){
           <span className="hint ms-auto">{tr('คะแนน','Score')} {p?.score??'—'}</span></div>
           {!p?<p className="hint">{tr('รอข้อมูลครบและราคาสด','Waiting for complete data and live quotes')}</p>:<>
           <p>{reasons[p.reason]??p.reason}</p>
+          {models[0]?.qualified&&models[0].expires>now&&models[0].estimates[s]!=null&&<p>{tr('โอกาสผลบวกจากแบบจำลองวิจัย','Research probability of positive outcome')} {pct(100*models[0].estimates[s])}</p>}
           <dl className="hz-list">{metric('Bid / Ask',format(p.bid)+' / '+format(p.ask))}
             {metric(tr('ราคาเข้า','Entry'),format(p.entry))}{metric(tr('จำนวน','Quantity'),format(p.quantity,6))}
             {metric('SL / Trail',format(p.stop)+' / '+format(p.trail))}{metric('Risk USDT / R:R',format(p.risk)+' / '+(p.rr?'1:'+format(p.rr,0):'—'))}
@@ -114,12 +121,38 @@ export default function Horizons(){
         </article>})}</div>
       <p className="hint mt-2">{tr('คะแนนเป็นการนับเงื่อนไขทางเทคนิค ไม่ใช่โอกาสชนะ ระบบใช้ TP2 ส่วน TP1 และ TP3 ใช้เทียบระยะ ความเสี่ยงก่อนต้นทุนและช่องว่างราคา','Score counts technical conditions. TP2 is the exit, TP1 and TP3 are references. Risk excludes costs and gaps.')}</p>
     </section>
+    <section className="panel panel-pad"><h2>{tr('ผลประเมินสะสม','Cumulative milestones')} · {role}</h2>
+      <div className="flex flex-wrap gap-2 my-3">{['D7','D14','D30','D60','D90','T30','T50','T100','T200'].map(k=>
+        <span className={checks[k]?'tag h-up':'tag'} key={k}>{k} {checks[k]?'✓':'…'}</span>)}</div>
+      <p className="hint">{tr('D นับวันนับจากเริ่มทดลอง · T นับรอบที่ขายหมด · แสดงช่วงเชื่อมั่นเมื่อปิดอย่างน้อย 30 รอบ','D counts elapsed days · T counts full exits · Intervals start at 30 closed rounds')}</p>
+      {Object.entries(checks).map(([k,v])=><p key={k}>{k} · {timestamp(v.at)} · {format(v.net)} USDT · DD {pct(v.dd)} · {v.count} {tr('รอบ','rounds')} · {pct(v.win)}</p>)}
+      <div className="hz-list">{Object.entries(stats?.regimes??{}).map(([k,v])=><span key={k}>{k} · {v.wins}/{v.closed} · {format(v.net)} USDT</span>)}</div>
+      <p>{tr('รายการขายขาดทุนตามสาเหตุ','Losing fills by exit reason')} · {Object.entries(stats?.losses??{}).map(([k,n])=>(reasons[k]??t(k))+' × '+n).join(' · ')||'—'}</p>
+    </section>
+    {role!=='F'&&<section className="panel panel-pad"><h2>{tr('ห้องทดลองโมเดล','Model research')} · {role}</h2>
+      <p className="hint">{tr('พอร์ตใช้กฎเทคนิค โมเดลทำนายแยกก่อนรู้ผล ไม่มีการเปลี่ยนกลยุทธ์อัตโนมัติ','Portfolios follow technical rules. Forecasts are recorded separately with no automatic promotion.')}</p>
+      {!models.length&&<p>{tr('รอข้อมูลฝึกโมเดล','Awaiting training data')}</p>}
+      {models.map(m=><article className="mt-4" key={m.version}>
+        <strong>v{m.version} · {m.family} · {m.device.toUpperCase()} · {m.training} {tr('ตัวอย่างฝึก','training samples')}</strong>
+        <span className={m.qualified?'h-up':'gold'}> · {m.qualified?tr('ผ่านรอบวิจัย','Research qualified'):tr('ยังไม่ผ่านเกณฑ์','Not qualified')}</span>
+        <dl className="hz-list">
+          {metric(tr('จำนวนครั้งที่ลอง','Trials'),String(m.trials))}{metric(tr('เกณฑ์','Threshold'),pct(m.cutoff*100))}
+          {metric(tr('รอบทดสอบ','Test trades'),String(m.test.count))}{metric(tr('เฉลี่ยสุทธิต่อรอบ','Mean net per trade'),pct(m.test.mean))}
+          {metric(tr('เพิ่มต้นทุน','Stress'),pct(m.test.stress))}{metric('95% CI',m.test.ci?.map(pct).join(' … ')??'—')}
+          {metric('Brier · Test',format(m.test.brier,3))}{metric(tr('ผลที่รู้แล้ว','Mature forecasts'),String(m.observations))}
+          {metric('Brier · Forward',format(m.brier,3))}{metric(tr('การเปลี่ยนของข้อมูล · σ','Feature drift · σ'),format(m.drift,2))}
+        </dl>
+        {(m.drift??0)>1&&<p className="gold">{tr('ค่าเฉลี่ยตัวแปรเปลี่ยนเกิน 1 ส่วนเบี่ยงเบนมาตรฐาน','Feature mean shifted by over one standard deviation')}</p>}
+        <details><summary>{tr('เทียบโมเดลในชุดตรวจสอบ','Validation results')}</summary>
+          {m.validation.map(c=><p key={c.family+c.cutoff}>{c.family} · {pct(c.cutoff*100)} · {c.count} {tr('รอบ','trades')} · {pct(c.mean)}</p>)}</details>
+      </article>)}
+    </section>}
     <section className="panel panel-pad"><h2>{tr('วิเคราะห์ย้อนหลังเท่านั้น · เวลาไทย','Historical analysis only · Bangkok')}</h2>
       <dl className="hz-list">{metric(tr('วันเปรียบเทียบ','Matched days'),String(clock?.days??'—'))}{metric('08:00',pct(clock?.morning))}
         {metric('12:00',pct(clock?.noon))}{metric(tr('ผลต่างเป็นจุดเปอร์เซ็นต์','Difference in pp'),format(clock?.difference))}</dl>
       <p className="hint">{tr('เทียบกฎจัดสรรตามแนวโน้ม BTC ที่ราคาเปิดรายชั่วโมงหลังหักต้นทุน แยกจากผลสดและการทดลอง 90 วัน','BTC allocation replay at hourly opens after costs. Separate from the live portfolios and 90-day study.')}</p>
       <details><summary>{tr('ช่วงขาดและผลกระทบต่อสถานะเดิม','Gaps and estimated impact on held positions')} ({data?.history?.gaps.length??'—'})</summary>
-        {data?.history?.gaps.map(g=><p key={g.start}>{timestamp(g.start)} – {timestamp(g.end)} · {symbols.map(s=>s+' '+pct(g.moves[s])).join(' · ')} · {role} {format(g.impact?.[role])} USDT</p>)}</details>
+        {data?.history?.gaps.map(g=><p key={g.start}>{timestamp(g.start)} – {timestamp(g.end)} · {symbols.map(s=>s+' '+pct(g.moves[s])).join(' · ')} · {role} {format(g.impact?.[role])} USDT · {tr('จังหวะซื้อโดยประมาณก่อนตรวจสมุดคำสั่ง','Potential buys before depth checks')} {g.possible[role]??'—'}</p>)}</details>
     </section>
     <a href="http://127.0.0.1:8778/#phase15">← {t('Phase 15 · 90 days')}</a>
   </main>
