@@ -59,6 +59,7 @@ export default function MetaStudy(){
   const qualified=Object.values(data?.reports??{}).filter(v=>v.qualified).length
   return <main className="workspace hz meta mx-auto">
     <header className="desk-row"><FlaskConical size={24} className="h-up"/><strong>PAPER DESK</strong><span className="tag">RESEARCH · 17</span>
+      <a href="http://127.0.0.1:8783/">{t('Phase 20 · Trading costs')} ↗</a>
       <a href="http://127.0.0.1:8782/">{t('Phase 19 · Trade diagnostics')} ↗</a>
       <a href="http://127.0.0.1:8781/">{t('Phase 18 · Strategy lab')} ↗</a>
       <a href="http://127.0.0.1:8779/">{t('Phase 16 · Six portfolios')} ↗</a>
