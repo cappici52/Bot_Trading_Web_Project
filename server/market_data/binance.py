@@ -207,6 +207,9 @@ class BinanceSession:
             if quote:
                 self.engine.depth[symbol] = self.books[symbol].depth(quote)
                 self.engine.on_quote(quote)
+                observer = getattr(self.engine, "observe_book", None)
+                if observer:
+                    observer(self.books[symbol], quote)
         if event["e"] == "kline" and event["k"]["x"] is True:
             entry = event["k"]
             timeframe = entry["i"]
