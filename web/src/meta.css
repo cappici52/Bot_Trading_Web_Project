@@ -1,0 +1,17 @@
+.meta-total { color:var(--muted); display:flex; align-items:center; gap:12px }
+.meta-total strong { font-size:26px; color:var(--text) }
+.meta-nav { display:flex; gap:6px; flex-wrap:wrap }
+.meta-nav button { border:1px solid var(--line); border-radius:7px; padding:7px 13px; color:var(--muted) }
+.meta-nav button[aria-pressed=true] { background:#17382e; border-color:#367f68; color:var(--mint) }
+.meta-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+.meta-check { display:grid; gap:12px; margin-top:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)) }
+.meta-check p { display:flex; align-items:center; gap:9px; border-top:1px solid var(--line); padding-top:10px }
+.meta-check svg { flex-shrink:0 }
+.meta-groups { max-height:255px; overflow-y:auto }
+.meta-groups div { display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px; padding:9px 0; border-bottom:1px solid var(--line) }
+.meta-groups b { text-align:right }
+.meta .panel-pad h2 { margin-bottom:10px }
+.meta .hz-list { gap:17px 30px }
+.meta tbody tr { cursor:default }
+.meta>section:first-of-type tbody tr { cursor:pointer }
+@media(max-width:860px){.meta-pair{grid-template-columns:minmax(0,1fr)}}

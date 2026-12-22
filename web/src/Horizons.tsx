@@ -73,6 +73,7 @@ export default function Horizons(){
     <header className="desk-row">
       <Activity size={23} className="h-up"/><strong>PAPER DESK</strong>
       <span className="tag">{tr('เงินจำลองเท่านั้น','Paper only')} · Binance Spot</span>
+      <a href="http://127.0.0.1:8780/">{t('Phase 17 · Model research')} ↗</a>
       <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button>
       <button className={data?.halted?'h-up':'h-down'} disabled={!data||busy} onClick={control}><CircleStop size={16}/>
         {data?.halted?tr('เริ่มอีกครั้ง','Resume'):tr('หยุดฉุกเฉิน','Emergency stop')} · 16</button>
