@@ -33,3 +33,14 @@ def test_history_and_sparse_evidence_fail_closed():
     y = np.ones((100,3))
     assert not score(y,y,.5,STYLES["A"],9)["passed"]
     assert not score(y,y,.5,STYLES["E"],9)["passed"]
+
+def test_no_unclosed_higher_trend_or_stale_signal():
+    from server.horizon_scan import signal
+    at = 20000*86400000
+    row = dict(ema=.01,trend=.02,rsi=65,momentum=.01,volume=2,support=1,resistance=2,atr=.01)
+    scan = {r:dict(end=at,rows={"BTCUSDT":row}) for r in STYLES}
+    assert signal(scan,"A","BTCUSDT",at)["action"]=="BUY"
+    assert signal(scan,"A","BTCUSDT",at,{"imbalance":-1})["action"]=="HOLD"
+    assert signal(scan,"A","BTCUSDT",at+60000) is None
+    scan["F"]["end"] += 86400000
+    assert signal(scan,"D","BTCUSDT",at) is None
