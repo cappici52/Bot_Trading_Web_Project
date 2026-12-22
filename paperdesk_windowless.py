@@ -19,6 +19,7 @@ def launch(task):
     module, args = {
         "phase15": ("server.phase15_start", []),
         "phase16": ("server.phase16", []),
+        "phase17": ("server.phase17", []),
         "shadow": ("server.forward_watch", ["watch"]),
     }[task]
     sys.argv = [module, *args]

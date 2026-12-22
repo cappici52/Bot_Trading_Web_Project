@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('phase15','phase16','shadow')][string]$Task,
+    [Parameter(Mandatory)][ValidateSet('phase15','phase16','phase17','shadow')][string]$Task,
     [ValidateSet('Install','Uninstall','Status')][string]$Action = 'Install'
 )
 $ErrorActionPreference = 'Stop'
@@ -11,6 +11,9 @@ if ($Task -eq 'phase15') {
 } elseif ($Task -eq 'phase16') {
     $name = 'Paper Desk Phase 16'
     $oldArgs = '-m server.phase16'
+} elseif ($Task -eq 'phase17') {
+    $name = 'Paper Desk Phase 17'
+    $oldArgs = '-m server.phase17'
 } else {
     $name = 'Paper Desk Shadow'
     $oldArgs = '-m server.forward_watch watch'
@@ -50,7 +53,7 @@ if ($Action -eq 'Status') {
             }
         }
     }
-    if ($Task -eq 'phase16' -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'web\dist\index.html'))) {
+    if ($Task -in @('phase16','phase17') -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'web\dist\index.html'))) {
         throw 'Build the web app first.'
     }
     $shortcut.TargetPath = $python

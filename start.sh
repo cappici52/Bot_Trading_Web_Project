@@ -19,6 +19,10 @@ fi
   npm run build
 )
 
+if [ "${1:-}" = "--phase17" ]; then
+  printf 'Open http://127.0.0.1:8780/ in your browser.\n'
+  exec .venv/bin/python -m server.phase17
+fi
 if [ "${1:-}" = "--phase16" ]; then
   .venv/bin/python -c 'import lightgbm, sklearn' || .venv/bin/python -m pip install -r requirements-experiment.txt -c requirements.lock
   printf 'Open http://127.0.0.1:8779/ in your browser.\n'
