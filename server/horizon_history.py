@@ -14,6 +14,16 @@ from .market_data.binance import REST, retry_delay
 COUNT = 6000
 
 
+def widths(style):
+    # Include the purged tail and retain at least 19 disjoint time samples.
+    target = 20*(style.bars+1)
+    return max(800,target), max(1000,target)
+
+
+def sample_count(style):
+    return 4200+sum(widths(style))
+
+
 def archive(root):
     root.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(root/"history.sqlite3",timeout=10)
@@ -89,8 +99,8 @@ def download(root=ROOT):
         at = min(now_ms(),int(request(db,client,"time")["serverTime"]))
         for role,style in STYLES.items():
             if role!="F":
-                sync(db,client,style,at//style.step*style.step)
-                print(role,style.interval,COUNT,"per asset",flush=True)
+                sync(db,client,style,at//style.step*style.step,sample_count(style))
+                print(role,style.interval,sample_count(style),"per asset",flush=True)
 
 
 if __name__=="__main__":

@@ -21,6 +21,10 @@ def test_barrier_next_open_and_future_shift():
     for role in "ABCDE":
         style = STYLES[role]
         windows = splits(style)
+        from server.horizon_history import sample_count, widths
+        assert sample_count(style)-windows[-1][0]==widths(style)[1]
+        for a,b in windows[-2:]:
+            assert len(range(a,b,style.bars+1))>=19
         for (_,end),(start,_) in zip(windows,windows[1:]):
             assert end-1+style.bars+1<start
 

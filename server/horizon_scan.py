@@ -5,7 +5,7 @@ import httpx
 import numpy as np
 
 from .engine import now_ms
-from .horizon_history import archive, frame, request, sync
+from .horizon_history import archive, frame, request, sync, sample_count
 from .horizon_models import features
 from .horizons import STYLES, SYMBOLS
 
@@ -32,7 +32,7 @@ def refresh(root, previous, at=None):
         for role in reversed(work):
             style = STYLES[role]
             end = venue//style.step*style.step
-            count = 120 if role=="F" else 6000
+            count = 120 if role=="F" else sample_count(style)
             sync(db,client,style,end,count)
             bars = [frame(db,s,style,end,count) for s in SYMBOLS]
             current[role] = dict(end=end,rows={s:analyze(b,bars[0],style) for s,b in zip(SYMBOLS,bars)})

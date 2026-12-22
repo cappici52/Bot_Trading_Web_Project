@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from .engine import now_ms
-from .horizon_history import COUNT, archive, frame
+from .horizon_history import archive, frame, widths, sample_count
 from .horizons import ROOT, STYLES, SYMBOLS
 from .runtime import execution_lock
 from .walkforward import protective_exit
@@ -57,7 +57,7 @@ def labels(bars, style):
 
 def splits(style):
     # Last observation's outcome must finish strictly before the next split.
-    cuts = [0,3000,3600,4200,5000,COUNT]
+    cuts = [0,3000,3600,4200,4200+widths(style)[0],sample_count(style)]
     return [(a,b-style.bars-1) for a,b in zip(cuts,cuts[1:])]
 
 
@@ -193,17 +193,17 @@ def train(root=ROOT):
                 continue
             end = min(last)+style.step
             prev,n = db.execute("SELECT max(end),count(*) FROM attempts WHERE role=?",(role,)).fetchone()
-            if prev and end-prev < 1000*style.step:
+            if prev and end-prev < widths(style)[1]*style.step:
                 continue
             try:
-                frames = [frame(db,s,style,end) for s in SYMBOLS]
+                frames = [frame(db,s,style,end,sample_count(style)) for s in SYMBOLS]
             except ValueError:
                 # A historical gap may be filling while the live scanner catches up.
                 continue
             with db:
                 db.execute("INSERT INTO attempts VALUES(?,?)",(role,end))
             report,artifact = fit(frames,style,root,(n+1)*9)
-            report.update(end=end,version=n+1,created=now_ms())
+            report.update(end=end,version=n+1,created=now_ms(),widths=widths(style))
             folder = root/role
             folder.mkdir(exist_ok=True)
             publish(folder/f"{end}.json",dict(report=report,model=artifact))
