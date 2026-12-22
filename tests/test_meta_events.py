@@ -21,3 +21,14 @@ def test_next_open_gap_cost_and_barrier_priority():
     assert run().iloc[0].net==trade.net
     bars.drop(index=bars.index[4],inplace=True)
     assert run().empty
+
+
+def test_partial_targets_and_zones_pay_costs():
+    s=STYLES["A"]
+    bars=pd.DataFrame(dict(open=100.,high=104.,low=100.,close=101.),index=np.arange(30)*s.step)
+    def case(policy):
+        return replay(bars,s,np.zeros(30,bool),[1],np.full(30,.01),policy,
+                      np.tile([99.,101.],(30,1))).iloc[0]
+    scale,fixed,zones = case("scale"),case("fixed"),case("zones")
+    assert scale.reason==fixed.reason==zones.reason=="target"
+    assert np.isclose(scale.net,fixed.net) and scale.net>zones.net>zones.stress
