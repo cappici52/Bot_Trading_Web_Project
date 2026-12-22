@@ -1,0 +1,20 @@
+.hz { max-width: 1560px; font-size: 14px }
+.hz header { border-bottom: 1px solid var(--line); padding-bottom: 16px }
+.hz header button { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 7px }
+.hz .desk-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 12px 0 }
+.hz .panel > .desk-row { padding-inline: 16px }
+.hz table { width: 100%; white-space: nowrap }
+.hz tbody tr { cursor: pointer }
+.hz tr.h-selected, .hz tbody tr:hover { background: #1b3530 }
+.hz .h-selected button,.hz .h-up { color: var(--mint) }
+.hz .h-down { color: var(--red) }
+.hz-grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)) }
+.hz .hz-grid .desk-row { padding:0 0 12px }
+.hz-list { display:flex; flex-wrap:wrap; gap:14px 24px; margin:16px 0 }
+.hz-list dt { font-size:12px; color:var(--muted) }
+.hz-list dd { font-weight:600; margin:3px 0 }
+.hz summary { cursor:pointer; margin-top:12px; color:var(--mint) }
+.hz .panel-pad { padding:18px }
+.hz .table-scroll { overflow-x:auto }
+.hz section { min-width:0 }
+@media(max-width:600px){.hz .workspace-header{align-items:start}.hz .text-right{text-align:left}.hz .desk-row{gap:9px}}

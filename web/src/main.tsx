@@ -21,6 +21,7 @@ const AllocationForward = lazy(() => import('./AllocationForward').then(m=>({def
 const LossAudit = lazy(() => import('./LossAudit').then(m=>({default:m.LossAudit})))
 const MacroDesk = lazy(() => import('./MacroDesk').then(m=>({default:m.MacroDesk})))
 const SettingsPage = lazy(() => import('./Settings').then(m=>({default:m.SettingsPage})))
+const Horizons = lazy(() => import('./Horizons'))
 const tabs = [
   { label: 'Live Desk', Icon: ChartNoAxesCombined, description: 'Closed bars only' },
   { label: 'Markets', Icon: CandlestickChart, description: 'Live market data, signals and simulated execution' },
@@ -185,6 +186,7 @@ function App() {
           <button className={simulationPage==='results'?'selected':''} onClick={()=>setSimulationPage('results')}>{t('Simulation & analytics')}</button>
           <button className={simulationPage==='league'?'selected':''} onClick={()=>setSimulationPage('league')}>{t('Strategy leaderboard')}</button>
           <button className={simulationPage==='forward'?'selected':''} onClick={()=>setSimulationPage('forward')}>{t('Phase 15 · 90 days')}</button>
+          <a className="px-3 py-2" href="http://127.0.0.1:8779/" target="_blank" rel="noreferrer">{t('Phase 16 · Six portfolios')} ↗</a>
           <button className={simulationPage==='audit'?'selected':''} onClick={()=>setSimulationPage('audit')}>{t('Loss analysis')}</button>
           <button className={simulationPage==='accuracy'?'selected':''} onClick={()=>setSimulationPage('accuracy')}>{t('Accuracy')}</button>
           <button className={orders?'selected':''} onClick={()=>setSimulationPage('orders')}>{t('Paper bot')}</button>
@@ -291,4 +293,6 @@ function App() {
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<LocaleProvider><App /></LocaleProvider>)
+createRoot(document.getElementById('root')!).render(<LocaleProvider>
+  {location.port==='8779'?<Suspense fallback={<p>…</p>}><Horizons/></Suspense>:<App />}
+</LocaleProvider>)
