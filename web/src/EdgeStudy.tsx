@@ -72,6 +72,7 @@ export default function EdgeStudy(){
   const trades=tr('เทรด','Trades'),net=tr('สุทธิ','Net'),stress=tr('เพิ่มต้นทุน','Stress'),mean=tr('สุทธิ/เทรด','Net/trade')
   return <main className="workspace hz meta mx-auto">
     <header className="desk-row"><FlaskConical className="h-up"/><strong>PAPER DESK</strong><span className="tag">RESEARCH · 18</span>
+      <a href="http://127.0.0.1:8782/">{t('Phase 19 · Trade diagnostics')} ↗</a>
       <a href="http://127.0.0.1:8780/">{t('Phase 17 · Model research')} ↗</a>
       <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
     <div className="workspace-header flex-wrap"><div><h1>{t('Phase 18 · Strategy lab')}</h1>
