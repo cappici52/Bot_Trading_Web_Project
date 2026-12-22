@@ -1,7 +1,8 @@
-param([switch]$Setup, [switch]$Phase15)
+param([switch]$Setup, [switch]$Phase15, [switch]$Phase16)
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+if ($Phase15 -and $Phase16) { throw 'Choose one study per launcher.' }
 
 function Invoke-Step {
     param([string]$Program, [string[]]$Arguments)
@@ -26,6 +27,9 @@ if ($Setup -or !(Test-Path -LiteralPath '.venv/paper-desk-installed')) {
     New-Item -ItemType File -Force -Path '.venv/paper-desk-installed' | Out-Null
 }
 
+if ($Phase16 -and ($Setup -or !(Test-Path '.venv/Lib/site-packages/lightgbm'))) {
+    Invoke-Step $python @('-m','pip','install','-r','requirements-experiment.txt','-c','requirements.lock')
+}
 Push-Location -LiteralPath 'web'
 try {
     if ($Setup -or !(Test-Path -LiteralPath 'node_modules/.package-lock.json')) {
@@ -36,6 +40,11 @@ try {
     Pop-Location
 }
 
+if ($Phase16) {
+    Write-Host 'Open http://127.0.0.1:8779/ in your browser.'
+    Invoke-Step $python @('-m','server.phase16')
+    return
+}
 $port = '8765'
 $originalDb = $env:PAPER_DB
 try {

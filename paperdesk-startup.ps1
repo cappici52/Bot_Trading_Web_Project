@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('phase15','shadow')][string]$Task,
+    [Parameter(Mandatory)][ValidateSet('phase15','phase16','shadow')][string]$Task,
     [ValidateSet('Install','Uninstall','Status')][string]$Action = 'Install'
 )
 $ErrorActionPreference = 'Stop'
@@ -8,6 +8,9 @@ $launcher = Join-Path $PSScriptRoot 'paperdesk_windowless.py'
 if ($Task -eq 'phase15') {
     $name = 'Paper Desk Phase 15'
     $oldArgs = '-m server.phase15_start'
+} elseif ($Task -eq 'phase16') {
+    $name = 'Paper Desk Phase 16'
+    $oldArgs = '-m server.phase16'
 } else {
     $name = 'Paper Desk Shadow'
     $oldArgs = '-m server.forward_watch watch'
@@ -46,6 +49,9 @@ if ($Action -eq 'Status') {
                 throw 'Run start.ps1 -Phase15 first.'
             }
         }
+    }
+    if ($Task -eq 'phase16' -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'web\dist\index.html'))) {
+        throw 'Build the web app first.'
     }
     $shortcut.TargetPath = $python
     $shortcut.Arguments = $arguments

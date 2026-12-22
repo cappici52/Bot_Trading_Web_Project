@@ -18,6 +18,7 @@ def launch(task):
     site.addsitedir(str(packages))
     module, args = {
         "phase15": ("server.phase15_start", []),
+        "phase16": ("server.phase16", []),
         "shadow": ("server.forward_watch", ["watch"]),
     }[task]
     sys.argv = [module, *args]

@@ -22,12 +22,14 @@ from pathlib import Path
 def verify():
     assert not ctypes.windll.kernel32.GetConsoleWindow()
     import server.phase15_start
+    import server.phase16
     import server.strategy_forward
     import server.gap_recovery
 
 def check(module, **options):
     assert options["run_name"] == "__main__"
     assert sys.argv == {"server.forward_watch": ["server.forward_watch", "watch"],
+                        "server.phase16": ["server.phase16"],
                         "server.phase15_start": ["server.phase15_start"]}[module]
     verify()
     if module == "server.forward_watch":
@@ -43,6 +45,7 @@ if __name__ == "__main__":
         import paperdesk_windowless as launcher
         launcher.runpy.run_module = check
         launcher.launch("phase15")
+        launcher.launch("phase16")
         launcher.launch("shadow")
         result.write_text("ok")
     except Exception:

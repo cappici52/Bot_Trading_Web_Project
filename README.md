@@ -343,3 +343,30 @@ The backend reads the ledgers without changing the trial. It refreshes a separat
 Coverage is descriptive. Developing requires 30 rounds, 10 distinct exit dates, 14 observed decisions and two regimes. Broader requires 50 rounds, 20 exit dates, 30 decisions, all three regimes and no recorded interruptions. Daily checks flag gaps, losses, lagging passive returns, drawdown of at least 10% and weak expectancy. These checks never promote or change a strategy.
 
 Parallel research compares the recorded targets with holding cash when the absolute EMA10/EMA30 ratio deviation from one is below 1%. It replays only complete 4h bars starting after the recorded decision, with modeled transaction costs and open positions marked at close. Results remain unavailable for incomplete history or stale decisions. These isolated estimates generate no orders and never enter the live comparison.
+
+## Phase 16 · Six portfolios
+
+Open [the local dashboard](http://127.0.0.1:8779/) from Simulation or directly. Start a separate process with `.\start.ps1 -Phase16` on Windows or `sh start.sh --phase16` on macOS/Linux. These launchers install the free research dependencies on first use. LightGBM on macOS may require the free OpenMP runtime. Windows users can run `.\phase16-startup.ps1 Install` after setup to launch without a console at sign-in. Use `Status` or `Uninstall` in place of `Install` to inspect or remove the shortcut. A running process continues after uninstall. Keep the whole ignored `data/phase16/` directory, including model versions, study accounts and the trial ledger. Startup diagnostics are in `data/phase16/service.log` and `data/windowless-startup.log`.
+
+This process owns port 8779, its Binance Spot feed and its databases. Phase 15 remains on 8778. The emergency stop on 8779 freezes Phase 16 only, including protective exits. It persists until Resume. The six long-only accounts each start with 10,000 simulated USDT. BTC, ETH and SOL require eligible, timestamped live quotes. A missing quote suppresses ranking and new plans. An open position can lose more than its planned risk while offline.
+
+| Portfolio | Closed charts | Time exit | Initial stop and trail |
+|---|---|---|---|
+| A Scalping | 1m / 5m | 15 min | 0.45% |
+| B Day trading | 5m / 15m | 1 h | 0.7% |
+| C Intraday | 15m / 1h | 8 h | 1.2% |
+| D Swing | 1h / 4h | 72 h | 2% |
+| E Position | 4h / 1D | 21 days | 4% |
+| F Buy and hold | 1D | None | No individual exits |
+
+A–E check the most recent closed boundary on startup and once per new bar. A score counts six conditions covering trend, EMA position, momentum, RSI, volume and broader direction. Negative fresh depth imbalance vetoes A/B entries when available. An entry needs at least five conditions, a positive higher trend, price above EMA20 and RSI at most 75. SELL closes holdings only. Positions can exit early. TP2 at 2R is executable in the simulator. TP1 and TP3 are references. The initial risk amount excludes fees and gaps. Entries use the existing risk engine, 15% allocation cap per asset, 0.75% risk budget, 10 bps fee, 3 bps slippage, actual quoted spread and 250 ms latency. Price levels are displayed for orders or positions. HOLD while flat has no entry price.
+
+Ranking uses marked net profit. PF divides realized gains by absolute losses and stays blank without losses. Drawdown uses minute marks. Sharpe uses consecutive observed UTC day-end marks, zero risk-free rate and annualization by √365 after seven returns. Confidence intervals use a block bootstrap after 30 full exits. Checkpoints freeze at the first available mark after 7/14/30/60/90 days or 30/50/100/200 full exits. Minute coverage counts recorded slots. A long gap can bias all metrics.
+
+The history panel compares 08:00 and noon Bangkok on matched days using the same previous 120 daily BTC closes and the Phase 12 target weights. Rebalance on weight changes using hourly opens and modeled costs. This replay cannot reconstruct the order book. On resumption, the service also requests missing closed minute bars, estimates price changes on holdings and counts possible technical buy setups before depth and account checks. Long gaps and insufficient history can leave estimates unavailable. Historical bars never create live paper fills.
+
+### Phase 16 research protocol
+
+A–E train separately on 6,000 closed Binance bars per asset. F is passive. Logistic regression, shallow LightGBM and their calibrated average compete at three thresholds. The first 3,000 timestamps train including train-only scaling. The next 600 stop boosting, 600 calibrate, then validation and reserved test windows choose and evaluate a frozen candidate. The windows are 800/1,000 bars for A�C, 1,460/1,460 for D and 2,540/2,540 for E. Each boundary excludes the holding horizon plus one bar. Labels enter at the next open, use stop-first barriers and trailing protection, and exclude near-zero training examples. These are research outcomes, independent of the rules-based portfolios. The benchmark tries GPU LightGBM only if supported and uses it only if faster.
+
+The worker checks every five minutes for a full test window of new bars before reserving another non-overlapping test window per style. It keeps previous versions and monitors the latest two prospectively with a delayed next-open proxy. Brier is mean squared probability error. Drift is the largest absolute standardized mean shift over up to 100 recent cross-asset observations after 30 boundaries. Research qualification requires positive bootstrap expectancy and a trial-adjusted lower bound against taking every sampled entry, positive expectancy after 20 extra basis points, 30 trades and 15 synchronized non-overlapping time samples. The first pilot windows were too short to qualify D or E. Their results remain descriptive until there is a full, unseen longer test window. No original test is reopened. No automatic model promotion or profit guarantee.
