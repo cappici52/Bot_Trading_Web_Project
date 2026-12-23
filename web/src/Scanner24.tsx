@@ -42,6 +42,7 @@ export default function Scanner24(){
  const methods:Record<string,string>={model:tr('โมเดล','Model'),momentum:tr('แรงส่ง','Momentum'),all:tr('ทุกสัญญาณ','All eligible')}
  return <main className="workspace hz meta mx-auto">
    <header className="desk-row flex-wrap"><Radar className="h-up"/><strong>PAPER DESK</strong><span className="tag">RESEARCH · 24</span>
+   <a href="http://127.0.0.1:8788/">{t('Phase 25 · Strategy tests')} ↗</a>
    <a href="http://127.0.0.1:8786/">Phase 23 ↗</a>
    <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
    <div className="workspace-header flex-wrap"><div><h1>{t('Phase 24 · Market scanner')}</h1>

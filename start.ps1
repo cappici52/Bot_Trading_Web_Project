@@ -1,8 +1,8 @@
-param([switch]$Setup, [switch]$Phase15, [switch]$Phase16, [switch]$Phase17, [switch]$Phase18, [switch]$Phase19, [switch]$Phase20, [switch]$Phase21, [switch]$Phase22, [switch]$Phase23, [switch]$Phase24)
+param([switch]$Setup, [switch]$Phase15, [switch]$Phase16, [switch]$Phase17, [switch]$Phase18, [switch]$Phase19, [switch]$Phase20, [switch]$Phase21, [switch]$Phase22, [switch]$Phase23, [switch]$Phase24, [switch]$Phase25)
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-if (@($Phase15,$Phase16,$Phase17,$Phase18,$Phase19,$Phase20,$Phase21,$Phase22,$Phase23,$Phase24 | Where-Object { $_.IsPresent }).Count -gt 1) { throw 'Choose one study per launcher.' }
+if (@($Phase15,$Phase16,$Phase17,$Phase18,$Phase19,$Phase20,$Phase21,$Phase22,$Phase23,$Phase24,$Phase25 | Where-Object { $_.IsPresent }).Count -gt 1) { throw 'Choose one study per launcher.' }
 
 function Invoke-Step {
     param([string]$Program, [string[]]$Arguments)
@@ -40,6 +40,13 @@ try {
     Pop-Location
 }
 
+if ($Phase25) {
+    & $python -c 'import xgboost,lightgbm,sklearn'
+    if ($LASTEXITCODE -ne 0) { Invoke-Step $python @('-m','pip','install','-r','requirements-phase25.txt','-c','requirements.lock') }
+    Write-Host 'Open http://127.0.0.1:8788/ in your browser.'
+    Invoke-Step $python @('-m','server.phase25')
+    return
+}
 if ($Phase24) {
     Write-Host 'Open http://127.0.0.1:8787/ in your browser.'
     Invoke-Step $python @('-m','server.phase24')
