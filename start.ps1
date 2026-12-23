@@ -1,8 +1,8 @@
-param([switch]$Setup, [switch]$Phase15, [switch]$Phase16, [switch]$Phase17, [switch]$Phase18, [switch]$Phase19, [switch]$Phase20)
+param([switch]$Setup, [switch]$Phase15, [switch]$Phase16, [switch]$Phase17, [switch]$Phase18, [switch]$Phase19, [switch]$Phase20, [switch]$Phase21)
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-if (($Phase20 -and ($Phase15 -or $Phase16 -or $Phase17 -or $Phase18 -or $Phase19)) -or ($Phase19 -and ($Phase15 -or $Phase16 -or $Phase17 -or $Phase18)) -or ($Phase18 -and ($Phase15 -or $Phase16 -or $Phase17)) -or ($Phase15 -and $Phase16) -or ($Phase17 -and ($Phase15 -or $Phase16))) { throw 'Choose one study per launcher.' }
+if (@($Phase15,$Phase16,$Phase17,$Phase18,$Phase19,$Phase20,$Phase21 | Where-Object { $_.IsPresent }).Count -gt 1) { throw 'Choose one study per launcher.' }
 
 function Invoke-Step {
     param([string]$Program, [string[]]$Arguments)
@@ -40,6 +40,11 @@ try {
     Pop-Location
 }
 
+if ($Phase21) {
+    Write-Host 'Open http://127.0.0.1:8784/ in your browser.'
+    Invoke-Step $python @('-m','server.phase21')
+    return
+}
 if ($Phase20) {
     Write-Host 'Open http://127.0.0.1:8783/ in your browser.'
     Invoke-Step $python @('-m','server.phase20')

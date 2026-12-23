@@ -22,6 +22,7 @@ const LossAudit = lazy(() => import('./LossAudit').then(m=>({default:m.LossAudit
 const MacroDesk = lazy(() => import('./MacroDesk').then(m=>({default:m.MacroDesk})))
 const SettingsPage = lazy(() => import('./Settings').then(m=>({default:m.SettingsPage})))
 const Horizons = lazy(() => import('./Horizons'))
+const Strategies21 = lazy(() => import('./Strategies21'))
 const CostLab = lazy(() => import('./CostLab'))
 const Research19 = lazy(() => import('./Research19'))
 const EdgeStudy = lazy(() => import('./EdgeStudy'))
@@ -191,6 +192,7 @@ function App() {
           <button className={simulationPage==='league'?'selected':''} onClick={()=>setSimulationPage('league')}>{t('Strategy leaderboard')}</button>
           <button className={simulationPage==='forward'?'selected':''} onClick={()=>setSimulationPage('forward')}>{t('Phase 15 · 90 days')}</button>
           <a className="px-3 py-2" href="http://127.0.0.1:8779/" target="_blank" rel="noreferrer">{t('Phase 16 · Six portfolios')} ↗</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8784/" target="_blank" rel="noreferrer">{t('Phase 21 · Strategy comparison')} ↗</a>
           <a className="px-3 py-2" href="http://127.0.0.1:8783/" target="_blank" rel="noreferrer">{t('Phase 20 · Trading costs')} ↗</a>
           <a className="px-3 py-2" href="http://127.0.0.1:8782/" target="_blank" rel="noreferrer">{t('Phase 19 · Trade diagnostics')} ↗</a>
           <a className="px-3 py-2" href="http://127.0.0.1:8781/" target="_blank" rel="noreferrer">{t('Phase 18 · Strategy lab')} ↗</a>
@@ -302,5 +304,5 @@ function App() {
 }
 
 createRoot(document.getElementById('root')!).render(<LocaleProvider>
-  <Suspense fallback={<p>…</p>}>{location.port==='8783'?<CostLab/>:location.port==='8782'?<Research19/>:location.port==='8781'?<EdgeStudy/>:location.port==='8780'?<MetaStudy/>:location.port==='8779'?<Horizons/>:<App />}</Suspense>
+  <Suspense fallback={<p>…</p>}>{location.port==='8784'?<Strategies21/>:location.port==='8783'?<CostLab/>:location.port==='8782'?<Research19/>:location.port==='8781'?<EdgeStudy/>:location.port==='8780'?<MetaStudy/>:location.port==='8779'?<Horizons/>:<App />}</Suspense>
 </LocaleProvider>)
