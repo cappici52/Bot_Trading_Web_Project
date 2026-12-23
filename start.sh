@@ -19,6 +19,11 @@ fi
   npm run build
 )
 
+if [ "${1:-}" = "--phase26" ]; then
+  .venv/bin/python -c 'import xgboost,lightgbm,sklearn' || .venv/bin/python -m pip install -r requirements-phase25.txt -c requirements.lock
+  printf 'Open http://127.0.0.1:8789/ in your browser.\n'
+  exec .venv/bin/python -m server.phase26
+fi
 if [ "${1:-}" = "--phase25" ]; then
   .venv/bin/python -c 'import xgboost,lightgbm,sklearn' || .venv/bin/python -m pip install -r requirements-phase25.txt -c requirements.lock
   printf 'Open http://127.0.0.1:8788/ in your browser.\n'
