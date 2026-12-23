@@ -48,6 +48,7 @@ export default function Strategies21(){
   const fmt=(x:Stat)=>format(x.n,0)+' · '+pct(x.mean,3)
   return <main className="workspace hz meta mx-auto">
     <header className="desk-row"><ChartNoAxesCombined className="h-up"/><strong>PAPER DESK</strong><span className="tag">RESEARCH · 21</span>
+      <a href="http://127.0.0.1:8787/">{t('Phase 24 · Market scanner')} ↗</a>
       <a href="http://127.0.0.1:8786/">{t('Phase 23 · Adaptive allocation')} ↗</a>
       <a href="http://127.0.0.1:8785/">{t('Phase 22 · Portfolio lab')} ↗</a>
       <a href="http://127.0.0.1:8783/">{t('Phase 20 · Trading costs')} ↗</a>

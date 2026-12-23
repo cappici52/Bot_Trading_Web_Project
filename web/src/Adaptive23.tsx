@@ -54,6 +54,7 @@ export default function Adaptive23(){
  const net=tr('สุทธิ','Net'),stress=tr('เพิ่มต้นทุน','Stress'),dev=tr('ช่วงพัฒนา','Development'),test=tr('ชุดสอบใหม่','Confirmation')
  return <main className="workspace hz meta mx-auto">
    <header className="desk-row"><ChartSpline className="h-up"/><strong>PAPER DESK</strong><span className="tag">RESEARCH · 23</span>
+      <a href="http://127.0.0.1:8787/">{t('Phase 24 · Market scanner')} ↗</a>
      <a href="http://127.0.0.1:8785/">{t('Phase 22 · Portfolio lab')} ↗</a>
      <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
    <div className="workspace-header flex-wrap"><div><h1>{t('Phase 23 · Adaptive allocation')}</h1>

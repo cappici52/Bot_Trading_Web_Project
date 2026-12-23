@@ -72,6 +72,7 @@ export default function EdgeStudy(){
   const trades=tr('เทรด','Trades'),net=tr('สุทธิ','Net'),stress=tr('เพิ่มต้นทุน','Stress'),mean=tr('สุทธิ/เทรด','Net/trade')
   return <main className="workspace hz meta mx-auto">
     <header className="desk-row"><FlaskConical className="h-up"/><strong>PAPER DESK</strong><span className="tag">RESEARCH · 18</span>
+      <a href="http://127.0.0.1:8787/">{t('Phase 24 · Market scanner')} ↗</a>
       <a href="http://127.0.0.1:8786/">{t('Phase 23 · Adaptive allocation')} ↗</a>
       <a href="http://127.0.0.1:8785/">{t('Phase 22 · Portfolio lab')} ↗</a>
       <a href="http://127.0.0.1:8784/">{t('Phase 21 · Strategy comparison')} ↗</a>
