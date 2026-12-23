@@ -21,7 +21,7 @@ def get(client, route, **params):
     time.sleep(.45)
     r = client.get(REST + "/" + route, params=params)
     if r.status_code in (401,403,418,429,451):
-        atomic(path, dict(until=time.time()+max(3600, retry_delay(r.headers.get("Retry-After")))))
+        atomic(path, dict(until=time.time()+max(3600, retry_delay(r.headers.get("Retry-After","")))))
     if route == "klines" and r.status_code == 400 and r.json().get("code") == -1121:
         return []
     r.raise_for_status()
@@ -39,7 +39,8 @@ def select(info, ticks, now):
         base = m["baseAsset"]
         if base in EXCLUDE or not re.fullmatch("[A-Z0-9]{1,20}", base) or s != base+"USDT":
             continue
-        if base.endswith(("UP","DOWN","BULL","BEAR")):
+        if base.endswith(("UP","DOWN","BULL","BEAR","USD")) or base in {
+            "SOXLB","NVDAB","SNDKB","ANTB","MSTRB","SOXSB","TSLAB","AAPLB","SPYB","QQQB"}:
             continue
         b,a,v = map(float,(x["bidPrice"],x["askPrice"],x["quoteVolume"]))
         if (0 < b < a <= b*1.002 and 5e6 <= v < math.inf
