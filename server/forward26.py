@@ -67,11 +67,18 @@ def refresh(cache,trained):
     day = now_ms()//DAY*DAY
     with httpx.Client(timeout=10) as c:
         session = now_ms()
-        info = get(c,"exchangeInfo")
+        if cache.get("catalog_day")!=day:
+            info = get(c,"exchangeInfo")
+            cache["symbols"] = sorted({r["symbol"] for r in info["symbols"]} & UNIVERSE)
+            cache["catalog_day"] = day
+        elif cache["symbols"]:
+            info = get(c,"exchangeInfo",symbols=json.dumps(cache["symbols"],separators=(",",":")))
+        else:
+            return session,set()
         active = {x["symbol"] for x in info["symbols"] if x["symbol"] in UNIVERSE and
                   x["status"]=="TRADING" and x["isSpotTradingAllowed"] and x["quoteAsset"]=="USDT"}
         for s in sorted(active):
-            if now_ms()-session>8000:
+            if now_ms()-session>8000 or now_ms()//DAY*DAY!=day:
                 break
             if cache.get(s,{}).get("day")==day:
                 continue
@@ -106,7 +113,7 @@ async def watch(state,result):
         journal(db)
         while True:
             try:
-                async with connect(WS+"?streams="+streams) as ws:
+                async with connect(WS+"?streams="+streams,max_queue=128) as ws:
                     while True:
                         session,active = await asyncio.to_thread(refresh,cache,trained)
                         while 0<=now_ms()-session<22000:
