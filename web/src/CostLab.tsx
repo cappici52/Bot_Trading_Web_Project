@@ -43,6 +43,7 @@ export default function CostLab(){
   const unavailable=tr('ไม่พร้อม','Unavailable')
   return <main className="workspace hz meta mx-auto">
     <header className="desk-row"><Scale className="h-up"/><strong>PAPER DESK</strong><span className="tag">RESEARCH · 20</span>
+      <a href="http://127.0.0.1:8785/">{t('Phase 22 · Portfolio lab')} ↗</a>
       <a href="http://127.0.0.1:8784/">{t('Phase 21 · Strategy comparison')} ↗</a>
       <a href="http://127.0.0.1:8782/">{t('Phase 19 · Trade diagnostics')} ↗</a>
       <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>

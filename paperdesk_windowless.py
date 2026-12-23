@@ -19,6 +19,7 @@ def launch(task):
     module, args = {
         "phase15": ("server.phase15_start", []),
         "phase16": ("server.phase16", []),
+        "phase22": ("server.phase22", []),
         "phase21": ("server.phase21", []),
         "phase20": ("server.phase20", []),
         "phase19": ("server.phase19", []),
