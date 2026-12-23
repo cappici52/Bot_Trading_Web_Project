@@ -47,6 +47,7 @@ export default function Portfolio22(){
   const asset=tr('เหรียญ','Asset'),net=tr('สุทธิ','Net'),gross=tr('ก่อนต้นทุน','Gross'),trades=tr('เทรด','Trades')
   return <main className="workspace hz meta mx-auto">
     <header className="desk-row"><ChartSpline className="h-up"/><strong>PAPER DESK</strong><span className="tag">RESEARCH · 22</span>
+      <a href="http://127.0.0.1:8786/">{t('Phase 23 · Adaptive allocation')} ↗</a>
       <a href="http://127.0.0.1:8784/">{t('Phase 21 · Strategy comparison')} ↗</a>
       <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
     <div className="workspace-header flex-wrap"><div><h1>{t('Phase 22 · Portfolio lab')}</h1>

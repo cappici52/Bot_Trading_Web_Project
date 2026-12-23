@@ -73,6 +73,7 @@ export default function Horizons(){
     <header className="desk-row">
       <Activity size={23} className="h-up"/><strong>PAPER DESK</strong>
       <span className="tag">{tr('เงินจำลองเท่านั้น','Paper only')} · Binance Spot</span>
+      <a href="http://127.0.0.1:8786/">{t('Phase 23 · Adaptive allocation')} ↗</a>
       <a href="http://127.0.0.1:8785/">{t('Phase 22 · Portfolio lab')} ↗</a>
       <a href="http://127.0.0.1:8784/">{t('Phase 21 · Strategy comparison')} ↗</a>
       <a href="http://127.0.0.1:8783/">{t('Phase 20 · Trading costs')} ↗</a>
