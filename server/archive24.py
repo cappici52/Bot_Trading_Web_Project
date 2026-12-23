@@ -54,7 +54,7 @@ def build():
             n,first,last = db.execute("select count(*),min(t),max(t) from bars where s=?",(s,)).fetchone()
             audit[s] = dict(days=n,first=first,last=last,missing=(END-START)//DAY-n,
                             rejected=db.execute("select sum(bad) from pages where s=?",(s,)).fetchone()[0])
-            atomic(ROOT/"audit.json",audit)
+        atomic(ROOT/"audit.json",audit)
 
 
 if __name__ == "__main__":
