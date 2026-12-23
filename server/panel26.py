@@ -32,13 +32,18 @@ def download():
             if path.exists():
                 continue
             rows = []
+            invalid = []
             for start in range(START,END,1000*DAY):
                 end = min(start+1000*DAY,END)
                 raw = get(client,"klines",symbol=s,interval="1d",startTime=start,endTime=end-1,limit=1000)
                 for r in raw:
                     if float(r[7])==0 and r[8]==0:
                         continue
-                    rows.append(parse(r,start,end))
+                    try:
+                        rows.append(parse(r,start,end))
+                    except ValueError:
+                        invalid.append(r[0])
+            atomic(ROOT/(s+".rejected.json"),invalid)
             atomic(path,rows)
 
 
