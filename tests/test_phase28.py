@@ -66,3 +66,13 @@ def test_rotation_report_fails_closed(tmp_path, monkeypatch):
     with pytest.raises(HTTPException) as err:
         center.rotation41(Response())
     assert err.value.status_code == 503
+
+
+def test_transfer_api_no_side_effects(tmp_path,monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from server import phase42
+    monkeypatch.setattr(phase42,"REPORT",tmp_path/"absent.json")
+    with pytest.raises(HTTPException) as err:
+        center.validation42(Response())
+    assert err.value.status_code == 503 and not list(tmp_path.iterdir())
