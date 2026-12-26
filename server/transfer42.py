@@ -67,7 +67,7 @@ def assess(row,refs):
             failures.append(name)
     if row["dd"]>DESIGN["maxDD"]:
         failures.append("dd")
-    if row["without"]<=0:
+    if row["without"] is None or row["without"]<=0:
         failures.append("without")
     if min(row["bounds"])<=0:
         failures.append("bounds")
