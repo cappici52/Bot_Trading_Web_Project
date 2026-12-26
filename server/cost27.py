@@ -13,7 +13,7 @@ def audit():
         return None
     frames = []
     for row in report["rows"]:
-        x = pd.read_csv(PRIOR/(row["name"]+".csv"))
+        x = pd.read_csv(PRIOR/(row["name"]+".csv"),dtype={"gross":float,"net":float})
         if len(x)!=row["n"] or not np.allclose(x.gross-.003,x.net,atol=1e-12,rtol=0):
             raise ValueError("Phase 25 replay cost mismatch")
         frames.append(x)
