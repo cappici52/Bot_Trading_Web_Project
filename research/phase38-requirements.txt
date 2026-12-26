@@ -1,0 +1,2 @@
+# Isolated environment only. Never install into Paper Desk.
+freqtrade[freqai]==2026.11
