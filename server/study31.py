@@ -8,7 +8,7 @@ REPORT = ROOT/"study.json"
 CUTS = (FIRST,1672531200000,1704067200000,END+DAY)
 
 
-def replay(x,atr,mask,rule,fee):
+def replay(x,atr,mask,rule,fee,*,all_trades=False,sizer=size):
     o,h,l,c = (x[k].to_numpy() for k in ("open","high","low","close"))
     dates = x["open"].index
     order = x["volume"].rolling(30).median().to_numpy()
@@ -27,7 +27,7 @@ def replay(x,atr,mask,rule,fee):
                     break
                 if j in positions:
                     continue
-                p = size(o[i,j],vol[i-1,j],equity,cash*(1+COST)/(1+fee))
+                p = sizer(o[i,j],vol[i-1,j],equity,cash*(1+COST)/(1+fee))
                 if not p:
                     continue
                 notional = p["entry"]*p["units"]
@@ -49,7 +49,7 @@ def replay(x,atr,mask,rule,fee):
         if positions:
             raise ValueError("Position crosses fold")
         folds.append(cash/base-1)
-    return np.array(curve),np.array(profits),folds,costs,examples[-3:]
+    return np.array(curve),np.array(profits),folds,costs,examples if all_trades else examples[-3:]
 
 
 def lower(returns):

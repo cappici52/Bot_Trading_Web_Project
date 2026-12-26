@@ -64,6 +64,18 @@ async def status(response: Response):
     return await cached("health",response,30000)
 
 
+@app.get("/api/swing/diagnostics")
+def diagnostics(response: Response):
+    from .diagnose31 import run as audit
+    from fastapi import HTTPException
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return audit()
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
+        logging.exception("Swing audit unavailable")
+        raise HTTPException(503, "Swing diagnostics unavailable") from exc
+
+
 dist = ROOT.parents[1]/"web"/"dist"
 if dist.is_dir():
     app.mount("/",StaticFiles(directory=dist,html=True))
