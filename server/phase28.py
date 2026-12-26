@@ -59,6 +59,19 @@ def swing(response: Response):
     return report()
 
 
+@app.get("/api/day32")
+def day32(response: Response):
+    import sqlite3
+    from fastapi import HTTPException
+    from .day32 import run as day_report
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return day_report()
+    except (sqlite3.Error, OSError, ValueError, KeyError, RuntimeError) as exc:
+        logging.exception("Day trading archive unavailable")
+        raise HTTPException(503, "Day trading archive unavailable") from exc
+
+
 @app.get("/api/status")
 async def status(response: Response):
     return await cached("health",response,30000)
