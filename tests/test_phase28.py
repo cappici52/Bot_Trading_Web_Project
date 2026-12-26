@@ -44,3 +44,13 @@ def test_comparison_requires_both_cohorts(tmp_path,monkeypatch):
     with pytest.raises(HTTPException) as err:
         center.allocation39(Response())
     assert err.value.status_code == 503
+
+
+def test_exit_report_never_builds_on_read(tmp_path,monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from server import exits40
+    monkeypatch.setattr(exits40, "REPORT", tmp_path/"absent.json")
+    with pytest.raises(HTTPException) as err:
+        center.exits40(Response())
+    assert err.value.status_code == 503 and not list(tmp_path.iterdir())

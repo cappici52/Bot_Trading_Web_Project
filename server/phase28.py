@@ -128,6 +128,22 @@ def allocation39(response: Response):
         raise HTTPException(503, "Phase 39 results unavailable") from exc
 
 
+@app.get("/api/exits40")
+def exits40(response: Response):
+    import json
+    from fastapi import HTTPException
+    from .exits40 import REPORT, ENTRIES, EXITS
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        data = json.loads(REPORT.read_text(encoding="utf8"))
+        if (data["version"] != 1 or tuple(g["key"] for g in data["groups"]) != ENTRIES
+                or any(tuple(r["key"] for r in g["rows"]) != EXITS for g in data["groups"])):
+            raise ValueError("Incomplete paired comparison")
+        return data
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(503, "Phase 40 results unavailable") from exc
+
+
 @app.get("/api/status")
 async def status(response: Response):
     return await cached("health",response,30000)
