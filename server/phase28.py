@@ -112,6 +112,22 @@ def arena38(response: Response):
         raise HTTPException(503, "Phase 38 results unavailable") from exc
 
 
+@app.get("/api/allocation39")
+def allocation39(response: Response):
+    import json
+    from fastapi import HTTPException
+    from .allocation39 import ROOT as directory, RULES
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        data = json.loads((directory/"comparison.json").read_text(encoding="utf8"))
+        if (data["version"] != 1 or tuple(r["key"] for r in data["daily"]["rows"]) != RULES
+                or [r["key"] for r in data["five"]["rows"]] != ["hold","sample","community"]):
+            raise ValueError("Incomplete comparison")
+        return data
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(503, "Phase 39 results unavailable") from exc
+
+
 @app.get("/api/status")
 async def status(response: Response):
     return await cached("health",response,30000)

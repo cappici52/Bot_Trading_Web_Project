@@ -32,3 +32,15 @@ def test_arena_read_only(tmp_path,monkeypatch):
     with pytest.raises(HTTPException) as err:
         center.arena38(Response())
     assert err.value.status_code == 503 and not list(tmp_path.iterdir())
+
+
+def test_comparison_requires_both_cohorts(tmp_path,monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from server import allocation39
+    monkeypatch.setattr(allocation39, "ROOT", tmp_path)
+    path = tmp_path/"comparison.json"
+    path.write_text('{"version":1,"daily":{"rows":[]}}')
+    with pytest.raises(HTTPException) as err:
+        center.allocation39(Response())
+    assert err.value.status_code == 503
