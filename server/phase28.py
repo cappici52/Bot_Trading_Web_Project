@@ -144,6 +144,23 @@ def exits40(response: Response):
         raise HTTPException(503, "Phase 40 results unavailable") from exc
 
 
+@app.get("/api/rotation41")
+def rotation41(response: Response):
+    import json
+    from fastapi import HTTPException
+    from .selection41 import REPORT
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        data = json.loads(REPORT.read_text(encoding="utf8"))
+        expected = [(p,k) for p in ("weekly","monthly") for k in range(1,6)]
+        if (data["version"] != 1 or [(r["period"],r["k"]) for r in data["rows"]] != expected
+                or [r["key"] for r in data["refs"]] != ["btc","basket"]):
+            raise ValueError("Incomplete rotation report")
+        return data
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(503, "Phase 41 results unavailable") from exc
+
+
 @app.get("/api/status")
 async def status(response: Response):
     return await cached("health",response,30000)

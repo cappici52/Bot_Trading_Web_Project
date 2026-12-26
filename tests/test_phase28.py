@@ -54,3 +54,15 @@ def test_exit_report_never_builds_on_read(tmp_path,monkeypatch):
     with pytest.raises(HTTPException) as err:
         center.exits40(Response())
     assert err.value.status_code == 503 and not list(tmp_path.iterdir())
+
+
+def test_rotation_report_fails_closed(tmp_path, monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from server import selection41
+    path = tmp_path/"report.json"
+    monkeypatch.setattr(selection41,"REPORT",path)
+    path.write_text('{"version":1,"rows":[]}')
+    with pytest.raises(HTTPException) as err:
+        center.rotation41(Response())
+    assert err.value.status_code == 503
