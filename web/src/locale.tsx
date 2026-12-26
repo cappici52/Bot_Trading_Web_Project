@@ -6,6 +6,8 @@ type Values = Record<string, string | number>
 const storageKey = 'paper-desk-language'
 
 function initialLanguage(): Language {
+  const lang=new URLSearchParams(location.search).get('lang')
+  if(lang==='th'||lang==='en')return lang
   try {
     return localStorage.getItem(storageKey) === 'en' ? 'en' : 'th'
   } catch {
@@ -52,7 +54,21 @@ const LocaleContext = createContext({ ...makeLocale('th'), language: 'th' as Lan
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState(initialLanguage)
-  const value = useMemo(() => ({ ...makeLocale(language), language, setLanguage }), [language])
+  useEffect(()=>{
+    if(window.parent===window)return
+    function receive(e:MessageEvent){
+      if(e.source!==window.parent||e.origin!=='http://127.0.0.1:8791')return
+      const lang=e.data?.paperLanguage
+      if(lang==='th'||lang==='en')setLanguage(lang)
+    }
+    window.addEventListener('message',receive)
+    window.parent.postMessage({paperReady:true},'http://127.0.0.1:8791')
+    return ()=>window.removeEventListener('message',receive)
+  },[])
+  const value = useMemo(() => ({ ...makeLocale(language), language, setLanguage:(next:Language)=>{
+    setLanguage(next)
+    if(window.parent!==window)window.parent.postMessage({paperPrefer:next},'http://127.0.0.1:8791')
+  }}), [language])
   useEffect(() => {
     document.documentElement.lang = language
     document.title = value.t('Paper Desk | Local trading terminal')

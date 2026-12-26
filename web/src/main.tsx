@@ -12,6 +12,9 @@ import { AccountCards, Fills, OrderHistory, Positions } from './Portfolio'
 import { PortfolioEquity } from './PortfolioEquity'
 import { TradePlan } from './TradePlan'
 import './style.css'
+import {bridge,hub} from './navigation36'
+const Hub36 = lazy(()=>import('./Hub36'))
+bridge()
 
 const ResearchPage = lazy(() => import('./Research').then(m=>({default:m.ResearchPage})))
 const Terminal = lazy(() => import('./Terminal').then(m=>({default:m.Terminal})))
@@ -58,13 +61,21 @@ function savedWatchlist(): string[] | null {
   } catch { return null }
 }
 
+function ReturnHome(){
+  const {language}=useLocale()
+  return <a className="return36" href={hub}><Activity size={16}/> Paper Desk · {language==='en'?'Overview':'ภาพรวม'} / 36</a>
+}
+
 function App() {
+  const view = new URLSearchParams(location.search).get('view')
+  const initial = location.hash==='#phase15'||view==='league'?'Markets':view==='portfolio'?'Portfolio':
+    view==='shadow'?'Shadow study':view==='research'?'Research':view==='settings'?'Settings':'Live Desk'
   const { language, setLanguage, t, format, timestamp, status, error } = useLocale()
-  const [tab, setTab] = useState<typeof tabs[number]['label']>(location.hash==='#phase15'?'Markets':'Live Desk')
+  const [tab, setTab] = useState<typeof tabs[number]['label']>(initial)
   const study = useStudy(tab === 'Shadow study')
   const observations = useObservations(tab === 'Markets' || tab === 'Live Desk')
   const [plot, setPlot] = useState<Observation>()
-  const [simulationPage, setSimulationPage] = useState<'results'|'league'|'audit'|'accuracy'|'orders'|'forward'>(location.hash==='#phase15'?'forward':'results')
+  const [simulationPage, setSimulationPage] = useState<'results'|'league'|'audit'|'accuracy'|'orders'|'forward'>(location.hash==='#phase15'?'forward':view==='league'?'league':'results')
   const orders = simulationPage === 'orders'
   const [state, setState] = useState<State | null>(null)
   const [symbol, setSymbol] = useState('BTCUSDT')
@@ -205,26 +216,26 @@ function App() {
           <button className={simulationPage==='results'?'selected':''} onClick={()=>setSimulationPage('results')}>{t('Simulation & analytics')}</button>
           <button className={simulationPage==='league'?'selected':''} onClick={()=>setSimulationPage('league')}>{t('Strategy leaderboard')}</button>
           <button className={simulationPage==='forward'?'selected':''} onClick={()=>setSimulationPage('forward')}>{t('Phase 15 · 90 days')}</button>
-          <a className="px-3 py-2" href="http://127.0.0.1:8779/" target="_blank" rel="noreferrer">{t('Phase 16 · Six portfolios')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8791/?news34" target="_blank" rel="noreferrer">{t('Phase 34 · News')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8791/?scalp33" target="_blank" rel="noreferrer">Phase 33 · Scalping ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8791/?day32" target="_blank" rel="noreferrer">Phase 32 · Day Trading ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8791/?swing31" target="_blank" rel="noreferrer">Phase 31 · Swing Trading ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8798/" target="_blank" rel="noreferrer">{t('Phase 35 · Trading planner')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8793/" target="_blank" rel="noreferrer">{t('Phase 30 · Live paper lab')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8792/" target="_blank" rel="noreferrer">{t('Phase 29 · BTC exposure')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8791/" target="_blank" rel="noreferrer">{t('Phase 28 · Research center')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8790/" target="_blank" rel="noreferrer">{t('Phase 27 · Portfolio rotation')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8789/" target="_blank" rel="noreferrer">{t('Phase 26 · Robustness')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8788/" target="_blank" rel="noreferrer">{t('Phase 25 · Strategy tests')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8787/" target="_blank" rel="noreferrer">{t('Phase 24 · Market scanner')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8786/" target="_blank" rel="noreferrer">{t('Phase 23 · Adaptive allocation')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8785/" target="_blank" rel="noreferrer">{t('Phase 22 · Portfolio lab')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8784/" target="_blank" rel="noreferrer">{t('Phase 21 · Strategy comparison')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8783/" target="_blank" rel="noreferrer">{t('Phase 20 · Trading costs')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8782/" target="_blank" rel="noreferrer">{t('Phase 19 · Trade diagnostics')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8781/" target="_blank" rel="noreferrer">{t('Phase 18 · Strategy lab')} ↗</a>
-          <a className="px-3 py-2" href="http://127.0.0.1:8780/" target="_blank" rel="noreferrer">{t('Phase 17 · Model research')} ↗</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8779/" rel="noreferrer">{t('Phase 16 · Six portfolios')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8791/?news34" rel="noreferrer">{t('Phase 34 · News')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8791/?scalp33" rel="noreferrer">Phase 33 · Scalping</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8791/?day32" rel="noreferrer">Phase 32 · Day Trading</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8791/?swing31" rel="noreferrer">Phase 31 · Swing Trading</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8798/" rel="noreferrer">{t('Phase 35 · Trading planner')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8793/" rel="noreferrer">{t('Phase 30 · Live paper lab')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8792/" rel="noreferrer">{t('Phase 29 · BTC exposure')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8791/" rel="noreferrer">{t('Phase 28 · Research center')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8790/" rel="noreferrer">{t('Phase 27 · Portfolio rotation')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8789/" rel="noreferrer">{t('Phase 26 · Robustness')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8788/" rel="noreferrer">{t('Phase 25 · Strategy tests')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8787/" rel="noreferrer">{t('Phase 24 · Market scanner')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8786/" rel="noreferrer">{t('Phase 23 · Adaptive allocation')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8785/" rel="noreferrer">{t('Phase 22 · Portfolio lab')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8784/" rel="noreferrer">{t('Phase 21 · Strategy comparison')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8783/" rel="noreferrer">{t('Phase 20 · Trading costs')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8782/" rel="noreferrer">{t('Phase 19 · Trade diagnostics')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8781/" rel="noreferrer">{t('Phase 18 · Strategy lab')}</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8780/" rel="noreferrer">{t('Phase 17 · Model research')}</a>
           <button className={simulationPage==='audit'?'selected':''} onClick={()=>setSimulationPage('audit')}>{t('Loss analysis')}</button>
           <button className={simulationPage==='accuracy'?'selected':''} onClick={()=>setSimulationPage('accuracy')}>{t('Accuracy')}</button>
           <button className={orders?'selected':''} onClick={()=>setSimulationPage('orders')}>{t('Paper bot')}</button>
@@ -332,5 +343,6 @@ function App() {
 }
 
 createRoot(document.getElementById('root')!).render(<LocaleProvider>
-  <Suspense fallback={<p>…</p>}>{location.port==='8798'?<Planner35/>:location.port==='8793'?<Lab30/>:location.port==='8792'?<Lab29/>:location.port==='8791'?(location.search==='?news34'?<News34/>:location.search==='?scalp33'?<Scalp33/>:location.search==='?day32'?<Day32/>:location.search==='?swing31'?<Swing31/>:<Lab28/>):location.port==='8790'?<Lab27/>:location.port==='8789'?<Lab26/>:location.port==='8788'?<Lab25/>:location.port==='8787'?<Scanner24/>:location.port==='8786'?<Adaptive23/>:location.port==='8785'?<Portfolio22/>:location.port==='8784'?<Strategies21/>:location.port==='8783'?<CostLab/>:location.port==='8782'?<Research19/>:location.port==='8781'?<EdgeStudy/>:location.port==='8780'?<MetaStudy/>:location.port==='8779'?<Horizons/>:<App />}</Suspense>
+  {window.parent===window&&location.search!=='?hub36'&&<ReturnHome/>}
+  <Suspense fallback={<p>…</p>}>{location.port==='8798'?<Planner35/>:location.port==='8793'?<Lab30/>:location.port==='8792'?<Lab29/>:location.port==='8791'?(location.search==='?hub36'?<Hub36/>:location.search==='?news34'?<News34/>:location.search==='?scalp33'?<Scalp33/>:location.search==='?day32'?<Day32/>:location.search==='?swing31'?<Swing31/>:<Lab28/>):location.port==='8790'?<Lab27/>:location.port==='8789'?<Lab26/>:location.port==='8788'?<Lab25/>:location.port==='8787'?<Scanner24/>:location.port==='8786'?<Adaptive23/>:location.port==='8785'?<Portfolio22/>:location.port==='8784'?<Strategies21/>:location.port==='8783'?<CostLab/>:location.port==='8782'?<Research19/>:location.port==='8781'?<EdgeStudy/>:location.port==='8780'?<MetaStudy/>:location.port==='8779'?<Horizons/>:<App />}</Suspense>
 </LocaleProvider>)

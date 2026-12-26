@@ -1,0 +1,32 @@
+export const hub='http://127.0.0.1:8791/?hub36'
+const desk='http://127.0.0.1:8778/'
+export const routes:Record<string,string>={
+ desk,shadow:desk+'?view=shadow',league:desk+'?view=league',portfolio:desk+'?view=portfolio',
+ research:desk+'?view=research',settings:desk+'?view=settings',15:desk+'#phase15',
+ ...Object.fromEntries([...Array.from({length:15},(_,i)=>16+i),35].map(n=>[n,'http://127.0.0.1:'+(8763+n)+'/'])),
+ 31:'http://127.0.0.1:8791/?swing31',32:'http://127.0.0.1:8791/?day32',
+ 33:'http://127.0.0.1:8791/?scalp33',34:'http://127.0.0.1:8791/?news34'
+}
+export function destination(key:string,language:string){
+ const link=routes[key]
+ if(link?.startsWith(desk)){
+  const u=new URL(link)
+  u.searchParams.set('lang',language)
+  return u.href
+ }
+ return hub+'#'+key
+}
+
+// Only relay known local destinations to the parent. Leave external references alone.
+export function bridge(){
+ if(window.parent===window)return
+ document.addEventListener('click',e=>{
+  if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey)return
+  const a=e.target instanceof Element?e.target.closest('a'):null
+  if(!a)return
+  const found=Object.entries(routes).find(([,url])=>url===a.href)
+  if(!found)return
+  e.preventDefault()
+  window.parent.postMessage({paperNavigation:found[0]},new URL(hub).origin)
+ })
+}

@@ -50,6 +50,7 @@ export default function Lab30(){
  const y=(v:number)=>12+144*(high-v)/(high-low)
  const x=(p:Point)=>5+890*(p.at-curve[0].at)/Math.max(1,curve[curve.length-1].at-curve[0].at)
  async function toggle(){
+  if(!confirm(d?.paused?tr('เริ่มการทดลองทั้ง 12 พอร์ตต่อหรือไม่','Resume all 12 accounts?'):tr('พักทั้ง 12 พอร์ตหรือไม่ รอบที่ถึงกำหนดระหว่างพักจะถูกข้าม','Pause all 12 accounts? Slots due while paused will be skipped.')))return
   try{
    const r=await fetch('/api/pause?paused='+!d?.paused,{method:'POST',headers:{'X-Lab':'30'}})
    if(!r.ok)throw Error()
