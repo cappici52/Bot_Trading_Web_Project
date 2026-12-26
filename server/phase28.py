@@ -52,6 +52,13 @@ async def center(response: Response):
     return await cached("research",response,300000)
 
 
+@app.get("/api/swing")
+def swing(response: Response):
+    from .accounts31 import report
+    response.headers["Cache-Control"] = "no-store"
+    return report()
+
+
 @app.get("/api/status")
 async def status(response: Response):
     return await cached("health",response,30000)
