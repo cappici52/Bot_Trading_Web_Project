@@ -19,6 +19,7 @@ def test_gap_and_entry_lock():
     assert [r[0] for r in signals] == [0,3]
     assert signals[0][-1]["wideTrail"] == (2,80,"gap")
     assert signals[0][-1]["wideFixed"] == (0,104,"target")
+    assert signals[1][2]*80 < signals[0][2]*100
 
 
 def test_future_prices_and_channel_excludes_current_bar():

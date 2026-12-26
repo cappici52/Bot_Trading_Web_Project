@@ -75,10 +75,11 @@ def paths(prices, gaps, i, atr, limit=LIMIT):
 
 
 def matched(frame, source):
-    """Fixed stake, no compounding. Never reuse funds while another arm is still open."""
+    """Size from the smallest stressed balance at the last synchronized close."""
     x = frame[["open","high","low","close"]].to_numpy()
     gaps = frame.gap.to_numpy()
     next_free = 0
+    balances = dict.fromkeys(EXITS,STAKE)
     rows = []
     for i in np.flatnonzero(frame[source].eq(True).to_numpy()):
         if i < next_free or gaps[i]:
@@ -87,8 +88,11 @@ def matched(frame, source):
         if not 0 < 2*atr < entry:
             continue
         # Fixed units across all arms, including stress, capped by a conservative cash reserve.
-        units = min(STAKE*.01/(2*atr+2*entry*COST*1.5),STAKE*.25/entry)
+        reserve = min(STAKE,min(balances.values()))
+        units = min(reserve*.01/(2*atr+2*entry*COST*1.5),reserve*.25/entry)
         exits = paths(x,gaps,i,atr)
         rows.append((i,entry,units,exits))
         next_free = max(exit_[0] for exit_ in exits.values())+1
+        for key,(_,price,_) in exits.items():
+            balances[key] += units*(price-entry-(price+entry)*1.5*COST)
     return rows
