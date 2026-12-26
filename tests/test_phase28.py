@@ -22,3 +22,13 @@ def test_single_refresh(monkeypatch,tmp_path):
     asyncio.run(check())
     assert len(calls)==1
     assert all(r.methods=={"GET"} for r in center.app.routes if getattr(r,"methods",None))
+
+
+def test_arena_read_only(tmp_path,monkeypatch):
+    from fastapi import HTTPException
+    import pytest
+    from server import contract38
+    monkeypatch.setattr(contract38, "ROOT", tmp_path)
+    with pytest.raises(HTTPException) as err:
+        center.arena38(Response())
+    assert err.value.status_code == 503 and not list(tmp_path.iterdir())

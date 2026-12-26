@@ -25,6 +25,7 @@ const LossAudit = lazy(() => import('./LossAudit').then(m=>({default:m.LossAudit
 const MacroDesk = lazy(() => import('./MacroDesk').then(m=>({default:m.MacroDesk})))
 const SettingsPage = lazy(() => import('./Settings').then(m=>({default:m.SettingsPage})))
 const Horizons = lazy(() => import('./Horizons'))
+const Arena38 = lazy(() => import('./Arena38'))
 const Forward37 = lazy(() => import('./Forward37'))
 const News34 = lazy(() => import('./News34'))
 const Scalp33 = lazy(() => import('./Scalp33'))
@@ -345,5 +346,5 @@ function App() {
 
 createRoot(document.getElementById('root')!).render(<LocaleProvider>
   {window.parent===window&&location.search!=='?hub36'&&<ReturnHome/>}
-  <Suspense fallback={<p>…</p>}>{location.port==='8798'?<Planner35/>:location.port==='8793'?<Lab30/>:location.port==='8792'?<Lab29/>:location.port==='8791'?(location.search==='?hub36'?<Hub36/>:location.search==='?forward37'?<Forward37/>:location.search==='?news34'?<News34/>:location.search==='?scalp33'?<Scalp33/>:location.search==='?day32'?<Day32/>:location.search==='?swing31'?<Swing31/>:<Lab28/>):location.port==='8790'?<Lab27/>:location.port==='8789'?<Lab26/>:location.port==='8788'?<Lab25/>:location.port==='8787'?<Scanner24/>:location.port==='8786'?<Adaptive23/>:location.port==='8785'?<Portfolio22/>:location.port==='8784'?<Strategies21/>:location.port==='8783'?<CostLab/>:location.port==='8782'?<Research19/>:location.port==='8781'?<EdgeStudy/>:location.port==='8780'?<MetaStudy/>:location.port==='8779'?<Horizons/>:<App />}</Suspense>
+  <Suspense fallback={<p>…</p>}>{location.port==='8798'?<Planner35/>:location.port==='8793'?<Lab30/>:location.port==='8792'?<Lab29/>:location.port==='8791'?(location.search==='?hub36'?<Hub36/>:location.search==='?arena38'?<Arena38/>:location.search==='?forward37'?<Forward37/>:location.search==='?news34'?<News34/>:location.search==='?scalp33'?<Scalp33/>:location.search==='?day32'?<Day32/>:location.search==='?swing31'?<Swing31/>:<Lab28/>):location.port==='8790'?<Lab27/>:location.port==='8789'?<Lab26/>:location.port==='8788'?<Lab25/>:location.port==='8787'?<Scanner24/>:location.port==='8786'?<Adaptive23/>:location.port==='8785'?<Portfolio22/>:location.port==='8784'?<Strategies21/>:location.port==='8783'?<CostLab/>:location.port==='8782'?<Research19/>:location.port==='8781'?<EdgeStudy/>:location.port==='8780'?<MetaStudy/>:location.port==='8779'?<Horizons/>:<App />}</Suspense>
 </LocaleProvider>)

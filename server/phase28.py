@@ -97,6 +97,21 @@ def day32(response: Response):
         raise HTTPException(503, "Day trading archive unavailable") from exc
 
 
+@app.get("/api/arena38")
+def arena38(response: Response):
+    import json
+    from fastapi import HTTPException
+    from .contract38 import ROOT as directory
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        data = json.loads((directory/"arena.json").read_text(encoding="utf8"))
+        if data["version"] != 1 or sorted(r["key"] for r in data["rows"]) != list("ABCDEF"):
+            raise ValueError("Incomplete ranking")
+        return data
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(503, "Phase 38 results unavailable") from exc
+
+
 @app.get("/api/status")
 async def status(response: Response):
     return await cached("health",response,30000)

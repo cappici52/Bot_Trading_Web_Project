@@ -10,7 +10,7 @@ type Planner={scans:Record<string,{score:number;style:string;action:string}>;que
 type Summary={at:number;groups:Record<string,Group|null>&{plans:Planner|null}}
 type Service={phase:number;online:boolean;stale?:boolean;coverage?:number;last?:number;gaps?:number;start?:number;end?:number;release?:number}
 type Health={at:number;services:Service[]}
-const sections=[['home','desk','35','37','portfolio','34','services'],['15','16','30','league','shadow','28'],['31','32','33','29','27','26','25','24','23','22','21','20','19','18','17','research','settings']]
+const sections=[['home','desk','35','37','38','portfolio','34','services'],['15','16','30','league','shadow','28'],['31','32','33','29','27','26','25','24','23','22','21','20','19','18','17','research','settings']]
 const accountGroups:Record<string,string>={study:'15',styles:'16',lab:'30',league:'league',shadow:'shadow',desk:'portfolio'}
 function useRead<T>(url:string,interval:number,enabled:boolean){
  const [state,set]=useState<T|null>()
@@ -58,7 +58,7 @@ export default function Hub36(){
  23:tr('จัดสรรตามตลาด','Adaptive allocation'),24:tr('สแกนตลาด','Market scanner'),25:tr('ทดสอบกฎ','Rule tests'),
  26:tr('ความเสถียร','Robustness'),27:tr('หมุนเวียนสินทรัพย์','Asset rotation'),28:tr('ศูนย์วิจัย','Research center'),
  29:tr('สัดส่วน BTC','BTC exposure'),30:tr('พอร์ตจำลองสด 12 ชุด','12 live paper accounts'),31:'Swing Trading',
- 37:tr('ผลทดลองตลาดสด','Forward testing'),32:'Day Trading',33:'Scalping',34:tr('ข่าวและตลาด','News and markets'),35:tr('แผนเทรด','Trading planner'),
+ 38:tr('แข่งกับ Freqtrade','Freqtrade comparison'),37:tr('ผลทดลองตลาดสด','Forward testing'),32:'Day Trading',33:'Scalping',34:tr('ข่าวและตลาด','News and markets'),35:tr('แผนเทรด','Trading planner'),
  active:tr('เชิงรุก','Active'),passive:tr('ซื้อแล้วถือ','Buy and hold'),original:tr('กฎเดิม','Original'),
  candidate:tr('กฎทดลอง','Candidate'),higher_costs:tr('ต้นทุนสูง','Higher costs'),day:tr('ภายในวัน','Day'),
  swing:tr('สวิง','Swing'),position:tr('ระยะยาว','Position'),HOLD:tr('รอก่อน','Hold'),WAIT_CONFIRM:tr('รอยืนยัน','Wait for confirmation'),
@@ -163,7 +163,7 @@ export default function Hub36(){
  <p>{tr('จัดอันดับภายในกลุ่มเท่านั้น · ต้นทุนราคาตามที่แต่ละระบบบันทึก · — หมายถึงไม่มีข้อมูลหรือข้อมูลไม่พร้อม','Ranked within group only. Price costs reflect each source’s records. A dash means unavailable.')}</p>
  </section></>:<>
  <section className="card36"><h2>{tr('บริการในเครื่อง','Local services')}</h2>
- <p>{tr('ตรวจทุก 30 วินาที · Phase 31–34 และ 36–37 ใช้บริการศูนย์วิจัย Phase 28 ร่วมกัน','Checked every 30 seconds. Phases 31–34 and 36–37 share the Phase 28 service.')}</p>
+ <p>{tr('ตรวจทุก 30 วินาที · Phase 31–34 และ 36–38 ใช้บริการศูนย์วิจัย Phase 28 ร่วมกัน','Checked every 30 seconds. Phases 31–34 and 36–38 share the Phase 28 service.')}</p>
  <div className="service36"><b>{tr('บริการ','Service')}</b><span>{tr('สถานะ','Status')}</span><span>{tr('ข้อมูลครบ','Coverage')}</span><small>{tr('ล่าสุด / ปลดล็อก','Last / release')}</small></div>
  {services.map(v=><a className="service36" key={v.phase} href={link(String(v.phase||'shadow'))}>
  <b>{v.phase||'·'} {labels[v.phase||'shadow']}</b>

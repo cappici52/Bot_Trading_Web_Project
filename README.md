@@ -589,3 +589,24 @@ Open [Forward testing](http://127.0.0.1:8791/?hub36#37) in the local hub. The Ph
 - Primary outcome is mean net USDT per verified closed Phase 35 plan created during the study across all symbols. Each observation is independent of portfolio accounting. Entry uses ask plus 0.05%, exit uses bid minus 0.05%, with 0.1% fees per side. Stress subtracts another 50% of the difference between midpoint gross and net. HOLD, cancelled and expired plans have no assigned profit.
 - Require 50 closures across 20 distinct 24-hour exit periods, no interruptions, invalid records or open confirmed plans, a positive stressed mean and a positive lower bound of the 95% interval. Resample 5,000 paths of circular seven-day blocks jointly across symbols including inactive days. No interval with fewer than 14 days, fewer than two active days or any empty resample. This is conditional on captured observations. Downtime can bias the sample. No automatic promotion or profit guarantee.
 - Phase 30 is descriptive. Compare each BTC portfolio from first to last recorded bid valuation against buy and hold within its own mode. Costs are already reflected. Drawdown uses observed minutes only. Coverage and longest gap refer to BTC marks only, not Phase 35 uptime.
+
+## Phase 38 · Paper Desk × Freqtrade
+
+Open [the comparison](http://127.0.0.1:8791/?hub36#38) through Phase 28. Select a team for per-asset results, prior BTC regime, exits, price excursions and post-reversal moves. Only a completed local report is served. No exchange client, trading key, order submission or paid service is needed.
+
+Run once from the repository with the main Python 3.12 environment active and Phase 18 history prepared. On Windows replace `data/phase38/env/bin/python` with `data\phase38\env\Scripts\python.exe`. Keep the Freqtrade dependency separate.
+
+~~~sh
+python -m server.archive38
+python -m venv data/phase38/env
+data/phase38/env/bin/python -m pip install -r research/phase38-requirements.txt
+data/phase38/env/bin/python -m server.signals38
+python -m server.arena38
+~~~
+
+The preparation uses the existing BTC, ETH and SOL research archive, checksum-checked BNB Binance Spot monthly files and the reviewed [Strategy001](https://github.com/freqtrade/freqtrade-strategies/blob/main/user_data/strategies/Strategy001.py) under a pinned SHA-256. A changed community file fails closed. Only signals38 runs in the isolated environment. All archives, external code, environment and results stay under ignored data/. The simulator reuses arena.json after completion. Preserve it as an experiment record.
+
+- Jan–Jun 2022 trains one FreqAI LightGBM classifier per asset on next-open to six-hour net direction, purging seven bars. Enter at probability ≥0.55, exit below 0.45 or after six hours. Evaluate July 2022 through July 2025 UTC. Previously studied history and a fixed selection of surviving assets limit inference.
+- Compare Phase 16 hourly signals, Freqtrade 2026.11 SampleStrategy, Strategy001, FreqAI, buy and hold and a two-consecutive-reversal variant. Both 5m examples use hourly signals. All teams share a custom simulator. Native ROI rules, live order handling and original portfolio sizing are outside this comparison.
+- Start with 2,500 USDT per asset and reinvest within each sleeve. Next open, 15 bp per side including 10 bp fee, stress 22.5 bp. Active stops and trailing distance 2%, target 4%, stop first on conflict, trail updated after close, 72-hour cap except ML. Hold exits at the end. Missing 12–13 UTC March 24 2023 triggers active liquidation at the next observed open and indicator restart with 200 bars of warm-up. Hold spans the gap.
+- Hourly close drawdown, annualized daily Sharpe at zero risk-free rate, regime P&L by prior BTC 30-day return beyond ±5% excluding the first 31 days. MFE/MAE exclude exit-bar extremes. Subsequent open changes exclude gaps. Exits are descriptive, and waiting changes later entries too. No model promotion or guarantee.
