@@ -23,6 +23,8 @@ def sources(base):
         yield 7,f
     for f in sorted((base/"ml-study").glob("*.json")):
         yield int(f.stem.split("-")[0][5:]) if f.name.startswith("phase") else 8,f
+    yield 15,base/"phase15.sqlite3.phase15"/"study.sqlite3"
+    yield 16,base/"phase16"/"feed.sqlite3"
     for f in sorted((base/"phase17").glob("report-*.json")):
         yield 17,f
     for p in range(18,28):
@@ -41,10 +43,18 @@ def ledger(p,db,path):
         table = ("setup_observations","setup_forecasts","setup_liquidity","setup_context","setup_evidence")[p-2]
         n = db.execute("SELECT count(*) FROM "+table).fetchone()[0]
         yield metric(table,None,n,kind="records")
+    elif p==15:
+        capital = json.loads(db.execute("SELECT config FROM protocol").fetchone()[0])["settings"]["usdt_capital"]
+        mark = db.execute("SELECT active,passive FROM marks ORDER BY minute DESC LIMIT 1").fetchone()
+        if mark:
+            for k,value in zip(("active","passive"),mark):
+                yield metric(k,value/capital-1,kind="paper")
+    elif p==16:
+        for role,value in db.execute("SELECT role,equity FROM marks WHERE minute=(SELECT max(minute) FROM marks)"):
+            yield metric(role,value/10000-1,kind="paper")
     else:
         x = db.execute("SELECT equity,time FROM paper_equity_points WHERE currency='USDT' ORDER BY time DESC LIMIT 1").fetchone()
-        if x:
-            yield metric(path.stem,x[0]/1e8,kind="usdt")
+        yield metric(path.stem,x[0]/1e8 if x else None,kind="usdt")
 
 
 def unpack(p,d):
