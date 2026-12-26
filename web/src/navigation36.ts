@@ -5,6 +5,7 @@ export const routes:Record<string,string>={
  research:desk+'?view=research',settings:desk+'?view=settings',15:desk+'#phase15',
  ...Object.fromEntries([...Array.from({length:15},(_,i)=>16+i),35].map(n=>[n,'http://127.0.0.1:'+(8763+n)+'/'])),
  31:'http://127.0.0.1:8791/?swing31',32:'http://127.0.0.1:8791/?day32',
+ 37:'http://127.0.0.1:8791/?forward37',
  33:'http://127.0.0.1:8791/?scalp33',34:'http://127.0.0.1:8791/?news34'
 }
 export function destination(key:string,language:string){
