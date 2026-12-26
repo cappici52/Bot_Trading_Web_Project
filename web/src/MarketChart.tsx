@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import {
   CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries, LineStyle,
-  type IChartApi, type IPriceLine, type ISeriesApi, type UTCTimestamp,
+  type IChartApi, type IPriceLine, type ISeriesApi, type UTCTimestamp, type AutoscaleInfo,
 } from 'lightweight-charts'
 import type { Bar } from './api'
 import { useLocale } from './locale'
@@ -10,9 +10,10 @@ type Options = {
   bars: Bar[]; symbol: string; mark: number | null
   oscillator?: {time: number; value: number}[]
   showVolume?: boolean; fit?: number
+  fitLevels?: boolean
   levels?: {title: string; price: number; color: string}[]
 }
-export function MarketChart({ bars, symbol, mark, oscillator, showVolume = true, fit, levels }: Options) {
+export function MarketChart({ bars, symbol, mark, oscillator, showVolume = true, fit, levels, fitLevels }: Options) {
   const withRsi = !!oscillator
   const line = useRef<ISeriesApi<'Line'> | null>(null)
   const { locale, t } = useLocale()
@@ -71,9 +72,18 @@ export function MarketChart({ bars, symbol, mark, oscillator, showVolume = true,
   useEffect(() => {
     const series = candles.current
     if (!series || !levels) return
+    if (fitLevels) series.applyOptions({autoscaleInfoProvider:(original:()=>AutoscaleInfo|null)=>{
+      const range=original()
+      if (!range?.priceRange) return range
+      const prices=levels.map(level=>level.price)
+      return {...range,priceRange:{
+        minValue:Math.min(range.priceRange.minValue,...prices),
+        maxValue:Math.max(range.priceRange.maxValue,...prices)
+      }}
+    }})
     const drawn = levels.map(level => series.createPriceLine({...level, lineWidth: 1, lineStyle: LineStyle.Dashed}))
     return () => { if (candles.current === series) drawn.forEach(item => series.removePriceLine(item)) }
-  }, [levels, withRsi])
+  }, [levels, withRsi, fitLevels])
 
   useEffect(() => {
     chart.current?.applyOptions({ localization: { locale } })

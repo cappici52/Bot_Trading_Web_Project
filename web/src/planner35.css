@@ -1,0 +1,8 @@
+.planner35 .layout35 {display:grid;grid-template-columns:minmax(0,1.5fr) minmax(325px,1fr);gap:14px}
+.planner35 .selected35 {border-color:var(--mint);background:linear-gradient(120deg,#10302e,#111820)}
+.planner35 .hz-grid .panel {padding:14px 18px}
+.planner35 section h2 {margin-bottom:10px}
+.planner35 button:disabled {opacity:.4}
+.planner35 .meta-nav {display:flex;flex-wrap:wrap}
+.planner35 .hz-list dd {font-variant-numeric:tabular-nums}
+@media(max-width:920px){.planner35 .layout35{grid-template-columns:minmax(0,1fr)}}

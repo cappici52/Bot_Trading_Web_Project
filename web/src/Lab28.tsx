@@ -83,6 +83,7 @@ export default function Lab28(){
  <a href="http://127.0.0.1:8791/?scalp33">Phase 33 · Scalping ↗</a>
  <a href="http://127.0.0.1:8791/?day32">Phase 32 · Day Trading ↗</a>
  <a href="http://127.0.0.1:8791/?swing31">Phase 31 · Swing Trading ↗</a>
+ <a href="http://127.0.0.1:8798/">{t('Phase 35 · Trading planner')} ↗</a>
  <a href="http://127.0.0.1:8793/">{t('Phase 30 · Live paper lab')} ↗</a>
  <a href="http://127.0.0.1:8792/">{t('Phase 29 · BTC exposure')} ↗</a>
  <a href="http://127.0.0.1:8790/">{t('Phase 27 · Portfolio rotation')} ↗</a>

@@ -1,5 +1,6 @@
 export const thai: Record<string, string> = {
   'Phase 34 · News': 'Phase 34 · ข่าว',
+  'Phase 35 · Trading planner': 'Phase 35 · แผนเทรด',
   'Phase 30 · Live paper lab': 'Phase 30 · พอร์ตจำลองสด',
   'Phase 29 · BTC exposure': 'Phase 29 · สัดส่วน BTC',
   'Phase 28 · Research center': 'Phase 28 · ศูนย์วิจัย',
