@@ -13,6 +13,7 @@ from .insights28 import analyze
 from .health28 import health, now_ms
 from .news34 import monitor as news_monitor
 from .hub36 import overview
+from .forward37 import monitor37
 
 
 def research():
@@ -33,11 +34,14 @@ async def lifespan(app):
         app.state.cache = {}
         app.state.lock = {key:asyncio.Lock() for key in ("health","research","scalp","news","overview")}
         task = asyncio.create_task(news_monitor())
+        app.state.forward37 = None
+        forward = asyncio.create_task(monitor37(app.state))
         try:
             yield
         finally:
             task.cancel()
-            await asyncio.gather(task,return_exceptions=True)
+            forward.cancel()
+            await asyncio.gather(task,forward,return_exceptions=True)
 
 
 app = FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
@@ -101,6 +105,14 @@ async def status(response: Response):
 @app.get("/api/scalp33")
 async def scalp33(response: Response):
     return await cached("scalp",response,60000)
+
+
+@app.get("/api/forward37")
+async def forward37(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if app.state.forward37 is None:
+        response.status_code = 503
+    return app.state.forward37
 
 
 @app.get("/api/news34")

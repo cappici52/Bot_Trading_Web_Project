@@ -10,9 +10,14 @@ def test_single_refresh(monkeypatch,tmp_path):
         return dict(at=center.now_ms())
     monkeypatch.setattr(center,"ROOT",tmp_path)
     monkeypatch.setattr(center,"news_monitor",lambda:asyncio.sleep(3600))
+    monkeypatch.setattr(center,"monitor37",lambda state:asyncio.sleep(3600))
     monkeypatch.setattr(center,"research",build)
     async def check():
         async with center.lifespan(center.app):
+            response = Response()
+            assert await center.forward37(response) is None and response.status_code == 503
+            center.app.state.forward37 = {"at": 1}
+            assert await center.forward37(Response()) == {"at": 1}
             await asyncio.gather(*[center.center(Response()) for _ in range(4)])
     asyncio.run(check())
     assert len(calls)==1
