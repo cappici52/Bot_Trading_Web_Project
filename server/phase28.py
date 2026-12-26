@@ -29,7 +29,7 @@ def research():
 async def lifespan(app):
     with execution_lock(ROOT/"service"):
         app.state.cache = {}
-        app.state.lock = {key:asyncio.Lock() for key in ("health","research")}
+        app.state.lock = {key:asyncio.Lock() for key in ("health","research","scalp")}
         yield
 
 
@@ -43,7 +43,11 @@ async def cached(key,response,ttl):
     async with state.lock[key]:
         prior = state.cache.get(key)
         if not prior or not 0<=now_ms()-prior["at"]<ttl:
-            state.cache[key] = await health() if key=="health" else await asyncio.to_thread(research)
+            if key=="health":
+                state.cache[key] = await health()
+            else:
+                from .scalp33 import report
+                state.cache[key] = await asyncio.to_thread(report if key=="scalp" else research)
         return state.cache[key]
 
 
@@ -75,6 +79,11 @@ def day32(response: Response):
 @app.get("/api/status")
 async def status(response: Response):
     return await cached("health",response,30000)
+
+
+@app.get("/api/scalp33")
+async def scalp33(response: Response):
+    return await cached("scalp",response,60000)
 
 
 @app.get("/api/swing/diagnostics")
