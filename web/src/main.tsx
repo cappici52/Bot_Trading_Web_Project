@@ -22,6 +22,7 @@ const LossAudit = lazy(() => import('./LossAudit').then(m=>({default:m.LossAudit
 const MacroDesk = lazy(() => import('./MacroDesk').then(m=>({default:m.MacroDesk})))
 const SettingsPage = lazy(() => import('./Settings').then(m=>({default:m.SettingsPage})))
 const Horizons = lazy(() => import('./Horizons'))
+const Swing31 = lazy(() => import('./Swing31'))
 const Lab30 = lazy(() => import('./Lab30'))
 const Lab29 = lazy(() => import('./Lab29'))
 const Lab28 = lazy(() => import('./Lab28'))
@@ -201,6 +202,7 @@ function App() {
           <button className={simulationPage==='league'?'selected':''} onClick={()=>setSimulationPage('league')}>{t('Strategy leaderboard')}</button>
           <button className={simulationPage==='forward'?'selected':''} onClick={()=>setSimulationPage('forward')}>{t('Phase 15 · 90 days')}</button>
           <a className="px-3 py-2" href="http://127.0.0.1:8779/" target="_blank" rel="noreferrer">{t('Phase 16 · Six portfolios')} ↗</a>
+          <a className="px-3 py-2" href="http://127.0.0.1:8791/?swing31" target="_blank" rel="noreferrer">Phase 31 · Swing Trading ↗</a>
           <a className="px-3 py-2" href="http://127.0.0.1:8793/" target="_blank" rel="noreferrer">{t('Phase 30 · Live paper lab')} ↗</a>
           <a className="px-3 py-2" href="http://127.0.0.1:8792/" target="_blank" rel="noreferrer">{t('Phase 29 · BTC exposure')} ↗</a>
           <a className="px-3 py-2" href="http://127.0.0.1:8791/" target="_blank" rel="noreferrer">{t('Phase 28 · Research center')} ↗</a>
@@ -322,5 +324,5 @@ function App() {
 }
 
 createRoot(document.getElementById('root')!).render(<LocaleProvider>
-  <Suspense fallback={<p>…</p>}>{location.port==='8793'?<Lab30/>:location.port==='8792'?<Lab29/>:location.port==='8791'?<Lab28/>:location.port==='8790'?<Lab27/>:location.port==='8789'?<Lab26/>:location.port==='8788'?<Lab25/>:location.port==='8787'?<Scanner24/>:location.port==='8786'?<Adaptive23/>:location.port==='8785'?<Portfolio22/>:location.port==='8784'?<Strategies21/>:location.port==='8783'?<CostLab/>:location.port==='8782'?<Research19/>:location.port==='8781'?<EdgeStudy/>:location.port==='8780'?<MetaStudy/>:location.port==='8779'?<Horizons/>:<App />}</Suspense>
+  <Suspense fallback={<p>…</p>}>{location.port==='8793'?<Lab30/>:location.port==='8792'?<Lab29/>:location.port==='8791'?(location.search==='?swing31'?<Swing31/>:<Lab28/>):location.port==='8790'?<Lab27/>:location.port==='8789'?<Lab26/>:location.port==='8788'?<Lab25/>:location.port==='8787'?<Scanner24/>:location.port==='8786'?<Adaptive23/>:location.port==='8785'?<Portfolio22/>:location.port==='8784'?<Strategies21/>:location.port==='8783'?<CostLab/>:location.port==='8782'?<Research19/>:location.port==='8781'?<EdgeStudy/>:location.port==='8780'?<MetaStudy/>:location.port==='8779'?<Horizons/>:<App />}</Suspense>
 </LocaleProvider>)
