@@ -41,10 +41,12 @@ def progress(p,base,at):
         age = now_ms()-t
         return dict(start=start,last=t,heartbeat=0<=age<180000,
                     stale=not json.loads(state)["fresh"] or not 0<=age<=5000)
-    if p in (15,16):
+    if p in (15,16,30):
         path = base/("phase15.sqlite3.phase15/study.sqlite3" if p==15 else "phase16/feed.sqlite3")
+        if p==30:
+            path = base/"phase30"/"lab.sqlite"
         with closing(open_readonly(path)) as db:
-            start = db.execute("select started from "+("protocol" if p==15 else "trial")).fetchone()[0]
+            start = db.execute("select started from "+("protocol" if p==15 else "config" if p==30 else "trial")).fetchone()[0]
             last,count,days = db.execute("select max(at),count(distinct minute),count(distinct minute/1440) from marks").fetchone()
         end = start+90*DAY if p==15 else None
         expected = max(1,(min(at,end or at)//60000-start//60000)+1)
@@ -67,7 +69,7 @@ def progress(p,base,at):
 
 def collectors(at,base=DATA):
     result = {}
-    for p in (0,15,16,19,23,24):
+    for p in (0,15,16,19,23,24,30):
         try:
             result[p] = progress(p,base,at)
         except (sqlite3.Error,OSError,ValueError,TypeError,KeyError):
@@ -83,11 +85,12 @@ async def health():
         except httpx.HTTPError:
             return False
     at = now_ms()
+    phases = [*range(15,28),29,30]
     async with httpx.AsyncClient(timeout=2,trust_env=False) as client:
         online,details,system = await asyncio.gather(
-            asyncio.gather(*(probe(client,p) for p in range(15,28))),
+            asyncio.gather(*(probe(client,p) for p in phases)),
             asyncio.to_thread(collectors,at),asyncio.to_thread(resources))
     services = [dict(phase=0,online=details[0].get("heartbeat",False),**details[0])]
-    for p,ok in enumerate(online,15):
+    for p,ok in zip(phases,online):
         services.append(dict(phase=p,online=ok,**details.get(p,{})))
     return dict(at=at,system=system,services=services)

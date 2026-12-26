@@ -24,6 +24,8 @@ def sources(base):
     for f in sorted((base/"ml-study").glob("*.json")):
         yield int(f.stem.split("-")[0][5:]) if f.name.startswith("phase") else 8,f
     yield 15,base/"phase15.sqlite3.phase15"/"study.sqlite3"
+    if (base/"phase30"/"lab.sqlite").exists():
+        yield 30,base/"phase30"/"lab.sqlite"
     yield 16,base/"phase16"/"feed.sqlite3"
     for f in sorted((base/"phase17").glob("report-*.json")):
         yield 17,f
@@ -49,6 +51,11 @@ def ledger(p,db,path):
         if mark:
             for k,value in zip(("active","passive"),mark):
                 yield metric(k,value/capital-1,kind="paper")
+    elif p==30:
+        mark = db.execute("SELECT values_json FROM marks ORDER BY minute DESC LIMIT 1").fetchone()
+        if mark:
+            for role,value in json.loads(mark[0]).items():
+                yield metric(role,value/10000-1,kind="paper")
     elif p==16:
         for role,value in db.execute("SELECT role,equity FROM marks WHERE minute=(SELECT max(minute) FROM marks)"):
             yield metric(role,value/10000-1,kind="paper")

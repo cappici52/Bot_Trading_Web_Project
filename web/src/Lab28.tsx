@@ -79,6 +79,7 @@ export default function Lab28(){
  }
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><Activity className="h-up"/><strong>PAPER DESK</strong><span className="tag">RESEARCH · 28</span>
+ <a href="http://127.0.0.1:8793/">{t('Phase 30 · Live paper lab')} ↗</a>
  <a href="http://127.0.0.1:8792/">{t('Phase 29 · BTC exposure')} ↗</a>
  <a href="http://127.0.0.1:8790/">{t('Phase 27 · Portfolio rotation')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
@@ -118,7 +119,7 @@ export default function Lab28(){
  <div className="table-scroll"><table>{heads([tr('วิธี','Method'),...Object.keys(a.states.hold).map(k=>names[k]??k)])}<tbody>{Object.entries(a.states).map(([k,v])=><tr key={k}><td>{names[k]??k}</td>{Object.keys(a.states!.hold).map(j=><td key={j} className={tone(v[j]?.net)}>{pct(v[j]?.net)}</td>)}</tr>)}</tbody></table></div></section>}
  </>}
  {tab===3&&d&&<section className="panel panel-pad"><div className="desk-row">
- <select className="bg-slate-900" aria-label="Phase" value={phase} onChange={e=>filter(e.target.value)}><option value="">{tr('ทุกเฟส','All phases')}</option>{Array.from({length:27},(_,i)=><option key={i} value={i+1}>Phase {i+1}</option>)}</select>
+ <select className="bg-slate-900" aria-label="Phase" value={phase} onChange={e=>filter(e.target.value)}><option value="">{tr('ทุกเฟส','All phases')}</option>{[...Array.from({length:27},(_,i)=>i),29].map(i=><option key={i} value={i+1}>Phase {i+1}</option>)}</select>
  <select className="bg-slate-900" aria-label={tr('หน่วย','Units')} value={kind} onChange={e=>unit(e.target.value)}><option value="">{tr('ทุกหน่วย','All units')}</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
  <input className="border rounded px-2 py-1 max-w-full" aria-label={tr('ค้นหา','Search')} placeholder={tr('ชื่อหรือไฟล์','Name or source')} value={search} onChange={e=>find(e.target.value)}/>
  <span className="hint">{rows.length} / {d.rows.length} · {timestamp(d.at)}</span></div>
