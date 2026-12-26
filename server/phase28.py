@@ -11,6 +11,7 @@ from .study28 import ROOT, run, execution_lock
 from .catalog28 import collect, persist
 from .insights28 import analyze
 from .health28 import health, now_ms
+from .news34 import monitor as news_monitor
 
 
 def research():
@@ -29,8 +30,13 @@ def research():
 async def lifespan(app):
     with execution_lock(ROOT/"service"):
         app.state.cache = {}
-        app.state.lock = {key:asyncio.Lock() for key in ("health","research","scalp")}
-        yield
+        app.state.lock = {key:asyncio.Lock() for key in ("health","research","scalp","news")}
+        task = asyncio.create_task(news_monitor())
+        try:
+            yield
+        finally:
+            task.cancel()
+            await asyncio.gather(task,return_exceptions=True)
 
 
 app = FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
@@ -45,6 +51,9 @@ async def cached(key,response,ttl):
         if not prior or not 0<=now_ms()-prior["at"]<ttl:
             if key=="health":
                 state.cache[key] = await health()
+            elif key=="news":
+                from .impact34 import report as news
+                state.cache[key] = await asyncio.to_thread(news)
             else:
                 from .scalp33 import report
                 state.cache[key] = await asyncio.to_thread(report if key=="scalp" else research)
@@ -84,6 +93,16 @@ async def status(response: Response):
 @app.get("/api/scalp33")
 async def scalp33(response: Response):
     return await cached("scalp",response,60000)
+
+
+@app.get("/api/news34")
+async def news34(response: Response):
+    import sqlite3
+    from fastapi import HTTPException
+    try:
+        return await cached("news",response,30000)
+    except (OSError,sqlite3.Error) as exc:
+        raise HTTPException(503,"RSS archive unavailable") from exc
 
 
 @app.get("/api/swing/diagnostics")

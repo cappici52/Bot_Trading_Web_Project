@@ -79,6 +79,7 @@ export default function Lab28(){
  }
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><Activity className="h-up"/><strong>PAPER DESK</strong><span className="tag">RESEARCH · 28</span>
+ <a href="http://127.0.0.1:8791/?news34">{t('Phase 34 · News')} ↗</a>
  <a href="http://127.0.0.1:8791/?scalp33">Phase 33 · Scalping ↗</a>
  <a href="http://127.0.0.1:8791/?day32">Phase 32 · Day Trading ↗</a>
  <a href="http://127.0.0.1:8791/?swing31">Phase 31 · Swing Trading ↗</a>

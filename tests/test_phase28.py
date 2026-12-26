@@ -9,6 +9,7 @@ def test_single_refresh(monkeypatch,tmp_path):
         calls.append(1)
         return dict(at=center.now_ms())
     monkeypatch.setattr(center,"ROOT",tmp_path)
+    monkeypatch.setattr(center,"news_monitor",lambda:asyncio.sleep(3600))
     monkeypatch.setattr(center,"research",build)
     async def check():
         async with center.lifespan(center.app):
