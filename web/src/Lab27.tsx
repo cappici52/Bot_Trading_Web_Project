@@ -55,6 +55,7 @@ export default function Lab27(){
  const y=(v:number)=>180-170*v/max
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><ChartSpline className="h-up"/><strong>PAPER DESK</strong><span className="tag">RESEARCH · 27</span>
+ <a href="http://127.0.0.1:8791/">{t('Phase 28 · Research center')} ↗</a>
  <a href="http://127.0.0.1:8789/">{t('Phase 26 · Robustness')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header flex-wrap"><div><h1>{t('Phase 27 · Portfolio rotation')}</h1>

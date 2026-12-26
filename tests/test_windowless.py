@@ -23,6 +23,7 @@ def verify():
     assert not ctypes.windll.kernel32.GetConsoleWindow()
     import server.phase15_start
     import server.phase16
+    import server.phase28
     import server.phase27
     import server.phase26
     import server.phase25
@@ -41,6 +42,7 @@ def check(module, **options):
     assert options["run_name"] == "__main__"
     assert sys.argv == {"server.forward_watch": ["server.forward_watch", "watch"],
                         "server.phase16": ["server.phase16"],
+                        "server.phase28": ["server.phase28"],
                         "server.phase27": ["server.phase27"],
                         "server.phase26": ["server.phase26"],
                         "server.phase25": ["server.phase25"],
@@ -68,6 +70,7 @@ if __name__ == "__main__":
         launcher.runpy.run_module = check
         launcher.launch("phase15")
         launcher.launch("phase16")
+        launcher.launch("phase28")
         launcher.launch("phase27")
         launcher.launch("phase26")
         launcher.launch("phase25")

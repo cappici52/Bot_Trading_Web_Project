@@ -37,7 +37,10 @@ def progress(p,base,at):
         with closing(open_readonly(base/"strategy-forward"/"market.sqlite3")) as db:
             t,state = db.execute("select checked_at,state from study_progress").fetchone()
             start = db.execute("select started_at from study_protocol").fetchone()[0]
-        return dict(start=start,last=t,stale=not json.loads(state)["fresh"] or not 0<=at-t<180000)
+        # The writer may publish a new tick while the other probes are starting.
+        age = now_ms()-t
+        return dict(start=start,last=t,heartbeat=0<=age<180000,
+                    stale=not json.loads(state)["fresh"] or not 0<=age<=5000)
     if p in (15,16):
         path = base/("phase15.sqlite3.phase15/study.sqlite3" if p==15 else "phase16/feed.sqlite3")
         with closing(open_readonly(path)) as db:
@@ -84,7 +87,7 @@ async def health():
         online,details,system = await asyncio.gather(
             asyncio.gather(*(probe(client,p) for p in range(15,28))),
             asyncio.to_thread(collectors,at),asyncio.to_thread(resources))
-    services = [dict(phase=0,online=not details[0]["stale"],**details[0])]
+    services = [dict(phase=0,online=details[0].get("heartbeat",False),**details[0])]
     for p,ok in enumerate(online,15):
         services.append(dict(phase=p,online=ok,**details.get(p,{})))
     return dict(at=at,system=system,services=services)

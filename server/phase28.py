@@ -1,0 +1,70 @@
+"""Read-only loopback dashboard for local research and service status."""
+import asyncio
+import logging
+from logging.handlers import RotatingFileHandler
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Response
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+import uvicorn
+from .study28 import ROOT, run, execution_lock
+from .catalog28 import collect, persist
+from .insights28 import analyze
+from .health28 import health, now_ms
+
+
+def research():
+    rows,issues = collect()
+    data = dict(rows=persist(rows),issues=issues,at=now_ms())
+    for key,job in (("analysis",analyze),("study",run)):
+        try:
+            data[key] = job()
+        except Exception:
+            logging.exception("Unavailable %s",key)
+            issues.append(key)
+    return data
+
+
+@asynccontextmanager
+async def lifespan(app):
+    with execution_lock(ROOT/"service"):
+        app.state.cache = {}
+        app.state.lock = {key:asyncio.Lock() for key in ("health","research")}
+        yield
+
+
+app = FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
+app.add_middleware(TrustedHostMiddleware,allowed_hosts=["localhost","127.0.0.1"])
+
+
+async def cached(key,response,ttl):
+    response.headers["Cache-Control"] = "no-store"
+    state = app.state
+    async with state.lock[key]:
+        prior = state.cache.get(key)
+        if not prior or not 0<=now_ms()-prior["at"]<ttl:
+            state.cache[key] = await health() if key=="health" else await asyncio.to_thread(research)
+        return state.cache[key]
+
+
+@app.get("/api/center")
+async def center(response: Response):
+    return await cached("research",response,300000)
+
+
+@app.get("/api/status")
+async def status(response: Response):
+    return await cached("health",response,30000)
+
+
+dist = ROOT.parents[1]/"web"/"dist"
+if dist.is_dir():
+    app.mount("/",StaticFiles(directory=dist,html=True))
+
+
+if __name__=="__main__":
+    ROOT.mkdir(exist_ok=True,parents=True)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.basicConfig(level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s",
+                        handlers=[RotatingFileHandler(ROOT/"service.log",maxBytes=500000,backupCount=2)])
+    uvicorn.run(app,host="127.0.0.1",port=8791,access_log=False,log_config=None)
