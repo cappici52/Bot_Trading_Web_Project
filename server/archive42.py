@@ -8,7 +8,7 @@ from .meta_history import atomic
 from .confirm19 import read
 from .edge_history import verify_cutoff, LIMIT
 from .runtime import execution_lock
-from .protocol42 import ROOT, WINDOWS, calendar, register, DAY
+from .protocol42 import ROOT, WINDOWS, calendar, register, DAY, BTC
 
 
 def validated(rows,dates):
@@ -28,6 +28,8 @@ def inputs(panel,client=None):
         raise ValueError("Protected dates or oversized request")
     data = {}
     for s in names:
+        # Only BTC needs a 200-day average. Other pairs need 90 days plus the two-date lag.
+        needed = span if s==BTC else span[210-92:]
         path = ROOT/f"{span[0]}-{span[-1]}-{s}.json"
         rows = read(path)
         if rows is None:
@@ -36,9 +38,9 @@ def inputs(panel,client=None):
             raw = get(client,"klines",symbol=s,interval="1d",startTime=span[0],
                       endTime=span[-1]+DAY-1,limit=1000)
             rows = [parse(r,span[0],span[-1]+DAY) for r in raw]
-            validated(rows,span)
+            validated([r for r in rows if r[0]>=needed[0]],needed)
             atomic(path,rows)
-        data[s] = validated(rows,span)
+        data[s] = validated([r for r in rows if r[0]>=needed[0]],needed)
     return tuple(pd.DataFrame({s:x[k] for s,x in data.items()}) for k in ("open","close","volume"))
 
 
