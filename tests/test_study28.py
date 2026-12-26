@@ -12,4 +12,4 @@ def test_saturday_only():
     pd.testing.assert_frame_equal(old,decisions(x,t))
     x.loc[248*DAY] = 1.
     assert not decisions(x,t).trend.iloc[0]
-    assert BEGIN-WARM==220*DAY and (STOP-BEGIN)%(7*DAY)==0
+    assert BEGIN-WARM>=221*DAY and (STOP-BEGIN)%(7*DAY)==0

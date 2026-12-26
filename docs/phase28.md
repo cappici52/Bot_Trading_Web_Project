@@ -1,5 +1,7 @@
 # Phase 28 · Frozen BTC diagnostic v1
 
+Final warm-up correction before evaluation. Monday execution excludes Sunday. A 200-day average lagged 20 days needs 221 prior calendar days including the excluded day. Start the earlier test on 2018-09-24, the first eligible Monday. Extend the development warm-up by one day without changing the evaluation dates.
+
 Coverage amendment before computing returns. Both Binance daily rows on 2018-02-08 had a close timestamp only about 28 minutes after open. Discard that day and all earlier rows. Begin warm-up on 2018-02-09 and test on the first Monday with 220 complete prior days, 2018-09-17. All other parameters and the end stay fixed.
 
 Record before requesting the earlier sample. No parameter search, orders or promotion. Compare BTCUSDT and ETHUSDT separately. ETH is a single altcoin control. Development uses Monday opens 2022-01-03 through liquidation 2024-06-10. The reverse-time holdout uses Monday opens 2018-05-07 through liquidation 2020-10-26. Reserve 2017-09-01 onward for indicator warm-up. This earlier sample is outside the saved Phase 9–27 study windows and cannot substitute for future observation.
