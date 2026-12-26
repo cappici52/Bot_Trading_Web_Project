@@ -1,4 +1,5 @@
 export const thai: Record<string, string> = {
+  'Phase 27 · Portfolio rotation': 'Phase 27 · หมุนพอร์ต',
   'Phase 26 · Robustness': 'Phase 26 · ความเสถียรของกลยุทธ์',
   'Phase 25 · Strategy tests': 'Phase 25 · ทดสอบกลยุทธ์',
   'Phase 24 · Market scanner': 'Phase 24 · สแกนตลาด',

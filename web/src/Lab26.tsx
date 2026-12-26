@@ -52,6 +52,7 @@ export default function Lab26(){
  const unavailable=tr('ข้อมูลไม่พร้อม','Unavailable')
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row flex-wrap"><FlaskConical className="h-up"/><strong>PAPER DESK</strong><span className="tag">RESEARCH · 26</span>
+ <a href="http://127.0.0.1:8790/">{t('Phase 27 · Portfolio rotation')} ↗</a>
  <a href="http://127.0.0.1:8788/">{t('Phase 25 · Strategy tests')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header flex-wrap"><div><h1>{t('Phase 26 · Robustness')}</h1>

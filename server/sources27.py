@@ -5,7 +5,7 @@ import zipfile
 import httpx
 import numpy as np
 import pandas as pd
-from .panel26 import ROOT as PRIOR, DEV, NEW, DAY, daily, parse, verify_cutoff
+from .panel26 import ROOT as PRIOR, DEV, NEW, DAY, daily, parse, verify_cutoff, DB
 from .catalog24 import get
 from .meta_history import atomic, now_ms, get as archive
 from .confirm19 import read
@@ -40,9 +40,11 @@ def download():
     with execution_lock(ROOT/"download"), httpx.Client(timeout=25) as c:
         if (read(ROOT/"cooldown.json") or 0)>now_ms():
             raise RuntimeError("Provider cooldown")
-        for s in BLIND:
+        for s in BLIND+EXPLORE:
             path = ROOT/(s+".json")
             if path.exists():
+                continue
+            if (s in DEV and DB.exists()) or (s in NEW and (PRIOR/(s+".json")).exists()):
                 continue
             raw = get(c,"klines",symbol=s,interval="1d",startTime=START,endTime=END+DAY-1,limit=1000)
             data = [parse(r,START,END+DAY) for r in raw]
@@ -69,10 +71,10 @@ def rates():
 
 
 def bars(s):
-    if s in EXPLORE:
-        x = daily(s).loc[START:END]
-    elif s in BLIND:
+    if s in BLIND+EXPLORE and (ROOT/(s+".json")).exists():
         x = pd.DataFrame(read(ROOT/(s+".json")),columns="t open high low close volume buy".split()).set_index("t")
+    elif s in EXPLORE:
+        x = daily(s).loc[START:END]
     else:
         raise ValueError("Outside study")
     if not x.index.equals(pd.RangeIndex(START,END+DAY,DAY)):
