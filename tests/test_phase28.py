@@ -86,3 +86,13 @@ def test_regime_api_no_implicit_replay(tmp_path,monkeypatch):
     with pytest.raises(HTTPException) as err:
         center.regimes43(Response())
     assert err.value.status_code == 503 and not list(tmp_path.iterdir())
+
+
+def test_audit_api_read_only(tmp_path,monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from server import phase44
+    monkeypatch.setattr(phase44,"REPORT",tmp_path/"absent.json")
+    with pytest.raises(HTTPException) as err:
+        center.audit44(Response())
+    assert err.value.status_code == 503 and not list(tmp_path.iterdir())

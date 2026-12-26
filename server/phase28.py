@@ -183,6 +183,17 @@ def regimes43(response: Response):
         raise HTTPException(503, "Phase 43 results unavailable") from exc
 
 
+@app.get("/api/audit44")
+def audit44(response: Response):
+    from fastapi import HTTPException
+    from .phase44 import report
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return report()
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(503, "Audit unavailable") from exc
+
+
 @app.get("/api/status")
 async def status(response: Response):
     return await cached("health",response,30000)
