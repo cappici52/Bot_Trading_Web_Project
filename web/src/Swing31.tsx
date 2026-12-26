@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react'
 import {useLocale} from './locale'
+import Diagnostics31 from './Diagnostics31'
 import './horizons.css'
 import './meta.css'
 
@@ -43,6 +44,7 @@ export default function Swing31(){
  <div className="table-scroll"><table>{heads([tr('เรียงตาม Sharpe','Rank by Sharpe'),tr('เทรด','Trades'),tr('สุทธิ','Net'),tr('ต้นทุน ×1.5','Stress ×1.5'),'Max DD',tr('ต้นทุน USDT','Costs USDT'),'Sharpe','2022','2023','2024 YTD'])}
  <tbody>{panel.rank.map(k=>{const r=panel.rows[k];return <tr key={k}><td>{k}</td><td>{r.n}</td><td className={r.net>0?'h-up':'h-down'}>{pct(r.net)}</td><td>{pct(r.stress)}</td><td>{pct(r.dd)}</td><td>{f(r.cost)}</td><td>{f(r.sharpe)}</td>{r.folds.map((v,i)=><td key={i}>{pct(v)}</td>)}</tr>})}</tbody></table></div>
  <p className="hint">{timestamp(data.cuts[0])} – {timestamp(data.cuts[3]-1)} · {tr('ทุน 10,000 USDT · ต้นทุนสมมติ 0.15% ต่อขา','10,000 USDT · assumed 0.15% per side')}</p></section>
+ <Diagnostics31 repeat={repeat}/>
  {panel.rank.map(k=>{const r=panel.rows[k];return <section className="panel panel-pad" key={k}>
  <h2>{k} · {names[k]}</h2>
  <p className="gold">{tr('เกณฑ์ที่ไม่ผ่าน','Failed checks')} · {Object.keys(gates).filter(g=>!r.checks[g]).map(g=>gates[g]).join(' · ')||'—'}</p>
