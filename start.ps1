@@ -1,8 +1,8 @@
-param([switch]$Setup, [switch]$Phase15, [switch]$Phase16, [switch]$Phase17, [switch]$Phase18, [switch]$Phase19, [switch]$Phase20, [switch]$Phase21, [switch]$Phase22, [switch]$Phase23, [switch]$Phase24, [switch]$Phase25, [switch]$Phase26, [switch]$Phase27, [switch]$Phase28)
+param([switch]$Setup, [switch]$Phase15, [switch]$Phase16, [switch]$Phase17, [switch]$Phase18, [switch]$Phase19, [switch]$Phase20, [switch]$Phase21, [switch]$Phase22, [switch]$Phase23, [switch]$Phase24, [switch]$Phase25, [switch]$Phase26, [switch]$Phase27, [switch]$Phase28, [switch]$Phase29)
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-if (@($Phase15,$Phase16,$Phase17,$Phase18,$Phase19,$Phase20,$Phase21,$Phase22,$Phase23,$Phase24,$Phase25,$Phase26,$Phase27,$Phase28 | Where-Object { $_.IsPresent }).Count -gt 1) { throw 'Choose one study per launcher.' }
+if (@($Phase15,$Phase16,$Phase17,$Phase18,$Phase19,$Phase20,$Phase21,$Phase22,$Phase23,$Phase24,$Phase25,$Phase26,$Phase27,$Phase28,$Phase29 | Where-Object { $_.IsPresent }).Count -gt 1) { throw 'Choose one study per launcher.' }
 
 function Invoke-Step {
     param([string]$Program, [string[]]$Arguments)
@@ -40,10 +40,15 @@ try {
     Pop-Location
 }
 
+if ($Phase29) {
+    Write-Host 'Open http://127.0.0.1:8792/ in your browser.'
+    Invoke-Step $python @('-m','server.phase29')
+    return
+}
 if ($Phase28) {
     & $python -c 'import psutil'
     if ($LASTEXITCODE -ne 0) { Invoke-Step $python @('-m','pip','install','-r','requirements-phase28.txt','-c','requirements.lock') }
-    Write-Host 'Open http://128.0.0.1:8791/ in your browser.'
+    Write-Host 'Open http://127.0.0.1:8791/ in your browser.'
     Invoke-Step $python @('-m','server.phase28')
     return
 }

@@ -19,9 +19,13 @@ fi
   npm run build
 )
 
+if [ "${1:-}" = "--phase29" ]; then
+  printf 'Open http://127.0.0.1:8792/ in your browser.\n'
+  exec .venv/bin/python -m server.phase29
+fi
 if [ "${1:-}" = "--phase28" ]; then
   .venv/bin/python -c 'import psutil' || .venv/bin/python -m pip install -r requirements-phase28.txt -c requirements.lock
-  printf 'Open http://128.0.0.1:8791/ in your browser.\n'
+  printf 'Open http://127.0.0.1:8791/ in your browser.\n'
   exec .venv/bin/python -m server.phase28
 fi
 if [ "${1:-}" = "--phase27" ]; then

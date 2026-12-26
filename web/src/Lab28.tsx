@@ -79,6 +79,7 @@ export default function Lab28(){
  }
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><Activity className="h-up"/><strong>PAPER DESK</strong><span className="tag">RESEARCH · 28</span>
+ <a href="http://127.0.0.1:8792/">{t('Phase 29 · BTC exposure')} ↗</a>
  <a href="http://127.0.0.1:8790/">{t('Phase 27 · Portfolio rotation')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header flex-wrap"><div><h1>{t('Phase 28 · Research center')}</h1><p>{tr('อ่านอย่างเดียว · ไม่มีการส่งคำสั่ง','Read-only · No orders')}</p></div>
