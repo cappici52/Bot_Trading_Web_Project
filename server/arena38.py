@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 
 from .contract38 import HOUR, ROOT, TEST, END, SYMBOLS, load
+from .diagnostics38 import describe
 from .horizon_models import features
 from .horizon_scan import signal
 from .horizons import STYLES
@@ -144,7 +145,7 @@ def evaluate(data):
         for name,mask in (("up",lag>.05),("down",lag<-.05),("flat",abs(lag)<=.05)):
             regimes[name] = dict(days=int(mask.sum()), net=float(pnl[mask].sum()))
         rows.append(dict(key=key, **stats, stress=stress-CAPITAL, assets=assets,
-                         regimes=regimes))
+                         regimes=regimes, diagnostics=describe(data, all_trades)))
     return sorted(rows, key=lambda x:-x["net"])
 
 
