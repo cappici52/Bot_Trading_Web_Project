@@ -12,6 +12,7 @@ from .catalog28 import collect, persist
 from .insights28 import analyze
 from .health28 import health, now_ms
 from .news34 import monitor as news_monitor
+from .hub36 import overview
 
 
 def research():
@@ -30,7 +31,7 @@ def research():
 async def lifespan(app):
     with execution_lock(ROOT/"service"):
         app.state.cache = {}
-        app.state.lock = {key:asyncio.Lock() for key in ("health","research","scalp","news")}
+        app.state.lock = {key:asyncio.Lock() for key in ("health","research","scalp","news","overview")}
         task = asyncio.create_task(news_monitor())
         try:
             yield
@@ -51,6 +52,8 @@ async def cached(key,response,ttl):
         if not prior or not 0<=now_ms()-prior["at"]<ttl:
             if key=="health":
                 state.cache[key] = await health()
+            elif key=="overview":
+                state.cache[key] = await overview()
             elif key=="news":
                 from .impact34 import report as news
                 state.cache[key] = await asyncio.to_thread(news)
@@ -58,6 +61,11 @@ async def cached(key,response,ttl):
                 from .scalp33 import report
                 state.cache[key] = await asyncio.to_thread(report if key=="scalp" else research)
         return state.cache[key]
+
+
+@app.get("/api/overview")
+async def dashboard(response: Response):
+    return await cached("overview",response,4000)
 
 
 @app.get("/api/center")

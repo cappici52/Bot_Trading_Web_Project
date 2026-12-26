@@ -85,7 +85,7 @@ async def health():
         except httpx.HTTPError:
             return False
     at = now_ms()
-    phases = [*range(15,28),29,30]
+    phases = [*range(15,28),29,30,35]
     async with httpx.AsyncClient(timeout=2,trust_env=False) as client:
         online,details,system = await asyncio.gather(
             asyncio.gather(*(probe(client,p) for p in phases)),
