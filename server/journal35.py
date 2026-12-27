@@ -106,6 +106,16 @@ def advance(db,row,q,at,confirmed):
             transition(db,row,"CLOSED",at,exit=price,exitQuote=proof,pnl=pnl)
 
 
+def compact_page(db, offset):
+    """Read only frozen scan context and outcomes for the local evidence table."""
+    rows = db.execute("""SELECT id,symbol,state,json_extract(plan,'$.scale'),
+                         json_extract(plan,'$.state'),json_extract(progress,'$.pnl')
+                         FROM plans35 ORDER BY id DESC LIMIT 2000 OFFSET ?""", (max(0, offset),))
+    return dict(stats=[dict(total=db.execute("SELECT count(*) FROM plans35").fetchone()[0])],
+                journal=[dict(id=i, symbol=s, state=status, plan=dict(scale=scale, state=market),
+                              progress=dict(pnl=net)) for i,s,status,scale,market,net in rows])
+
+
 def stats(db):
     return [dict(x) for x in db.execute("""
         SELECT json_extract(plan,'$.style') AS style,

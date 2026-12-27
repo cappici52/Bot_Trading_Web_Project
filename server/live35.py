@@ -8,7 +8,7 @@ from .book import Book
 from .engine import Engine,now_ms
 from .market_data.binance import SOURCE,run_binance
 from .planner35 import context,propose,WEIGHTS,MINUTE,HOUR
-from .journal35 import (SYMBOLS,active,advance,create,fresh,init,stats,transition,unpack)
+from .journal35 import (SYMBOLS,active,advance,compact_page,create,fresh,init,stats,transition,unpack)
 from .replay35 import ROOT,REPORT,read,run as replay
 from .news34 import DB as NEWS,FEEDS
 from .edge_history import open_readonly
@@ -184,8 +184,10 @@ def worker(request):
 
 
 @router.get("/api/planner")
-async def planner(request:Request,response:Response,offset:int=0):
+async def planner(request:Request,response:Response,offset:int=0,compact:bool=False):
     response.headers["Cache-Control"]="no-store"
+    if compact:
+        return compact_page(worker(request).db,offset)
     return worker(request).snapshot(offset)
 
 

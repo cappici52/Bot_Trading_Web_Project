@@ -12,6 +12,19 @@ def tick(t,bid):
     return Quote(SYMBOLS[0],SOURCE,VENUE,"USDT",t,t,t,b,Decimal(100),b+Decimal(".01"),Decimal(100))
 
 
+def test_compact_page_preserves_frozen_context_and_offsets():
+    db = sqlite3.connect(":memory:")
+    init(db)
+    for i in range(3):
+        row = create(db,SYMBOLS[0],dict(bar=i, created=i, action="HOLD", state="range", scale="1h"))
+    transition(db,row,"CLOSED",5,pnl=-3)
+    page = compact_page(db,0)
+    assert page["stats"] == [dict(total=3)]
+    assert page["journal"][0] == dict(id=3,symbol=SYMBOLS[0],state="CLOSED",
+                                      plan=dict(scale="1h",state="range"),progress=dict(pnl=-3))
+    assert compact_page(db,1)["journal"] == page["journal"][1:]
+
+
 def test_forward():
     db = sqlite3.connect(":memory:")
     db.row_factory = sqlite3.Row
