@@ -37,6 +37,7 @@ export default function Phase67({data,labels,guidance,error}:Props){
  const heads=(items:string[])=><thead><tr>{items.map(x=><th key={x}>{x}</th>)}</tr></thead>
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">{adaptive?68:67} · {tr('จำลองเท่านั้น','Paper only')}</span>
+ <a className="h-up" href={routes[69]}>{tr('ตรวจแผนที่ไม่ได้เข้า','Skipped plan audit')} ↗</a>
  <a className="h-up" href={routes[35]}>{tr('กราฟและคิวติดตาม','Charts and queue')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header flex-wrap"><div><h1>{tr('ผู้ช่วยตัดสินใจ','Decision desk')}</h1>
