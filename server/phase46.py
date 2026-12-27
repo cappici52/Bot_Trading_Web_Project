@@ -26,12 +26,12 @@ MINUTE = 60000
 RULES = dict(PROTOCOL, code=hashlib.sha256(Path(rules46.__file__).read_text(encoding="utf8").encode()).hexdigest())
 
 
-def historical_flow():
+def historical_flow(symbol="BTCUSDT"):
     # Match live pressure in quote currency (USDT), not base asset volume.
     files = json.loads((HISTORY/"archive.json").read_text())["files"]
     result = {}
     for name, digest, *_ in files:
-        if not name.startswith("BTCUSDT-"):
+        if not name.startswith(symbol+"-"):
             continue
         _, interval, year, month = name[:-4].split("-")
         step = {"1m":1,"5m":5,"15m":15,"1h":60}[interval]*MINUTE
