@@ -21,7 +21,7 @@ def calendar(symbol):
     return range(a+12*HOUR,b-DAY,DAY)
 
 
-def observations(symbol,extra):
+def observations(symbol,extra,*,features=None):
     if symbol in HOLDOUT:
         frame,flow = hourly(symbol,ROOT,MONTHS)
     else:
@@ -34,6 +34,8 @@ def observations(symbol,extra):
         row = sample(t,bars,flow,hours)
         if row is not None:
             row["vol"] = volatility(bars,t,HOUR)
+            if features is not None:
+                row.update(features(frame,t))
             result[t] = row
     return result
 

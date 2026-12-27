@@ -39,7 +39,7 @@ def adjust(cash, btc, price, goal, fee):
     return max(0.,cash-delta-cost),max(0.,btc+delta/price),cost
 
 
-def simulate(rows, fee, *, target_limit=None):
+def simulate(rows, fee, *, target_limit=None, policy=None):
     cash, btc, costs, previous = float(CAPITAL),0.,0.,float(CAPITAL)
     trades = 0
     series = []
@@ -53,6 +53,10 @@ def simulate(rows, fee, *, target_limit=None):
         state = regime(row)
         old = btc
         goal = TARGETS[state]
+        if policy is not None:
+            goal = policy(i,row,goal,btc>0)
+            if not 0<=goal<=1:
+                raise ValueError("Invalid policy target")
         if target_limit is not None:
             limit = target_limit(row)
             if not 0<=limit<=1:
