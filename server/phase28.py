@@ -16,6 +16,7 @@ from .hub36 import overview
 from .forward37 import monitor37
 from .phase46 import monitor46, report as report46
 from .phase60 import monitor60
+from .phase62 import monitor62
 
 
 def research():
@@ -42,6 +43,8 @@ async def lifespan(app):
         regime = asyncio.create_task(monitor46(app.state))
         app.state.phase60 = None
         weekly = asyncio.create_task(monitor60(app.state))
+        app.state.phase62 = None
+        scanner = asyncio.create_task(monitor62(app.state))
         try:
             yield
         finally:
@@ -49,7 +52,8 @@ async def lifespan(app):
             forward.cancel()
             regime.cancel()
             weekly.cancel()
-            await asyncio.gather(task,forward,regime,weekly,return_exceptions=True)
+            scanner.cancel()
+            await asyncio.gather(task,forward,regime,weekly,scanner,return_exceptions=True)
 
 
 app = FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
@@ -203,6 +207,16 @@ def audit44(response: Response):
         return report()
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(503, "Audit unavailable") from exc
+
+
+@app.get("/api/phase62")
+async def phase62(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    worker = getattr(app.state,"phase62",None)
+    if worker is None:
+        response.status_code = 503
+        return None
+    return worker.snapshot()
 
 
 @app.get("/api/phase60")
