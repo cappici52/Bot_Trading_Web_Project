@@ -32,7 +32,7 @@ def research():
 async def lifespan(app):
     with execution_lock(ROOT/"service"):
         app.state.cache = {}
-        app.state.lock = {key:asyncio.Lock() for key in ("health","research","scalp","news","overview")}
+        app.state.lock = {key:asyncio.Lock() for key in ("health","research","scalp","news","overview","intel")}
         task = asyncio.create_task(news_monitor())
         app.state.forward37 = None
         forward = asyncio.create_task(monitor37(app.state))
@@ -58,6 +58,9 @@ async def cached(key,response,ttl):
                 state.cache[key] = await health()
             elif key=="overview":
                 state.cache[key] = await overview()
+            elif key=="intel":
+                from .intel45 import report as intel
+                state.cache[key] = await asyncio.to_thread(intel)
             elif key=="news":
                 from .impact34 import report as news
                 state.cache[key] = await asyncio.to_thread(news)
@@ -192,6 +195,11 @@ def audit44(response: Response):
         return report()
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(503, "Audit unavailable") from exc
+
+
+@app.get("/api/intel45")
+async def intel45(response: Response):
+    return await cached("intel",response,60000)
 
 
 @app.get("/api/status")
