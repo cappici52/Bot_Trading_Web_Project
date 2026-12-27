@@ -40,15 +40,20 @@ def sample(t,bars,flow,hours):
     return row
 
 
-def replay():
+def historical_panels():
     verify_cutoff()
     frame = load("BTCUSDT")
     bars = {int(t):(float(o),float(c)) for t,o,c in frame[["open","close"]].itertuples(name=None)}
     flow = historical_flow()
     hours = prepare(frame)
-    results = {}
     for name,start,end in [("early",TEST,SPLIT),("late",SPLIT,END)]:
         rows = [sample(t,bars,flow,hours) for t in range(start+12*HOUR,end-DAY,DAY)]
+        yield name,start+12*HOUR,rows
+
+
+def replay():
+    results = {}
+    for name,_,rows in historical_panels():
         panel = compare(rows)
         for key,old in (("passive","passive"),("trend7","trend")):
             baseline,_ = reference(rows,old)
