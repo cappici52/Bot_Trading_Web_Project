@@ -39,7 +39,7 @@ def adjust(cash, btc, price, goal, fee):
     return max(0.,cash-delta-cost),max(0.,btc+delta/price),cost
 
 
-def simulate(rows, fee):
+def simulate(rows, fee, *, target_limit=None):
     cash, btc, costs, previous = float(CAPITAL),0.,0.,float(CAPITAL)
     trades = 0
     series = []
@@ -52,7 +52,13 @@ def simulate(rows, fee):
             raise ValueError("Invalid BTC price")
         state = regime(row)
         old = btc
-        cash,btc,cost = adjust(cash,btc,start,TARGETS[state],fee)
+        goal = TARGETS[state]
+        if target_limit is not None:
+            limit = target_limit(row)
+            if not 0<=limit<=1:
+                raise ValueError("Invalid allocation limit")
+            goal = min(goal,limit)
+        cash,btc,cost = adjust(cash,btc,start,goal,fee)
         trades += int(cost>0)
         weight = btc*start/(cash+btc*start)
         change = (btc-old)*start
