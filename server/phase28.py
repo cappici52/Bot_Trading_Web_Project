@@ -201,6 +201,17 @@ def audit44(response: Response):
         raise HTTPException(503, "Audit unavailable") from exc
 
 
+@app.get("/api/phase50")
+def phase50(response: Response):
+    from fastapi import HTTPException
+    from .phase50 import report
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return report()
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(503, "Dynamic allocation report unavailable") from exc
+
+
 @app.get("/api/phase49")
 def phase49(response: Response):
     from fastapi import HTTPException
