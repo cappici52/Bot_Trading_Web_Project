@@ -834,3 +834,11 @@ With the local Binance daily archives from Phases 24 and 57 (python -m server.ar
 Start with 10,000 USDT. Rank positive 7/30/90-day returns above BTC with median daily quote volume ≥1M USDT over 30 days. Leave one full UTC day after the signal candle, then trade at the daily open every 7/14/30 days. Allocate one third per top asset, leave spare slots in cash. Charge 0.15% per side on turnover including liquidation, stress at 0.225%. Compare with cash and BTC held over identical dates.
 
 ★ marks highest stressed development return (39 assets, May 2021–Dec 2023). Validate on 24 different assets Feb 2024–Jul 2025. Each panel requires gains in both halves, positive stressed return, beating BTC at both costs, daily drawdown ≤30% and positive stressed lower bounds against cash and BTC (paired circular 30-day blocks of daily log growth, 10,000 draws, lower tail 0.05/36). No variants passed. Prior studies used these histories. Asset availability can bias selection and both dates and assets change together.
+
+## Phase 66 · Portfolio risk controls
+
+With the same local archives as Phase 65, run `python -m server.phase66` at the root and `npm run build` in web. Open [Phase 66](http://127.0.0.1:8791/?hub36#66). The read-only replay uses the original 30/14 portfolio, dates, full-day signal gap, costs and benchmarks. Results and the static export stay local. No trading worker changes.
+
+Compare three rules separately and together at scheduled rebalances only. Hold cash unless BTC closes above SMA50. Cap each target at 15%. Multiply each capped weight by min(1, 2% / sample standard deviation of 30 daily simple returns). Unallocated funds stay in cash. Weights can drift between dates. The average invested share equally weights rebalance dates, including cash rounds.
+
+Require the Phase 65 checks and lower maximum drawdown than the original in both panels. The same conservative 0.05/36 tail is retained. All four variants failed. The histories have already been examined and lower exposure can reduce losses without improving asset selection.
