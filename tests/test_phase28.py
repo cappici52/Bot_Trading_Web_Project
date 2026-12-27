@@ -11,6 +11,7 @@ def test_single_refresh(monkeypatch,tmp_path):
     monkeypatch.setattr(center,"ROOT",tmp_path)
     monkeypatch.setattr(center,"news_monitor",lambda:asyncio.sleep(3600))
     monkeypatch.setattr(center,"monitor37",lambda state:asyncio.sleep(3600))
+    monkeypatch.setattr(center,"monitor46",lambda state:asyncio.sleep(3600))
     monkeypatch.setattr(center,"research",build)
     async def check():
         async with center.lifespan(center.app):
