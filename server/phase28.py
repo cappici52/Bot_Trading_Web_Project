@@ -201,6 +201,17 @@ def audit44(response: Response):
         raise HTTPException(503, "Audit unavailable") from exc
 
 
+@app.get("/api/phase57")
+def phase57(response: Response):
+    from fastapi import HTTPException
+    from .phase57 import report
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return report()
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(503, "Market regime study unavailable") from exc
+
+
 @app.get("/api/phase56")
 def phase56(response: Response):
     from fastapi import HTTPException
