@@ -55,7 +55,8 @@ def load(db, slot):
 
 def current(q, at, session, active):
     return (q is not None and q.symbol in SYMBOLS and q.symbol in active
-            and 0 <= at-session < 30000 and session <= q.event_time <= q.received_at <= at
+            and 0 <= at-session < 30000 and session <= q.event_time <= at
+            and session <= q.received_at <= at and q.event_time-q.received_at <= 1000
             and q.clock_offset_ms == 0 and q.sequence >= 0
             and all(math.isfinite(float(x)) for x in (q.ask,q.bid,q.ask_size,q.bid_size))
             and eligible(q,q.symbol,at))
@@ -125,5 +126,10 @@ def snapshot(db, quotes, at, session, active):
         books[book] = dict(cash=funds, value=value, positions=positions, closed=n, wins=wins)
     slot = upcoming(at)
     ready, plan = load(db,slot)
+    recent = [dict(book=b,symbol=s,entered=t,ask=a,exited=e,bid=bid,pnl=pnl)
+              for b,s,t,a,e,bid,pnl in db.execute(
+                  "SELECT book,symbol,entered,ask,exited,bid,proceeds-amount FROM trades "
+                  "ORDER BY coalesce(exited,entered) DESC,book,symbol LIMIT 30")]
     return dict(at=at, slot=slot, end=slot+WINDOW, capital=CAPITAL, ready=ready, plan=plan,
+                recent=recent,
                 books=books, fresh=sorted(live), missing=sorted(set(SYMBOLS)-live.keys()))

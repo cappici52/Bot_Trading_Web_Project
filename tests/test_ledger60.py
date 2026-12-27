@@ -24,6 +24,10 @@ def test_reject_ineligible_expired_and_early():
     db = sqlite3.connect(":memory:")
     setup(db)
     q = tick()
+    ahead = replace(q,event_time=T+550)
+    assert not current(ahead,T+500,T,{S})
+    assert current(ahead,T+551,T,{S})
+    assert not current(replace(q,event_time=T+1600),T+1601,T,{S})
     for bad in [replace(q,source="fixture"),replace(q,bid=q.ask),replace(q,venue="other"),
                 replace(q,event_time=T-1),replace(q,event_time=T+501),replace(q,ask_size=Decimal(".01")),
                 replace(q,bid=Decimal("NaN")),tick(t=T+100)]:
