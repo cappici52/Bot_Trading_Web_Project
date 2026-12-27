@@ -17,13 +17,13 @@ def blocks(n):
     return ((starts[:, :, None]+np.arange(4)) % n).reshape(len(starts), -1)[:, :n]
 
 
-def score(take, normal, stress, base, stressed_base, idx, coverage):
+def score(take, normal, stress, base, stressed_base, idx, coverage, *, tail=.05/24):
     r = np.where(take, normal, 0).mean(1)
     s = np.where(take, stress, 0).mean(1)
     wealth = np.r_[1., np.cumprod(1+r)]
     dd = float(max(1-wealth/np.maximum.accumulate(wealth)))
     first, second = map(compound, np.array_split(r, 2))
-    lower, edge = (float(np.quantile(x[idx].mean(1), .05/24)) for x in (r, r-base))
+    lower, edge = (float(np.quantile(x[idx].mean(1), tail)) for x in (r, r-base))
     n = int(take.sum())
     net, costly = compound(r), compound(s)
     gates = dict(data=coverage >= .9, count=n >= 50, halves=min(first, second)>0,
