@@ -22,7 +22,11 @@ def bars(x,n):
 
 
 def levels(x, n):
-    b = bars(x,n).copy()
+    return closed_levels(bars(x,n), n*MINUTE)
+
+
+def closed_levels(candles, width):
+    b = candles.copy()
     prev = b.close.shift()
     delta = b.close-prev
     def smooth(series):
@@ -35,7 +39,7 @@ def levels(x, n):
     b["atr"] = smooth(np.maximum(prev,b.high)-np.minimum(prev,b.low))
     b["bottom"] = b.low.rolling(15).min()
     b["top"] = b.high.rolling(15).max()
-    b.index += n*MINUTE
+    b.index += width
     return b.dropna()
 
 
