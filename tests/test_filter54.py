@@ -13,6 +13,7 @@ def test_levels_do_not_promote_without_forward():
 
 
 def test_purge_and_future_shift():
+    pytest.importorskip("sklearn")
     data = [dict(end=i*DAY,x=[i,i%3],win=i%2) for i in range(60)]
     n,a = fit(data,41*DAY)
     assert n==40
