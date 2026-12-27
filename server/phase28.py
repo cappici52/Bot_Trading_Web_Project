@@ -201,6 +201,17 @@ def audit44(response: Response):
         raise HTTPException(503, "Audit unavailable") from exc
 
 
+@app.get("/api/phase59")
+def phase59(response: Response):
+    from fastapi import HTTPException
+    from .phase59 import report
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return report()
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(503, "Weekly ML study unavailable") from exc
+
+
 @app.get("/api/phase58")
 def phase58(response: Response):
     from fastapi import HTTPException
