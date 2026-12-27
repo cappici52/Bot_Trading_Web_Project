@@ -756,3 +756,11 @@ This is a separate daily experiment. A positive one-day return with nonpositive 
 Train regularized logistic regression with training-only standardization and shallow gradient boosting on 2021–22. Fit sigmoid calibration in January–June 2023. In July–December 2023 choose the highest net return per opportunity from five thresholds (40–60% by 5 points, ≥100 accepted, ties prefer higher). Purge spanning labels and leave one day before each boundary. The January 2024–July 2025 test reserves ANKR, CELR, CVC, DGB, NKN, SC, SKL and DUSK. These symbols are separate from fitting. Other research has used overlapping market dates.
 
 Compare Brier and ten-bin expected calibration error against the training win-rate constant. Per-opportunity returns assign zero to skips. Per-trade returns exclude them. These equal-size comparisons do not model a shared portfolio. Simultaneous signals, asset selection and repeated market history limit inference. Do not retune on this test.
+
+## Phase 56 · Weekly strategy screen
+
+From the repository root with the project environment active, use the existing Phase 24 archive (build with `python -m server.archive24` if missing), run `python -m server.archive56` for public Binance daily candles, then `python -m server.phase56` once. Open [Six strategies](http://127.0.0.1:8791/?hub36#56). The API only reads the cached study. Missing reports are unavailable. No order path, retraining or promotion.
+
+The 40-asset screen (Apr 2021–Dec 2023) and disjoint eight-asset check (Jan 2024–Jul 2025) use Sunday UTC closes, one day of delay and Tuesday open to next Tuesday open. See the dashboard for all six fixed rules. Weekly equal capital slots remain cash for skipped or incomplete windows. Full round trips every week include 15 or 22.5 bp per side. Weekly drawdown can understate intraperiod losses.
+
+Both panels require 90% coverage, 50 entries, positive halves and stressed net, beating unfiltered weekly buying under both costs, drawdown ≤30% and positive weekly mean lower bounds vs cash and unfiltered. Paired circular four-week blocks preserve simultaneous asset moves (10,000 draws, one-sided 0.05/24 within this study). Asset selection can introduce survivorship bias. Dates and symbols change together. This is historical screening only.
