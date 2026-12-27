@@ -201,6 +201,17 @@ def audit44(response: Response):
         raise HTTPException(503, "Audit unavailable") from exc
 
 
+@app.get("/api/phase47")
+def phase47(response: Response):
+    from fastapi import HTTPException
+    from .phase47 import report
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return report()
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(503, "Holding comparison unavailable") from exc
+
+
 @app.get("/api/phase46")
 def phase46(response: Response):
     response.headers["Cache-Control"] = "no-store"
