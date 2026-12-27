@@ -64,6 +64,9 @@ export function SetupWatch({symbol, plans, frame, change, selected, show, second
     </div>
     <p className="hint">{t('Scenarios only. No orders. Scores are points, not probabilities. SELL models downside only.')}</p>
     <p className="hint">{language==='th'?'ML 61 · หลังแท่งยืนยันเท่านั้น · สถิติรวม BTC ETH SOL แยกฝั่งและกรอบเวลา เม.ย.–ก.ค. 2025 · ต้นทุนขาละ 0.15% · วัดผลสดอัตโนมัติเฉพาะ 15m และ 1h':'ML 61 · Conditional on confirmation · BTC ETH SOL pooled by side and interval, Apr–Jul 2025 · 0.15% per side · Automatic live observations only for 15m and 1h'}</p>
+    <a className="hint underline" href="http://127.0.0.1:8791/?hub36#62" target="_blank" rel="noreferrer">
+      {language==='th'?'Phase 62 · เทียบผลสดทั้ง 5 กรอบเวลากับกฎกลับสู่ค่าเฉลี่ย ↗':'Phase 62 · Compare all five live intervals with mean reversion ↗'}
+    </a>
     {memoryOnly && <p role="alert">{t('Queue saved in memory only')}</p>}
     {!plans.length ? <p className="panel panel-pad">{t('Waiting for fresh Binance quotes, account data and 15 closed bars.')}</p> :
       !visible(side).length ? <p className="panel panel-pad">{t('No matching setups. Pin a card in Live scan until the next close.')}</p> :
