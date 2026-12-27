@@ -49,7 +49,8 @@ def allocations(close, dates):
     return plans
 
 
-def panel(frames, key):
+def panel(frames, key, *, strategy="rotation", allocate=allocations,
+          controls=("matched", "constant", "cash")):
     start, end = [int(pd.Timestamp(v, tz="UTC").timestamp()*1000)
                   for v in base.WINDOWS[key][:2]]
     idx = pd.RangeIndex(start-52*base.DAY, end+base.DAY, base.DAY)
@@ -59,15 +60,14 @@ def panel(frames, key):
     prices, close = [pd.DataFrame({s: data[s][col] for s in PAIR}) for col in ("open", "close")]
     prices = prices.loc[start:]
     rows, stress = {}, {}
-    for name, plans in allocations(close, prices.index).items():
+    for name, plans in allocate(close, prices.index).items():
         row, stress[name] = assess(prices, plans)
         for h in row["history"]:
             h["weights"] = plans[h["at"]]
         rows[name] = row
     lower = bounds(len(prices)-1)
-    r = rows["rotation"]
-    controls = ("matched", "constant", "cash")
-    edges = {k: lower(stress["rotation"], stress[k]) for k in controls}
+    r = rows[strategy]
+    edges = {k: lower(stress[strategy], stress[k]) for k in controls}
     checks = dict(halves=min(r["first"], r["second"]) > 0, stress=r["stress"] > 0,
                   drawdown=r["drawdown"] <= .30,
                   returns=all(r[v] > rows[k][v] for v in ("net", "stress") for k in controls),
