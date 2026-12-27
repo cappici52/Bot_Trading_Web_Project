@@ -12,3 +12,4 @@ dist/
 *.tsbuildinfo
 *.runtime.lock
 web/public/scanner61.json
+web/public/exits63.json
