@@ -19,3 +19,5 @@ def test_collision_stops_first_and_costs_both_sides():
         assert outcome([[100,100,100]],100,side,2)==-.003
     assert 0<outcome([[105,99,101]],100,1,2)<.04
     assert 0<outcome([[101,95,99]],100,-1,2)<.04
+    assert outcome([[100,97,99]],100,-1,2)==0
+    assert outcome([[103,100,101]],100,1,2)==0

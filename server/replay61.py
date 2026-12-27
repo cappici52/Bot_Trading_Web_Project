@@ -42,10 +42,13 @@ def levels(x, n):
 def outcome(path, entry, sign, risk):
     # Stop first on ambiguous candles. No credit for favorable price gaps.
     protected = False
+    breakeven = 2*COST*entry/(1-sign*COST)
     for high, low, close in path:
         best, worst = (high-entry,low-entry) if sign==1 else (entry-low,entry-high)
-        stop = 2*COST*entry if protected else -risk
+        stop = breakeven if protected else -risk
         if worst <= stop:
+            if protected:
+                return 0.
             move = stop
             break
         if best >= 2*risk:
@@ -53,9 +56,8 @@ def outcome(path, entry, sign, risk):
             break
         if best >= risk:
             protected = True
-            if worst <= 2*COST*entry:
-                move = 2*COST*entry
-                break
+            if worst <= breakeven:
+                return 0.
     else:
         move = sign*(close-entry)
     return (move-COST*(2*entry+sign*move))/entry
