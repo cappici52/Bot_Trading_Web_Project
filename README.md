@@ -702,3 +702,11 @@ Open [BTC allocations](http://127.0.0.1:8791/?hub36#49). Rebuild offline with `p
 Start each period with 10,000 simulated USDT. The primary split puts 70% in passive BTC and 30% in the Phase 48 14-day exit strategy using Phase 46 entries. Compare 100%, 90%, 70%, 50%, 30% and 0% initial passive weights. Cash earns zero. Capital compounds independently without transfers. Ending core share measures the passive sleeve's share of total value, not total BTC exposure. Both sleeves can hold BTC at the same time. With no rebalancing, net return is a weighted average of the two endpoints. Drawdown is calculated on the combined daily path.
 
 Use matched days and close at segment boundaries. Missing periods break the graph and exclude rolling 30-day windows crossing them. Positive and negative capture follow Phase 48. Costs per side are 0.15% or 0.225% under stress. These panels reuse history already examined when choosing the rule. They cannot establish out-of-sample performance.
+
+## Phase 50 · Dynamic BTC
+
+Open [Dynamic BTC](http://127.0.0.1:8791/?hub36#50). To rebuild offline run `python -m server.phase50` with the Phase 48 historical inputs. Phase 28 reads data/phase50/dynamic.json. Switch periods or charts and use the date slider to inspect a historical decision, BTC weight and next-day liquidation value. No new service, prospective data access or orders.
+
+At 12:00 UTC use 7, 14 and 28-day returns through 11:00 UTC in that order. Positive is + and zero or below is −. Target weights are 100% for +++, 70% for +−+ or −++, 40% for −+− or −−+, 50% for +−− or ++− and zero for −−−. Starting in cash, adjust at most 25 percentage points per day. Ignore differences below five points. The zero target overrides both limits. Calculate units to achieve the bounded weight after costs. Charge only on traded notional at 0.15% or 0.225% under stress. Uninvested cash earns zero.
+
+Compare with the three Phase 49 references, each starting with 10,000 simulated USDT. Daily valuations reserve liquidation costs. Segment endings force a sale included in transaction counts. The chart shows the opening adjustment and next-day value. Gaps break curves and rolling 30-day windows. Capture uses summed returns on matched positive and negative benchmark days. Reused historical data limits inference. No automatic changes to existing experiments.
