@@ -71,3 +71,25 @@ test('closed price structure, gap fill and directional efficiency', () => {
   assert.equal(patterns([...gap,rows[0]]).gaps.length,0)
   assert.equal(patterns([]).sweep,'Unavailable')
 })
+
+import { probability, confirms } from './src/evidence61.ts'
+import { period } from './src/scan.ts'
+
+test('scanner gates probability on calibration and local sample size',()=>{
+ const bin={bucket:5,n:30,actual:.5,pred:.5}
+ const model={checked:true,weights:[1],intercept:0,bins:[bin]}
+ assert.equal(probability({model},[0]),.5)
+ bin.n=29
+ assert.equal(probability({model},[0]),null)
+ bin.n=50
+ model.checked=false
+ assert.equal(probability({model},[0]),null)
+ assert.deepEqual(Object.keys(period),['5m','15m','1h','4h','1d'])
+})
+test('five minute setup requires closed one minute confirmation before expiry',()=>{
+ const p={frame:'5m',side:'BUY',entry:100,risk:2,distance:.1,expires:300000}
+ const bars=[{time:0,open:101,close:99},{time:60000,open:99,close:101,low:98,high:102}]
+ assert.equal(confirms(p,bars,120000,period['5m']),true)
+ assert.equal(confirms(p,bars,119999,period['5m']),false)
+ assert.equal(confirms(p,bars,300000,period['5m']),false)
+})

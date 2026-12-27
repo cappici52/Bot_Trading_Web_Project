@@ -93,7 +93,7 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
   const [levels, setLevels] = useState(false)
   const [fit, setFit] = useState(0)
   const [revision, refresh] = useState(0)
-  const [history, setHistory] = useState<{symbol: string; values: Readings}>()
+  const [history, setHistory] = useState<{symbol: string; values: Readings; minutes: Bar[]}>()
   const {symbol, last_candle} = asset
   useEffect(() => {
     const controller = new AbortController()
@@ -107,7 +107,7 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
       const now = Date.now()
       const values = Object.fromEntries(frames.map(key => [key,
         analyse(closedBars(data[Math.max(0, sources.indexOf(key))], key, now))])) as Readings
-      setHistory({symbol, values})
+      setHistory({symbol, values, minutes:data[0].filter(b=>b.time+60000<=now)})
       timer = window.setTimeout(read, 60000)
     }
     void read()
@@ -219,7 +219,7 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
           <details><summary>{t('Show reasoning')}</summary>
             <p>1h · {t(hour?.trend??'Unavailable')} / 4h · {t(values?.['4h'].trend??'Unavailable')}</p>
             {info.gaps.slice(-3).map((g,i)=><p key={i}>FVG {t(g.side)} · {format(g.low)} – {format(g.high)}</p>)}
-            <p>{t('Wait for a closed 5m engulfing candle in the zone.')}</p>
+            <p>{t(scanFrame==='5m'?'Wait for a closed 1m engulfing candle in the zone.':'Wait for a closed 5m engulfing candle in the zone.')}</p>
             <p>{t('Similar closed setups')} · {similar.filter(r=>r.pnl!>0).length} / {similar.length} {t('profitable')}</p>
             <p>{t('Levels use the planned entry. TP3 is for reference only.')}</p>
           </details>
@@ -228,6 +228,7 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
       </div>
     </div>
     <SetupWatch key={symbol} symbol={symbol} frame={scanFrame} plans={plans} selected={overlay} seconds={seconds}
+      confirmation={scanFrame==='5m'?history?.minutes??[]:values?.['5m'].bars??[]}
       observations={match} change={f => {setScanFrame(f); setOverlay('')}} show={id => {
         setOverlay(id); setLayer('Setup watch')
         if (id) {

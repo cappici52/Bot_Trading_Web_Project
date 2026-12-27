@@ -1,8 +1,8 @@
 import type { Asset, State } from './api'
 import type { analyse } from './technical'
 
-export type ScanFrame = '15m' | '1h'
-export const period = { '15m': 900000, '1h': 3600000 }
+export const period = { '5m':300000,'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000 }
+export type ScanFrame = keyof typeof period
 type Metrics = ReturnType<typeof analyse>
 
 export function scan(asset: Asset, state: State, row: Metrics | undefined, frame: ScanFrame, now: number) {
@@ -54,7 +54,8 @@ export function scan(asset: Asset, state: State, row: Metrics | undefined, frame
       const score = checks.reduce((n, c) => n + (c.pass ? c.weight : 0), 0)
       const confirmed = !invalid && score === 100
       const id = [asset.symbol, frame, last.time, side, zone, entry, stop].join(':')
-      result.push({id, side, zone, frame, entry, stop, tp1, tp2, distance, risk, costs, price, rsi, atr,
+      const inputs = [sign,zone,rsi,risk/entry,sign*(last.close-last.open)/risk,sign*(last.close-entry)/risk]
+      result.push({id, side, zone, frame, entry, stop, tp1, tp2, distance, risk, costs, price, rsi, atr,inputs,
         quantity, loss: quantity && quantity * (risk + costs), equity, score, checks, invalid, confirmed,
         expires: last.time + 2 * width, ratio: (2 * risk - costs) / (risk + costs)})
     }
