@@ -6,6 +6,8 @@ import {useLocale} from './locale'
 import './horizons.css'
 import './meta.css'
 import './planner35.css'
+import Phase67 from './Phase67'
+import {remaining} from './scanExpiry'
 
 type Plan={
  action:string;state:string;style:string;scale:string;created:number;expires:number;score:number
@@ -15,12 +17,12 @@ type Plan={
 }
 type Scan={plan:Plan;bid:number;ask:number;bars:Bar[];valid:number;at:number;event:number}
 type Item={symbol:string;id:number;state:string;plan:Plan;progress:{entry?:number;stop?:number;reached?:number;exit?:number;pnl?:number;reason?:string;cause?:string}}
-type Report={at:number;feed:string;symbols:string[];scans:Record<string,Scan>;paused:boolean;weights:Record<string,number>
+export type Report={at:number;feed:string;symbols:string[];scans:Record<string,Scan>;paused:boolean;weights:Record<string,number>
  queue:Item[];journal:Item[];news:string;headline?:{title:string;url:string}
  stats:{style:string;band:number;total:number;completed:number;gaps:number;wins:number;pnl:number|null;tp1:number}[]
  history:{day?:string[];swing?:string[];technical?:{rows:Record<string,{n:number;wins:number;mean:number|null}>}}}
 
-export default function Planner35(){
+export default function Planner35({overview=false}:{overview?:boolean}){
  const {language,setLanguage,format:f,timestamp:time,t}=useLocale()
  const tr=(th:string,en:string)=>language==='th'?th:en
  const [data,set]=useState<Report>(),[tab,open]=useState(0),[symbol,select]=useState('BTCUSDT')
@@ -52,12 +54,20 @@ export default function Planner35(){
     if(!r.ok)throw Error()
     const x:Report=await r.json()
     if(c.signal.aborted)return
-    const ttl=Math.min(5000,...Object.values(x.scans).map(v=>v.valid-x.at))-(performance.now()-start)
     clearTimeout(stale)
-    if(ttl<=0)x.scans={}
-    set(x);fail(false)
-    stale=window.setTimeout(()=>set(old=>old&&({...old,scans:{}})),Math.max(0,ttl))
-   }catch{if(!c.signal.aborted){set(undefined);fail(true)}}
+    function publish(){
+     const elapsed=performance.now()-start
+     const scans:Report['scans']={}
+     let next=Infinity
+     for(const [s,v] of Object.entries(x.scans)){
+      const ttl=remaining(v,x.at,elapsed)
+      if(ttl>0){scans[s]=v;next=Math.min(next,ttl)}
+     }
+     set({...x,scans})
+     if(Number.isFinite(next))stale=window.setTimeout(publish,Math.ceil(next))
+    }
+    publish();fail(false)
+   }catch{clearTimeout(stale);if(!c.signal.aborted){set(undefined);fail(true)}}
    if(!c.signal.aborted)timer=window.setTimeout(load,1400)
   }
   void load()
@@ -76,10 +86,7 @@ export default function Planner35(){
    reload(x=>x+1)
   }catch{alert(unavailable)}
  }
- if(!data)return <main className="workspace">{error?unavailable:'…'}</main>
- const scan=data.scans[symbol],queued=data.queue.find(x=>x.symbol===symbol)
- const item=tab===1?queued:undefined
- const p=item?.plan??scan?.plan
+
  const guidance:Record<string,string>={
   cost:tr('รอผลตอบแทนสุทธิที่ TP2 อย่างน้อย 1.25 เท่าของความเสี่ยงและสเปรดไม่เกิน 5 bp','Wait for TP2 reward/risk ≥1.25 and spread ≤5 bp.'),
   flow:tr('รอให้ทั้งปริมาณซื้อเชิงรุกและมูลค่าฝั่งเสนอซื้อเหนือกว่าฝั่งขาย','Wait for buyers to lead in both taker volume and displayed depth.'),
@@ -89,6 +96,11 @@ export default function Planner35(){
   volatile:tr('ความผันผวนรายชั่วโมงสูงเกินเกณฑ์','Hourly volatility exceeds the limit.'),
   btc:tr('ราคาสัมพันธ์กับ BTC สูงและ BTC ลดลงเกิน 1% ในชั่วโมงล่าสุด','High BTC correlation while BTC fell over 1% in the last closed hour.')
  }
+ if(overview)return <Phase67 data={data} labels={labels} guidance={guidance} error={error}/>
+ if(!data)return <main className="workspace">{error?unavailable:'…'}</main>
+ const scan=data.scans[symbol],queued=data.queue.find(x=>x.symbol===symbol)
+ const item=tab===1?queued:undefined
+ const p=item?.plan??scan?.plan
  const entries=tab===1?data.queue.map(x=>x.symbol):tab===2?data.symbols.filter(s=>watch.includes(s)):data.symbols
  const tabs=[tr('สแกนสด','Live Scan'),tr('คิวติดตาม','Active Queue')+' ('+data.queue.length+')',tr('รายการโปรด','Watchlist'),tr('สมุดบันทึก','Journal'),tr('วัดผล','Performance')]
  const detail=(plan:Plan,progress?:Item['progress'])=><dl className="hz-list">

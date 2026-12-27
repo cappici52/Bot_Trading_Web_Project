@@ -1,6 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyse, closedBars } from './src/technical.ts'
+import { remaining } from './src/scanExpiry.ts'
+
+test('a scan expires on the earliest age, depth or plan limit including response time',()=>{
+  const q={bid:1,ask:2,event:99,at:100,valid:9000,plan:{expires:10000}}
+  assert.equal(remaining(q,5000,20),80)
+  assert.equal(remaining({...q,valid:110},100,10),0)
+  assert.equal(remaining({...q,plan:{expires:112}},100,11),1)
+  for(const invalid of [{at:101},{event:0},{bid:3},{ask:Infinity},{valid:NaN}]){
+    assert.equal(remaining({...q,...invalid},100,0),0)
+  }
+})
 
 const rows = Array.from({length: 90}, (_, i) => ({time: i * 60000, open: i, low: i, high: i + 2, close: i + 1, volume: 2}))
 test('groups complete UTC buckets and ignores the open minute', () => {
