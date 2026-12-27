@@ -2,6 +2,25 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyse, closedBars } from './src/technical.ts'
 import { remaining } from './src/scanExpiry.ts'
+import { collect, summarize } from './src/outcomes68.ts'
+
+test('only complete closed net outcomes enter the matching asset, interval and regime',()=>{
+  const entry=(state,pnl,symbol='BTCUSDT',scale='1h',market='range')=>
+    ({symbol,plan:{scale,state:market},progress:{pnl},state})
+  const groups=summarize([entry('CLOSED',2),entry('CLOSED',-1),entry('CLOSED',0),
+    entry('CLOSED',null),entry('TRACKING',100),entry('INTERRUPTED',-1),entry('HOLD',0),
+    entry('CLOSED',9,'ETHUSDT'),entry('CLOSED',9,'BTCUSDT','4h'),entry('CLOSED',9,'BTCUSDT','1h','up')])
+  assert.equal(groups.length,4)
+  assert.deepEqual(groups[0],{symbol:'BTCUSDT',scale:'1h',market:'range',total:7,closed:3,wins:1,
+    losses:1,flat:1,pnl:1,pending:1,gaps:1,skipped:1,unknown:1})
+})
+
+test('pages cannot double count or publish incomplete evidence',async()=>{
+  const page=id=>({stats:[{total:2}],journal:[{id,symbol:'ETHUSDT',plan:{state:'up',scale:'1h'},state:'HOLD',progress:{}}]})
+  assert.equal((await collect(page(2),async()=>page(1)))[0].total,2)
+  await assert.rejects(collect(page(2),async()=>page(2)))
+  await assert.rejects(collect(page(2),async()=>({...page(1),stats:[{total:3}]})))
+})
 
 test('a scan expires on the earliest age, depth or plan limit including response time',()=>{
   const q={bid:1,ask:2,event:99,at:100,valid:9000,plan:{expires:10000}}
