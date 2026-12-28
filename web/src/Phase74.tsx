@@ -45,6 +45,7 @@ export default function Phase74(){
  const lines=p.decisions.filter(d=>filter==='all'||(filter==='skip'?!d.trade:d.state===filter)).reverse()
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">74 · {tr('ย้อนหลังเท่านั้น','Historical only')}</span>
+ <a className="h-up" href={routes[75]}>{tr('กรองหลายกรอบเวลา','Timeframe filters')} ↗</a>
  <a className="h-up" href={routes[73]}>{tr('กฎขายเดิม','Exit rules')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header flex-wrap"><div><h1>{tr('พอร์ตปรับตามสภาพตลาด','Adaptive portfolio')}</h1>
