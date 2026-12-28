@@ -18,13 +18,15 @@ def impact(rows):
                 avoided=sum(max(-v,0) for v in removed))
 
 
-def panel(frames,closes,start,end):
+def panel(frames,closes,start,end,*,macro_only=False):
+    stages = STAGES[:2] if macro_only else STAGES
+    candidate = stages[-1]
     trades = prepare(frames,start,end)
     if not trades:
         raise ValueError("No complete entries")
     observations = {(t,s):context(frames[s],frames["BTCUSDT"],closes,t) for t,s,_,_ in trades}
     scores,curves,fills = {},{},{}
-    for stage in STAGES:
+    for stage in stages:
         picks = {k:policy(x,stage) for k,x in observations.items()}
         row = simulate(trades,stage,start,end,decisions=picks)
         stress = simulate(trades,stage,start,end,1.5,decisions=picks)
@@ -33,14 +35,15 @@ def panel(frames,closes,start,end):
                              days=len({r["t"]//DAY for r in log}))
         curves[stage] = stress["curve"]
         fills[stage] = {(r["t"],r["symbol"]):r["pnl"] for r in log}
-    rows = [dict(t=t,symbol=s,**x,why=reason(x),prior=fills["original"].get((t,s)),
-                 result=fills["full"].get((t,s))) for (t,s),x in observations.items()]
-    breakdown = {k:impact([r for r in rows if r["why"]==k]) for k in (*STAGES[1:],"missing")}
+    rows = [dict(t=t,symbol=s,**x,why="accepted" if (t,s) in fills[candidate] else reason(x),
+                 prior=fills["original"].get((t,s)),result=fills[candidate].get((t,s)))
+            for (t,s),x in observations.items()]
+    breakdown = {k:impact([r for r in rows if r["why"]==k]) for k in (*stages[1:],"missing")}
     coverage = min(len(f.loc[start:end-1])/((end-start)//MINUTE) for f in frames.values())
     lower = lower_bound((end-start)//DAY)
-    cash = lower(curves["full"],CAPITAL)
-    edge = lower(curves["full"],curves["original"])
-    full = scores["full"]
+    cash = lower(curves[candidate],CAPITAL)
+    edge = lower(curves[candidate],curves["original"])
+    full = scores[candidate]
     checks = dict(count=full["n"]>=50,days=full["days"]>=20,dd=full["dd"]<=.30,
                   coverage=coverage>=.99 and all(r["why"]!="missing" for r in rows),
                   halves=min(full["halves"])>0,stress=full["stress"]>0,cash=cash>0,edge=edge>0)
