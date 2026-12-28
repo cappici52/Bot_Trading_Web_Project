@@ -32,10 +32,14 @@ def context(series,btc,at):
     frames["5m"] = aggregate(series["1m"],at,5,44)
     frames["15m"] = aggregate(series["1m"],at,15,15)
     h = indicators(frames["1h"]).iloc[-1]
+    return describe(frames,closed(btc,at,HOUR,49),h)
+
+
+def describe(frames,major,h):
+    """Shared calculation on complete, already closed frames."""
     def ret(x):
         c = np.array([b.close for b in x])
         return c[1:]/c[:-1]-1
-    major = closed(btc,at,HOUR,49)
     a,b = ret(frames["1h"][-49:]),ret(major)
     corr = float(np.corrcoef(a,b)[0,1]) if min(a.std(),b.std())>0 else None
     def rising(bars):
@@ -79,27 +83,35 @@ def levels(entry,atr,capital=10000.):
                 rr=net(targets[1])/risk,trail=1.5*atr,capital=capital)
 
 
-def propose(c,ask,spread,imbalance,pressure,news,at,capital=10000.):
+def price_plan(c,reference,at,capital=10000.):
     tf,h = c["tf"],c["tech"]
-    entry = min(ask,c["close"],c["support"]+.5*c["atr"] if c["state"]=="range" else c["close"])
+    entry = min(reference,c["close"],c["support"]+.5*c["atr"] if c["state"]=="range" else c["close"])
     p = levels(entry,c["atr"],capital)
     agree = sum(tf.values())
     flags = dict(trend=tf["1d"] and tf["4h"],technical=bool(h["ema_fast"]>h["ema_slow"]
         and h["macd"]>h["macd_signal"] and 40<=h["rsi"]<=70 and h["bb_low"]<=c["close"]<=h["bb_high"]),
         structure=c["support"]<entry<c["resistance"] and entry-c["support"]<=c["atr"],
-        flow=pressure is not None and pressure>0 and imbalance>0,alignment=agree>=4,
-        news=news=="quiet",cost=p["rr"]>=1.25 and spread<=5)
-    score = sum(WEIGHTS[k] for k,v in flags.items() if v)
-    blocks = [k for k in ("cost","flow","news") if not flags[k]]
+        alignment=agree>=4)
+    blocks = []
     if c["state"] in ("down","volatile"):
         blocks.append(c["state"])
     if c["corr"] is not None and c["corr"]>.6 and c["btc"]<-.01:
         blocks.append("btc")
-    if score<70:
-        blocks.append("score")
     expiry = at+{"day":HOUR,"swing":4*HOUR,"position":DAY}[c["style"]]
     if c["style"]=="day":
         expiry = min(expiry,((at+7*HOUR)//DAY+1)*DAY-7*HOUR)
-    return dict(**p,**{k:v for k,v in c.items() if k!="bars"},created=at,expires=expiry,
+    return dict(**p,created=at,expires=expiry,flags=flags,blocks=blocks)
+
+
+def propose(c,ask,spread,imbalance,pressure,news,at,capital=10000.):
+    p = price_plan(c,ask,at,capital)
+    flags = p.pop("flags")
+    flags.update(flow=pressure is not None and pressure>0 and imbalance>0,
+                 news=news=="quiet",cost=p["rr"]>=1.25 and spread<=5)
+    score = sum(WEIGHTS[k] for k,v in flags.items() if v)
+    blocks = [k for k in ("cost","flow","news") if not flags[k]]+p.pop("blocks")
+    if score<70:
+        blocks.append("score")
+    return dict(**p,**{k:v for k,v in c.items() if k!="bars"},
                 score=score,flags=flags,blocks=blocks,news=news,spread=spread,imbalance=imbalance,
                 pressure=pressure,action="HOLD" if blocks else "WAIT_CONFIRM")
