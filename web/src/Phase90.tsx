@@ -41,6 +41,7 @@ export default function Phase90(){
  const date=(t:number)=>new Date(t).toISOString().slice(0,16).replace('T',' ')
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">90 · {tr('ย้อนหลังเท่านั้น','Historical only')}</span>
+ <a className="h-up" href={routes[91]}>{tr('กู้ผลแผน','Plan recovery')} ↗</a>
  <a className="h-up" href={routes[89]}>Phase 89 ↗</a><a className="h-up" href={routes[35]}>{tr('แผนเทรด','Planner')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header"><div><h1>{tr('โมเดลประเมินคุณภาพแผน','Plan quality models')}</h1>
