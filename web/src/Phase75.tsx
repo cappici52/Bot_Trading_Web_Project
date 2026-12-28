@@ -47,6 +47,7 @@ export default function Phase75({repeat=false}:{repeat?:boolean}){
  const path=(a:Account)=>a.curve.map((v,j)=>[900*j/last,y(v)].join(',')).join(' ')
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">{repeat?76:75} · {tr('ย้อนหลังเท่านั้น','Historical only')}</span>
+ {repeat&&<a className="h-up" href={routes[77]}>Phase 77 ↗</a>}
  <a className="h-up" href={routes[repeat?75:76]}>Phase {repeat?75:76} ↗</a>
  <a className="h-up" href={routes[74]}>{tr('พอร์ตเดิม','Original portfolio')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
