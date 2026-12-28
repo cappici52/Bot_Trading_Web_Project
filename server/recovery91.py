@@ -13,7 +13,7 @@ def valid(bar):
             and 0<bar[2]<=min(bar[0],bar[3])<=max(bar[0],bar[3])<=bar[1])
 
 
-def replay(p,x,bars,now):
+def replay(p,x,bars,now,*,fixed_target=None):
     """Use only full minutes after the last persisted proof or hypothetical signal."""
     confirmed = "entry" in x
     trigger = x.get("trigger")
@@ -33,6 +33,8 @@ def replay(p,x,bars,now):
         stop = p["stop"]
         result = dict(reached=0)
     one,two,three = p["targets"]
+    target = three if fixed_target is None else p["targets"][fixed_target-1]
+    target_reason = "tp3" if fixed_target is None else f"tp{fixed_target}"
     result["fromTime"] = t
     while True:
         if "entered" not in result and t>=deadline:
@@ -59,9 +61,9 @@ def replay(p,x,bars,now):
                 price,reason = o,"time"
             elif o<=stop:
                 price,reason = o,"stop"
-            elif o>=three:
-                price,reason = o,"tp3"
-                result["reached"] = 3
+            elif o>=target:
+                price,reason = o,target_reason
+                result["reached"] = fixed_target or 3
             elif l<=stop:
                 price,reason = stop,"stop"
                 result["reached"] = max(result["reached"],int(o>=one)+int(o>=two))
@@ -69,11 +71,11 @@ def replay(p,x,bars,now):
                     result["ambiguous"] = True
             else:
                 result["reached"] = max(result["reached"],sum(h>=v for v in p["targets"]))
-                if h>=three:
-                    price,reason = three,"tp3"
+                if h>=target:
+                    price,reason = target,target_reason
                 elif t+MINUTE==deadline:
                     price,reason = c,"time"
-                elif result["reached"]:
+                elif fixed_target is None and result["reached"]:
                     stop = max(stop,h-p["trail"])
             if price is not None:
                 sell = price*(1-SLIP)
