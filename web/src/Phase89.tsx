@@ -45,6 +45,7 @@ export default function Phase89(){
  const alt={...eth,n:eth.n+sol.n,wins:eth.wins+sol.wins,gross:eth.gross+sol.gross,net:eth.net+sol.net,stress:eth.stress+sol.stress}
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">89 · {tr('จำลองย้อนหลัง','Historical only')}</span>
+ <a className="h-up" href={routes[90]}>{tr('โมเดลประเมินแผน','Plan quality')} ↗</a>
  <a className="h-up" href={routes[88]}>Phase 88 ↗</a><a className="h-up" href={routes[35]}>{tr('แผนเทรด','Planner')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header"><div><h1>{tr('คัดแผนตามสภาพตลาด','Market filters')}</h1>
