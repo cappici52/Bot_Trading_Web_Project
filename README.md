@@ -952,3 +952,13 @@ Using Phase 74 exits, a large win means realized net strictly above 10%. All oth
 Fit one L2 logistic model (penalty 4, unpenalized intercept) on 223 trades from seven windows in 2021–2023. Freeze scaling and median training logit before scoring both later windows independently. AUC measures ranking against all other entries. Each 10,000 USDT simulation retains original slots, allocations, costs and exits. Require AUC above 0.5, improved large-win share, ≥99% coverage without missing signals, ≥50 entries on ≥20 dates, positive halves and 1.5× cost stress, drawdown ≤30% and positive stressed lower bounds versus cash and Phase 74 (20,000 paired circular 14-day samples, tail 0.05/28).
 
 The filter retained 8 of 21 large wins in 2024 and 5 of 8 in Jan–Jul 2025. It failed both evaluations. These periods were studied previously. Associations do not establish causes or live accuracy. No live signals change.
+
+## Phase 80 · Monthly retraining and market regimes
+
+Keep the Phase 79 prerequisites and report. Run `python -m server.phase80`, then `npm run build` under web. Open [Phase 80](http://127.0.0.1:8791/?hub36#80) with the hub and Phase 35 running. Choose a period, then select either model for its regime and monthly tables. The protocol and report under data/phase80 and web/public/study80.json stay local.
+
+Compare the original Phase 74 portfolio, frozen Phase 79 filter and expanding monthly refit on identical opportunities. Each UTC month starts with only labels whose full seven-day horizon ended strictly before the cutoff. Refit scaling, logistic coefficients and median threshold together. Portfolio balances reset only between evaluation periods. Both periods must pass Phase 79 gates plus a positive stressed paired lower bound against Phase 79. No live worker or schedule changes.
+
+For diagnosis only, split by the latest completed BTC daily close relative to seven days earlier. Up starts at +3%, down at −3%, otherwise sideways. Missing history stays separate. Monthly drift averages the absolute shifts of the five feature means in original training standard deviations. Compare drift with monthly Brier error minus that of a constant prediction using the original large-win rate. The correlations across 19 months are descriptive and cannot identify a cause.
+
+Refitting improved 2024 net from 10.05% to 15.77% but reduced Jan–Jul 2025 net from 31.77% to 26.90%. Only 49 and 13 trades passed respectively. Neither window met the gates. These historical samples were used in earlier research.

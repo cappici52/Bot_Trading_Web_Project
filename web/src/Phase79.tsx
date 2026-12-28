@@ -39,6 +39,7 @@ export default function Phase79(){
  const groups:Record<string,[string,Row[]]>={all:[tr('ทั้งหมด','All'),p.rows],kept:[tr('ผ่านตัวกรอง','Kept'),p.rows.filter(r=>r.keep)],miss:[tr('กำไรก้อนใหญ่ที่พลาด','Missed large wins'),big.filter(r=>!r.keep)],loss:[tr('ขาดทุนที่ผ่านตัวกรอง','Kept losses'),loss.filter(r=>r.keep)]}
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">79 · {tr('ย้อนหลังเท่านั้น','Historical only')}</span>
+ <a className="h-up" href={routes[80]}>Phase 80 ↗</a>
  <a className="h-up" href={routes[78]}>Phase 78 ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header"><div><h1>{tr('สัญญาณก่อนกำไรก้อนใหญ่','Signals before large wins')}</h1>
