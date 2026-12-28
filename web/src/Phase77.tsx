@@ -42,6 +42,7 @@ export default function Phase77(){
  const pp=tr(' จุด',' pp')
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">77 · {tr('ย้อนหลังเท่านั้น','Historical only')}</span>
+ <a className="h-up" href={routes[78]}>Phase 78 ↗</a>
  <a className="h-up" href={routes[76]}>Phase 76 ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header"><div><h1>{tr('คุณภาพจุดเข้าและออก','Entry and exit timing')}</h1>
