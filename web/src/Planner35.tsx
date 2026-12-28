@@ -119,6 +119,7 @@ export default function Planner35({overview=false}:{overview?:boolean}){
  return <main className="workspace hz meta mx-auto planner35">
  <header className="desk-row"><Activity className="h-up"/><strong>PAPER DESK</strong><span className="tag">PLANNER · 35</span>
  <a href="http://127.0.0.1:8791/">{t('Phase 28 · Research center')} ↗</a>
+ <a href="http://127.0.0.1:8798/?phase87">{tr('เทียบจุดเข้าซื้อ','Entry comparison')} ↗</a>
  <a href="http://127.0.0.1:8798/?phase86">{tr('ตรวจสูตรแผนเทรด','Planner replay')} ↗</a>
  <a href="http://127.0.0.1:8791/?news34">{t('Phase 34 · News')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>

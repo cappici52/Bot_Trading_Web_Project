@@ -36,6 +36,7 @@ export default function Phase86(){
  const head=(labels:string[])=><thead><tr>{labels.map(v=><th key={v}>{v}</th>)}</tr></thead>
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">86 · {tr('วิจัยเท่านั้น','Research only')}</span>
+ <a className="h-up" href={routes[87]}>{tr('เทียบจุดเข้าซื้อ','Entry comparison')} ↗</a>
  <a className="h-up" href={routes[35]}>{tr('กลับหน้าแผน','Planner')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header"><div><h1>{tr('ตรวจสูตรแผนเทรด','Planner replay')}</h1>
