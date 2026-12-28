@@ -77,7 +77,7 @@ def prepare(frames,start,end):
     return sorted(trades,key=lambda v:(v[0],v[1]))
 
 
-def simulate(trades,rule,start,end,scale=1.):
+def simulate(trades,rule,start,end,scale=1.,*,decisions=None):
     fee,slip = FEE*scale,SLIP*scale
     cash = CAPITAL
     active = {}
@@ -85,6 +85,11 @@ def simulate(trades,rule,start,end,scale=1.):
     # Each position contributes marked changes until its realized sale.
     changes = np.zeros((end-start)//MINUTE)
     for t,s,path,atr in trades:
+        weight,exit_rule = (WEIGHT,rule) if decisions is None else decisions[t,s]
+        if not 0 <= weight <= WEIGHT:
+            raise ValueError("Invalid position size")
+        if weight==0:
+            continue
         for asset,(a,b,qty,bars,proceeds) in list(active.items()):
             if b<=t:
                 cash += proceeds
@@ -94,13 +99,14 @@ def simulate(trades,rule,start,end,scale=1.):
         equity = cash+sum(qty*bars[(t-a)//MINUTE,0] for a,b,qty,bars,_ in active.values())
         # Size simultaneous orders from the same pre-order balance.
         if not log or log[-1]["t"]!=t:
-            budget = equity*WEIGHT
+            opening_equity = equity
+        budget = opening_equity*weight
         if cash+1e-7<budget:
             raise ValueError("Insufficient cash")
         price = float(path[0,0])
         qty = budget/(price*(1+slip)*(1+fee))
         cash -= budget
-        i,sale,why = exit_fill(path,rule,atr)
+        i,sale,why = exit_fill(path,exit_rule,atr)
         proceeds = qty*sale*(1-slip)*(1-fee)
         # Intrabar sales become available after that minute, scheduled exits at open.
         exit_at = t+i*MINUTE
