@@ -35,6 +35,7 @@ export default function Phase81(){
  const count=new Set(Object.values(report.panels).flatMap(a=>a.assets.map(r=>r.symbol))).size
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">81 · {tr('ย้อนหลังเท่านั้น','Historical only')}</span>
+ <a className="h-up" href={routes[82]}>Phase 82 ↗</a>
  <a className="h-up" href={routes[80]}>Phase 80 ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header"><div><h1>{tr('ทดสอบกับเหรียญที่ไม่ได้ใช้ฝึก','Testing on unseen assets')}</h1>

@@ -970,3 +970,11 @@ Keep the Phase 24 daily database, Phase 61 BTC archive and Phase 79 report. Run 
 For Jan–Apr and May–Aug 2024, independently rank Phase 24 symbols by the preceding 30 complete UTC days of mean quote turnover. Require ≥10 million USDT daily on average. Take the top 15 excluding BTC, ETH and SOL. Only these three original assets supply training outcomes, including monthly refits after a full seven-day label embargo. The two panels contain 18 distinct test assets. This is a limited historical list with possible selection bias. Dates were studied previously. The test measures transfer across symbols.
 
 Reserve two days per window for history. Split 10,000 simulated USDT into 15 equal balances, each compounding independently at Phase 74 position weights and costs. Average normalized daily balances before measuring drawdown. These returns differ in construction from earlier shared-capital tests. Both periods must pass Phase 79 gates with daily drawdown and positive stressed lower bounds versus cash and Phase 74. Monthly refits also need a positive bound versus Phase 79. Neither filter passed. Across 310 original trades both periods lost money under all three methods.
+
+## Phase 82 · Cost attribution
+
+Keep the Phase 81 archives and reports. Run `python -m server.phase82` and then `npm run build` under web. Open [Phase 82](http://127.0.0.1:8791/?hub36#82) with the hub and Phase 35 running. Select a window and portfolio. Select an asset for its trades or toggle the filter for positive gross results that became nonpositive. The report and its web/public/study82.json copy remain local.
+
+Phase 81 capital is split equally across 15 assets. Gross P&L uses the simulated quantity and reference price change. Deduct slippage of 0.05% on each side plus 0.10% fees on each adjusted fill. Separate replays scale both costs by 0, 0.5, 1 or 1.5 with identical entries, exits and reference prices. Quantities and later balances change, so the zero-cost simulation can differ from gross P&L. Zero costs are hypothetical. No trading settings change.
+
+Across 310 original trades, five flipped. The filtered portfolios reuse some of those trades. In Jan–Apr 2024 the original portfolio gained 20.00 USDT before costs and lost 44.06 after costs. In May–Aug all three methods lost money even in the zero-cost replay.
