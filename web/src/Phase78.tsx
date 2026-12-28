@@ -29,6 +29,7 @@ export default function Phase78(){
  const head=(a:string[])=><thead><tr>{a.map(k=><th key={k}>{k}</th>)}</tr></thead>
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">78 · {tr('ย้อนหลังเท่านั้น','Historical only')}</span>
+ <a className="h-up" href={routes[79]}>Phase 79 ↗</a>
  <a className="h-up" href={routes[77]}>Phase 77 ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header"><div><h1>{tr('ทดสอบวิธีรักษากำไร','Profit protection')}</h1>
