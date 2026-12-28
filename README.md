@@ -920,3 +920,11 @@ Select a period and a comparison row to inspect the equity curve. The journal co
 Keep Phase 74 hourly slots, allocation, costs and exits. Use only completed UTC candles. Skip when BTC closes below both its four-week average (Monday weeks) and its 20-day average on their respective timeframes. Next require the hourly close to be 0.5–5% below the highest high of the last six 4h bars. Finally require a positive 15m range and close at or above its midpoint.
 
 Both reused primary periods require ≥99% coverage, no missing inputs at decisions, ≥50 trades on ≥20 days, positive halves and stressed returns, drawdown ≤30% and positive stressed lower bounds versus cash and Phase 74 (20,000 paired circular 14-day samples at 0.05/28). Six extra quarters are diagnostic only. In Jan–Jul 2025 the full rule earned 14.38% over 14 trades versus 23.00% over 60 originally. It failed the gate and remains offline.
+
+## Phase 76 · Week and day replication
+
+With the Phase 24 daily archive available (`python -m server.archive24`), run `python -m server.archive76` to register the protocol and verify 48 Binance Spot minute files. Run `python -m server.phase76`, then `npm run build` in web. Open [Phase 76](http://127.0.0.1:8791/?hub36#76) with the hub and Phase 35 running. Choose a portfolio for the chart and filter the journal by decision. Archives, locked protocol and report stay local. Repeat runs reuse the saved report.
+
+From 5 Jan 2021 through 31 Mar 2022 UTC, compare Phase 74 with the Phase 75 week and day filter only. December 2020 supplies warm-up. Each portfolio starts with 10,000 simulated USDT once. Fees and slippage are 0.10% and 0.05% per side. Apply the Phase 75 gates to this one period. These dates are new to this comparison but overlap other research. No live trading changes.
+
+The filter returned −5.72% versus −4.63% originally. Drawdown fell from 35.61% to 14.37%. Of 92 original entries, the trend rule removed 42 and incomplete warm-up removed four more despite 99.846% minute coverage. The remaining 46 trades failed the minimum count, both halves lost money and the stressed lower bounds versus cash and Phase 74 were negative. This does not establish a repeatable advantage.
