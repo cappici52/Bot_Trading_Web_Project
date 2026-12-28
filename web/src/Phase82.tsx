@@ -38,6 +38,7 @@ export default function Phase82(){
  const columns=[tr('เทรด','Trades'),...labels,tr('พลิก / เคยชนะก่อนต้นทุน','Flipped / gross wins')]
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">82 · {tr('ย้อนหลังเท่านั้น','Historical only')}</span>
+ <a className="h-up" href={routes[83]}>Phase 83 ↗</a>
  <a className="h-up" href={routes[81]}>Phase 81 ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header"><div><h1>{tr('ขาดทุนเพราะราคาหรือต้นทุน','Price moves and trading costs')}</h1>

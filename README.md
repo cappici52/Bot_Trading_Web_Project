@@ -978,3 +978,11 @@ Keep the Phase 81 archives and reports. Run `python -m server.phase82` and then 
 Phase 81 capital is split equally across 15 assets. Gross P&L uses the simulated quantity and reference price change. Deduct slippage of 0.05% on each side plus 0.10% fees on each adjusted fill. Separate replays scale both costs by 0, 0.5, 1 or 1.5 with identical entries, exits and reference prices. Quantities and later balances change, so the zero-cost simulation can differ from gross P&L. Zero costs are hypothetical. No trading settings change.
 
 Across 310 original trades, five flipped. The filtered portfolios reuse some of those trades. In Jan–Apr 2024 the original portfolio gained 20.00 USDT before costs and lost 44.06 after costs. In May–Aug all three methods lost money even in the zero-cost replay.
+
+## Phase 83 · Investment benchmarks
+
+Keep the Phase 81 inputs and report. Run `python -m server.archive83` to check for supplemental Binance Spot daily bars with published checksums, then `python -m server.phase83`. Run `npm run build` in web. With the hub and Phase 35 running, open [Phase 83](http://127.0.0.1:8791/?hub36#83). Choose a period, one bot and one benchmark for the chart and asset breakdown. Results stay local in data/phase83 and web/public/study83.json.
+
+Each method starts each period with 10,000 simulated USDT split equally across the same 15 assets. After two warm-up days, cash earns zero, buy-and-hold invests once, and weekly DCA splits starting cash into equal purchases every seven days without deposits. The SMA 200 rule holds while the last close exceeds the 200-day mean. Trend holds while SMA 20 exceeds SMA 50. Daily strategies use completed UTC days, execute at 00:01 UTC and liquidate at the final minute open. Missing warm-up remains in cash (97 days for FTT under SMA 200 in the first period). Bots retain Phase 81 rules. Fees are 0.10% plus 0.05% slippage per side.
+
+Equity, maximum drawdown and average invested share use aggregate daily closes. Different exposures limit direct risk comparisons. Each bot must outperform all five controls net and show positive lower bounds for relative growth at 1.5× costs across both periods (20,000 paired circular 14-day draws, tail 0.05/30). No bot passed. The dates were studied previously. No live settings changed.
