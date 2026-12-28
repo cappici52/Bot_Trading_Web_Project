@@ -52,6 +52,7 @@ export default function Phase71(){
  <tbody>{Object.entries(g).map(([k,v])=><tr key={k}><td>{words[k]??k}</td>{cells(v[id])}</tr>)}</tbody></table></div>
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">71 · {tr('ย้อนหลังเท่านั้น','Historical only')}</span>
+ <a href={routes[72]} className="h-up">{tr('ระยะเวลาถือ','Holding periods')} ↗</a>
  <a href={routes[70]} className="h-up">{tr('จุดเข้าและออก','Entry and exit tests')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header flex-wrap"><div><h1>{tr('แรงซื้อและพฤติกรรมราคา','Buying pressure and price patterns')}</h1>
