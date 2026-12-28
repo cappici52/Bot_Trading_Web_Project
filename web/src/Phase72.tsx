@@ -44,6 +44,7 @@ export default function Phase72(){
  const card=(label:string,n:V)=><div className="rounded border border-slate-700 p-4"><p className="hint">{label}</p><strong className="text-2xl">{gain(n)}</strong></div>
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">72 · {tr('วิจัยย้อนหลัง','Historical research')}</span>
+ <a href={routes[73]} className="h-up">{tr('พอร์ตสวิง 7 วัน','Swing portfolio')} ↗</a>
  <a href={routes[71]} className="h-up">{tr('กฎสัญญาณ','Signal rules')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header flex-wrap"><div><h1>{tr('ถือกี่ชั่วโมงถึงคุ้มต้นทุน','Holding periods and trading costs')}</h1>
