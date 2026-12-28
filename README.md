@@ -986,3 +986,13 @@ Keep the Phase 81 inputs and report. Run `python -m server.archive83` to check f
 Each method starts each period with 10,000 simulated USDT split equally across the same 15 assets. After two warm-up days, cash earns zero, buy-and-hold invests once, and weekly DCA splits starting cash into equal purchases every seven days without deposits. The SMA 200 rule holds while the last close exceeds the 200-day mean. Trend holds while SMA 20 exceeds SMA 50. Daily strategies use completed UTC days, execute at 00:01 UTC and liquidate at the final minute open. Missing warm-up remains in cash (97 days for FTT under SMA 200 in the first period). Bots retain Phase 81 rules. Fees are 0.10% plus 0.05% slippage per side.
 
 Equity, maximum drawdown and average invested share use aggregate daily closes. Different exposures limit direct risk comparisons. Each bot must outperform all five controls net and show positive lower bounds for relative growth at 1.5× costs across both periods (20,000 paired circular 14-day draws, tail 0.05/30). No bot passed. The dates were studied previously. No live settings changed.
+
+## Phase 84 · Risk and return attribution
+
+Keep the Phase 83 archives and report. Run `python -m server.phase84` and then `npm run build` in web. Open [Phase 84](http://127.0.0.1:8791/?hub36#84) with the hub and Phase 35 running. Choose a window, a bot and a comparison strategy. The attribution table always refers to the selected bot and the equal-weight basket. Data under data/phase84 and web/public/study84.json stay local.
+
+Keep the Phase 83 dates and equal asset balances. Limit each entry to 25% of its asset balance. Weekly DCA divides 25% of initial capital. Extra buy-and-hold controls start at 5% and 10%. Price appreciation can raise exposure above the entry cap. A common cap does not equalize volatility. Daily Sharpe uses sample standard deviation. Sortino uses the root mean square of negative returns with nonnegative days entered as zeros. Both use a zero target and √365 annualization. Undefined ratios are blank or dashed.
+
+Market P&L uses the equal-weight basket held throughout at the bot’s time-weighted average entry notional. Timing is the difference from holding the basket only over realized trades. Selection compares chosen assets against that basket over those intervals. For intraminute stops use the next open as a common mark and book the difference to the simulated sale separately. Subtract trading costs. These are retrospective allocations, sensitive to the chosen reference and exit rules.
+
+No bot cleared all seven net and stressed relative-growth comparisons in both windows (20,000 paired 14-day circular draws, tail 0.05/42). Short, reused windows limit inference. No changes to live workers.

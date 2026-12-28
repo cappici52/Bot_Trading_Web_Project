@@ -38,6 +38,7 @@ export default function Phase83(){
  const missing=Object.entries(p.assets).filter(([,v])=>v.sma.missing).map(([k,v])=>k+' · '+v.sma.missing)
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">83 · {tr('ย้อนหลังเท่านั้น','Historical only')}</span>
+ <a className="h-up" href={routes[84]}>Phase 84 ↗</a>
  <a className="h-up" href={routes[82]}>Phase 82 ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header"><div><h1>{tr('บอตเทียบกับวิธีลงทุนพื้นฐาน','Bots and simple investment strategies')}</h1>
