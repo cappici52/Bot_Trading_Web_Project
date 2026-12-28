@@ -53,6 +53,7 @@ export default function Phase69(){
  }
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">69 · {tr('วิเคราะห์เท่านั้น','Research only')}</span>
+ <a className="h-up" href={routes[70]}>{tr('ทดสอบจุดเข้าและออก','Entry and exit tests')} ↗</a>
  <a className="h-up" href={routes[68]}>{tr('กลับหน้าผู้ช่วย','Decision desk')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header flex-wrap"><div><h1>{tr('ทำไมแผนยังไม่ได้เข้า','Why plans were skipped')}</h1>
