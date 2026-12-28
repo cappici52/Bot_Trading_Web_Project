@@ -41,6 +41,7 @@ export default function Phase70(){
  <td>{x.n?f(100*x.wins/x.n,1)+'%':'—'}</td><td>{cash(x.mean)}</td><td>{cash(x.normal)}</td><td>{cash(x.stress)}</td></tr>)}</tbody></table></div>
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">70 · {tr('ย้อนหลังเท่านั้น','Historical only')}</span>
+ <a className="h-up" href={routes[71]}>{tr('แรงซื้อและพฤติกรรมราคา','Order flow and price patterns')} ↗</a>
  <a className="h-up" href={routes[69]}>{tr('ตรวจแผนที่ไม่ได้เข้า','Skipped plan audit')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header flex-wrap"><div><h1>{tr('เปรียบเทียบจุดเข้าและออก','Entry and exit comparison')}</h1>
