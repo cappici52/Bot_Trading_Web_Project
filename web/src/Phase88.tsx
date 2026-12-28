@@ -40,6 +40,7 @@ export default function Phase88(){
  const rate=(v:Score)=>v.n?f(v.wins/v.n*100,2)+'%':'—'
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">88 · {tr('จำลองย้อนหลัง','Historical replay')}</span>
+ <a className="h-up" href={routes[89]}>{tr('คัดแผนตามตลาด','Market filters')} ↗</a>
  <a className="h-up" href={routes[87]}>Phase 87 ↗</a><a className="h-up" href={routes[35]}>{tr('แผนเทรด','Planner')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header"><div><h1>{tr('จุดเข้าเดียวกัน ขายต่างกัน','Same entries, different exits')}</h1>
