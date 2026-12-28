@@ -6,6 +6,8 @@ import {useLocale} from './locale'
 import './horizons.css'
 import './meta.css'
 import './planner35.css'
+import Phase92 from './Phase92'
+import {queueWindow} from './daily92'
 import Phase67 from './Phase67'
 import {remaining} from './scanExpiry'
 
@@ -16,13 +18,13 @@ type Plan={
  support:number;resistance:number;atr:number;corr:number|null;btc:number;spread:number;imbalance:number;pressure:number|null
 }
 type Scan={plan:Plan;bid:number;ask:number;bars:Bar[];valid:number;at:number;event:number}
-type Item={symbol:string;id:number;state:string;plan:Plan;progress:{entry?:number;stop?:number;reached?:number;exit?:number;pnl?:number;reason?:string;cause?:string}}
+type Item={symbol:string;id:number;state:string;plan:Plan;progress:{until?:number;entry?:number;stop?:number;reached?:number;exit?:number;pnl?:number;reason?:string;cause?:string}}
 export type Report={at:number;feed:string;symbols:string[];scans:Record<string,Scan>;paused:boolean;weights:Record<string,number>
  queue:Item[];journal:Item[];news:string;headline?:{title:string;url:string}
  stats:{style:string;band:number;total:number;completed:number;gaps:number;wins:number;pnl:number|null;tp1:number}[]
  history:{day?:string[];swing?:string[];technical?:{rows:Record<string,{n:number;wins:number;mean:number|null}>}}}
 
-export default function Planner35({overview=false}:{overview?:boolean}){
+export default function Planner35({overview=false,daily=false}:{overview?:boolean;daily?:boolean}){
  const {language,setLanguage,format:f,timestamp:time,t}=useLocale()
  const tr=(th:string,en:string)=>language==='th'?th:en
  const [data,set]=useState<Report>(),[tab,open]=useState(0),[symbol,select]=useState('BTCUSDT')
@@ -48,7 +50,7 @@ export default function Planner35({overview=false}:{overview?:boolean}){
   const c=new AbortController()
   let timer=0,stale=0
   async function load(){
-   const start=performance.now()
+   const start=performance.now(),wall=Date.now()
    try{
     const r=await fetch('/api/planner?offset='+offset,{cache:'no-store',signal:c.signal})
     if(!r.ok)throw Error()
@@ -56,11 +58,12 @@ export default function Planner35({overview=false}:{overview?:boolean}){
     if(c.signal.aborted)return
     clearTimeout(stale)
     function publish(){
-     const elapsed=performance.now()-start
+     const elapsed=Math.max(performance.now()-start,Date.now()-wall)
      const scans:Report['scans']={}
      let next=Infinity
      for(const [s,v] of Object.entries(x.scans)){
-      const ttl=remaining(v,x.at,elapsed)
+      const limit=daily?queueWindow(x.queue.find(i=>i.symbol===s),x.at+elapsed):Infinity
+      const ttl=Math.min(remaining(v,x.at,elapsed),limit)
       if(ttl>0){scans[s]=v;next=Math.min(next,ttl)}
      }
      set({...x,scans})
@@ -72,7 +75,7 @@ export default function Planner35({overview=false}:{overview?:boolean}){
   }
   void load()
   return ()=>{c.abort();clearTimeout(timer);clearTimeout(stale)}
- },[offset,refresh])
+ },[offset,refresh,daily])
  function star(s:string){
   const next=watch.includes(s)?watch.filter(v=>v!==s):[...watch,s]
   save(next)
@@ -96,6 +99,7 @@ export default function Planner35({overview=false}:{overview?:boolean}){
   volatile:tr('ความผันผวนรายชั่วโมงสูงเกินเกณฑ์','Hourly volatility exceeds the limit.'),
   btc:tr('ราคาสัมพันธ์กับ BTC สูงและ BTC ลดลงเกิน 1% ในชั่วโมงล่าสุด','High BTC correlation while BTC fell over 1% in the last closed hour.')
  }
+ if(daily)return <Phase92 data={data} labels={labels} guidance={guidance} error={error}/>
  if(overview)return <Phase67 data={data} labels={labels} guidance={guidance} error={error}/>
  if(!data)return <main className="workspace">{error?unavailable:'…'}</main>
  const scan=data.scans[symbol],queued=data.queue.find(x=>x.symbol===symbol)
@@ -119,6 +123,7 @@ export default function Planner35({overview=false}:{overview?:boolean}){
  return <main className="workspace hz meta mx-auto planner35">
  <header className="desk-row"><Activity className="h-up"/><strong>PAPER DESK</strong><span className="tag">PLANNER · 35</span>
  <a href="http://127.0.0.1:8791/">{t('Phase 28 · Research center')} ↗</a>
+ <a href="http://127.0.0.1:8798/?phase92">{tr('แผนวันนี้','Daily plans')} ↗</a>
  <a href="http://127.0.0.1:8798/?phase91">{tr('กู้ผลแผนขาดช่วง','Plan recovery')} ↗</a>
  <a href="http://127.0.0.1:8798/?phase90">{tr('โมเดลประเมินแผน','Plan quality')} ↗</a>
  <a href="http://127.0.0.1:8798/?phase89">{tr('คัดแผนตามตลาด','Market filters')} ↗</a>

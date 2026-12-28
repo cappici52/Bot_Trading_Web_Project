@@ -3,9 +3,9 @@ import type {Report} from './Planner35'
 import {collect,type Group} from './outcomes68'
 import {useLocale} from './locale'
 
-type Props={data?:Report;symbol:string;labels:Record<string,string>}
+type Props={data?:Report;symbol:string;labels:Record<string,string>;match?:{scale:string;state:string}}
 
-export default function Evidence68({data,symbol,labels}:Props){
+export default function Evidence68({data,symbol,labels,match}:Props){
  const {language,format:f}=useLocale()
  const tr=(th:string,en:string)=>language==='th'?th:en
  const [groups,set]=useState<Group[]|null>()
@@ -29,11 +29,20 @@ export default function Evidence68({data,symbol,labels}:Props){
   return ()=>{c.abort();clearTimeout(timer)}
  },[signature,retry])
  const scan=data?.scans[symbol]?.plan
- const rows=groups?.filter(g=>g.symbol===symbol&&(!scale||scale===g.scale)&&(!market||market===g.market))
+ const interval=match?.scale??scale,condition=match?.state??market
+ const rows=groups?.filter(g=>g.symbol===symbol&&(!interval||interval===g.scale)&&(!condition||condition===g.market))
  const sum=(field:'closed'|'wins'|'losses'|'flat'|'total'|'pnl'|'gaps'|'pending'|'skipped'|'unknown')=>
   rows?.reduce((n,r)=>n+r[field],0)??0
  const closed=sum('closed')
  const rate=(w:number,n:number)=>n?f(w*100/n,1)+'%':'—'
+ if(match)return <section className="panel panel-pad mt-4">
+  <h2>{tr('ผลแผนจำลองที่คล้ายกัน','Similar forward observations')} · {symbol} / {interval} / {labels[condition]}</h2>
+  {!groups?<p>{groups===null?tr('โหลดประวัติไม่สำเร็จ กำลังลองใหม่','History unavailable. Retrying…'):'…'}</p>:<>
+   <p>{tr('ปิดครบ','Completed')} {closed} · {tr('กำไร','Wins')} {sum('wins')} · {tr('ขาดทุน','Losses')} {sum('losses')} · {tr('เท่าทุน','Flat')} {sum('flat')} · {tr('สุทธิ','Net')} {closed?f(sum('pnl'))+' USDT':'—'}</p>
+   <p>{closed<30?tr('ยังมีผลปิดไม่ถึง 30 แผน จึงยังไม่แสดงอัตราชนะ','Win rate hidden until 30 completed plans'):tr('อัตราชนะในอดีต ','Observed win rate ')+rate(sum('wins'),closed)}</p>
+   <p className="hint">{tr('ขาดช่วง','Gaps')} {sum('gaps')} · {tr('ค้างอยู่','Pending')} {sum('pending')} · {tr('ข้ามหรือไม่สมบูรณ์','Skipped or incomplete')} {sum('unknown')+sum('skipped')} · {tr('นับเฉพาะผลปิดสด ไม่รวมผลกู้ย้อนหลัง ยังไม่มีค่าความมั่นใจสำหรับแผนนี้','Forward closes only. Recovered results excluded. No predictive confidence for this plan.')}</p>
+  </>}
+ </section>
  return <section className="panel panel-pad mt-4">
  <h2>{tr('ผลแผนที่บันทึกอัตโนมัติ','Tracked plan outcomes')} · {symbol.slice(0,3)} / USDT</h2>
  <p className="hint">{tr('เลือกเหรียญด้านบน · จัดกลุ่มตามกรอบเวลาและสภาพตลาดตอนบันทึกแผน','Select an asset above. Groups use timeframe and market at observation time.')}</p>
