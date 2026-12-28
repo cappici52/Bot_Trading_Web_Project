@@ -39,6 +39,7 @@ export default function Phase84(){
  const ratio=(n:number|null)=>n==null?'—':f(n,2)
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">84 · {tr('ย้อนหลังเท่านั้น','Historical only')}</span>
+ <a className="h-up" href={routes[85]}>Phase 85</a>
  <a className="h-up" href={routes[83]}>Phase 83 ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header"><div><h1>{tr('ความเสี่ยงและที่มาของผลตอบแทน','Risk and return attribution')}</h1>
