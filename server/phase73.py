@@ -23,7 +23,7 @@ PLAN = dict(version=1, windows=archive73.WINDOWS, dates=[START,SPLIT,END],
 PLAN = json.loads(json.dumps(PLAN))
 
 
-def lower_bound(days):
+def lower_bound(days, *, comparisons=28):
     start = np.random.default_rng(73).integers(days,size=(20000,(days+13)//14))
     width = np.minimum(14,days-np.arange(start.shape[1])*14)
     def lower(daily,ref):
@@ -32,7 +32,7 @@ def lower_bound(days):
         changes = np.diff(np.log(np.asarray(daily)/ref))
         sums = np.r_[0.,np.tile(changes,2).cumsum()]
         draws = (sums[start+width]-sums[start]).sum(axis=1)
-        return float(np.expm1(np.quantile(draws,.05/28)))
+        return float(np.expm1(np.quantile(draws,.05/comparisons)))
     return lower
 
 
