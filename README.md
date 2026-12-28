@@ -1066,3 +1066,11 @@ Open [Daily plans](http://127.0.0.1:8791/?hub36#92) or the [standalone view](htt
 A preview is hypothetical until the observer registers and confirms it. Entry size assumes the top of the zone. Tracked plans use the simulated fill and current trailing stop. Each exit estimate uses the whole size with Phase 35 fees and slippage. Paused or stale data hides the levels. This read-only view sends no orders and changes no experiments.
 
 Only completed forward observations matching asset, timeframe and regime with finite net results count. The 30-close display threshold is a reporting choice. Historical win rate does not predict a new plan. Run `node --experimental-strip-types --test technical.test.mjs daily92.test.mjs` in web with Node 22.14.
+
+## Phase 93 — Entry and exit comparison
+
+Open [the comparison](http://127.0.0.1:8791/?hub36#93) from Daily plans. Phase 35 refreshes the read-only report every 30 minutes after its next normal start. For an older running server, run `python -m server.phase93` from the project root with the environment active. This writes a local snapshot to data/phase93 and existing web/public and web/dist folders. Check the report timestamp. No external requests or new subscriptions.
+
+The original WAIT_CONFIRM and HOLD plans are separate. Replay uses recorded scores, regimes and levels with closed one-minute candles, bypassing live confirmation. The next open must lie strictly between stop and TP1. Zone entry waits for an open in the original zone before expiry or invalidation. Entry size can only shrink to preserve original estimated risk and capital limits. Compare full exits at TP1, TP2, TP3 or TP3 with a trailing stop effective the minute after TP1. Stop takes priority on ambiguous bars. The same time limits apply throughout.
+
+Missing or unfinished paths exclude a plan from every method. No fill contributes zero to total P&L. Mean return and PF use closed trades only. Fees of 0.1% and slippage of 0.05% per side double in the stress column at unchanged size. Historical spread, executable depth and latency are unavailable. Overlapping plans are dependent and totals cannot represent portfolio returns. The 30-close win-rate display minimum provides no statistical approval. This exploration leaves forward studies, thresholds and execution untouched.

@@ -17,6 +17,7 @@ export default function Phase92({data,labels,guidance,error}:Props){
  return <main className="workspace hz meta mx-auto">
   <header className="desk-row flex-wrap"><strong>PAPER DESK</strong><span className="tag">92 · {tr('จำลองเท่านั้น','Paper only')}</span>
    <a href={routes[35]}>{tr('กราฟและบันทึก','Chart & journal')} ↗</a>
+   <a href={routes[93]}>{tr('ทดสอบจุดเข้าออก','Entry & exit tests')} ↗</a>
    <a href={routes[68]}>{tr('สถิติ','Evidence')} ↗</a>
    <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button>
   </header>
