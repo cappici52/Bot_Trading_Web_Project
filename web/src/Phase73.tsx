@@ -45,6 +45,7 @@ export default function Phase73(){
  const points=(a:number[])=>a.map((n,j)=>[900*j/last,y(n)].join(',')).join(' ')
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">73 · {tr('จำลองย้อนหลัง','Backtest')}</span>
+ <a className="h-up" href={routes[74]}>{tr('ปรับตามตลาด','Adaptive portfolio')} ↗</a>
  <a className="h-up" href={routes[72]}>{tr('ระยะเวลาถือ','Holding periods')} ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header flex-wrap"><div><h1>{tr('พอร์ตสวิง 7 วัน','Seven-day swing portfolio')}</h1>
