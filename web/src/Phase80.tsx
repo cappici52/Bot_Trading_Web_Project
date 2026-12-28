@@ -37,6 +37,7 @@ export default function Phase80(){
  const drift=(s:Sample)=>s.shift?num(s.shift.reduce((a,v)=>a+Math.abs(v),0)/s.shift.length):'—'
  return <main className="workspace hz meta mx-auto">
  <header className="desk-row"><strong>PAPER DESK</strong><span className="tag">80 · {tr('ย้อนหลังเท่านั้น','Historical only')}</span>
+ <a className="h-up" href={routes[81]}>Phase 81 ↗</a>
  <a className="h-up" href={routes[79]}>Phase 79 ↗</a>
  <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  <div className="workspace-header"><div><h1>{tr('ฝึกใหม่ทุกเดือนช่วยได้แค่ไหน','Does monthly retraining help?')}</h1>
