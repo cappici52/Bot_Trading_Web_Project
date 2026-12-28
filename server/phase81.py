@@ -26,7 +26,7 @@ def source_models(saved):
     return history,fixed,sum(r["net"]>.10 for r in train)/len(train)
 
 
-def sleeve(symbol,frame,btc,start,end,source):
+def opportunities(symbol,frame,btc,start,end,source):
     if symbol in TRAIN:
         raise ValueError("Training asset in evaluation")
     trades = prepare({symbol:frame},start,end)
@@ -37,11 +37,20 @@ def sleeve(symbol,frame,btc,start,end,source):
     # The history argument contains only BTC, ETH and SOL, even in the second period.
     history,fixed,rate = source
     monthly(rows,history,start,end,fixed,rate)
+    return trades,picks,rows,base,"missing" in states.values()
+
+
+def choices(rows,picks,key):
+    kept = [r for r in rows if key=="original" or r[key+"Keep"]]
+    times = {r["t"] for r in kept}
+    return kept,{k:v if k[0] in times else (0,"skip") for k,v in picks.items()}
+
+
+def sleeve(symbol,frame,btc,start,end,source):
+    trades,picks,rows,base,missing = opportunities(symbol,frame,btc,start,end,source)
     scores = {}
     for key in METHODS:
-        kept = [r for r in rows if key=="original" or r[key+"Keep"]]
-        times = {r["t"] for r in kept}
-        chosen = {k:v if k[0] in times else (0,"skip") for k,v in picks.items()}
+        kept,chosen = choices(rows,picks,key)
         normal = base if key=="original" else simulate(trades,key,start,end,decisions=chosen)
         stress = simulate(trades,key,start,end,1.5,decisions=chosen)
         if len(normal["history"])!=len(kept):
@@ -50,7 +59,7 @@ def sleeve(symbol,frame,btc,start,end,source):
                            cost=normal["costs"],curve=normal["curve"],stress=stress["curve"])
     coverage = len(frame.loc[start:end-1])/((end-start)//MINUTE)
     return dict(symbol=symbol,coverage=coverage,scores=scores,rows=rows,
-                missing="missing" in states.values() or any(r["x"] is None for r in rows))
+                missing=missing or any(r["x"] is None for r in rows))
 
 
 def combine(parts,key):
