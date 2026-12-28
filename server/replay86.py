@@ -59,7 +59,7 @@ def profit(p,buy,sell,scale):
     return p["units"]*(sell*(1-s)*(1-f)-buy*(1+s)*(1+f))
 
 
-def follow(p,scans,prices,start,end):
+def follow(p,scans,prices,start,end,*,entry_test=None):
     t = p["created"]+MINUTE
     deadline = p["expires"]
     buy = None
@@ -71,7 +71,8 @@ def follow(p,scans,prices,start,end):
             scan = scans[t//STEP*STEP]
             if (scan["blocks"] or scan["style"]!=p["style"] or o<=stop or o>=two):
                 return t,"cancel",None
-            if scan["possible"] and scan["aligned"] and p["zone"][0]<=o<=p["entry"]:
+            if (scan["possible"] and scan["aligned"] and
+                    (p["zone"][0]<=o<=p["entry"] if entry_test is None else entry_test(t,o,scan))):
                 buy = float(o)
                 deadline = t+DURATIONS[p["style"]]
                 if p["style"]=="day":
