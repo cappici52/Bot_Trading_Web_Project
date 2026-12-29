@@ -163,6 +163,12 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         )
         return response
 
+    @app.get("/api/evidence99")
+    async def evidence99(symbol: Literal["BTCUSDT", "ETHUSDT", "SOLUSDT"]):
+        from .evidence99 import snapshot
+        result = await snapshot(app.state.engine.book, symbol, now_ms)
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
     @app.get("/api/desk-plan")
     async def desk_plan():
         # Fixed read-only destination. Never forward credentials, pause controls or redirects.

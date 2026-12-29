@@ -280,4 +280,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .scanner { scroll-margin-top: 12px; }
 .scanner .h-up { color: #65ebcd; }
 .scanner .h-down { color: #fc6579; }
+.research99 summary { cursor: pointer; color: #8fd8fe; }
+.research99 .scan-grid { margin-top: 10px; gap: 12px; }
+.research99 p { color: var(--muted); margin-top: 4px; }
 .desk-tools .plans-jump { color: #65ebcd; border-color: #26655c; background: #102c2a; }

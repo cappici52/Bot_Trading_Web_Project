@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {assess,replay93} from './src/research99.ts'
 import assert from 'node:assert/strict'
 import { analyse, closedBars } from './src/technical.ts'
 import { remaining } from './src/scanExpiry.ts'
@@ -68,6 +69,33 @@ test('scenario direction, score and position risk cap', () => {
     if(p.side==='SELL') assert.equal(p.quantity,null)
     else assert.ok(p.loss > 0 && p.loss <= 10 && p.entry*p.quantity<=100)
   }
+})
+
+test('Phase 99 builds unique scenarios from fresh closed bars only',()=>{
+  const live={...coin,status:'Live',data_age_ms:20}
+  const data={...sample,trend:'Bullish',atr:4}
+  const plans=scan(live,desk,data,'1h',at,true)
+  assert.equal(plans.length,8)
+  assert.equal(new Set(plans.map(x=>x.id)).size,8)
+  assert.ok(plans.filter(p=>p.side==='SELL').every(p=>!p.quantity&&p.tp3<p.tp2))
+  assert.ok(plans.filter(p=>p.side==='BUY').every(p=>p.tp3>p.tp2))
+  assert.deepEqual(scan({...live,status:'Unavailable'},desk,data,'1h',at,true),[])
+  assert.deepEqual(scan(live,desk,data,'1h',at+5001,true),[])
+  assert.deepEqual(scan(live,desk,{...data,bars:data.bars.slice(-14)},'1h',at,true),[])
+})
+
+test('Phase 99 separates evidence by action and checks all six sources',()=>{
+ const p={side:'BUY',kind:'BUY_ZONE_1',ratio:2,quantity:1}
+ const data={rule:'89-stronger',market:'range',relative:true,valid:200,reports:{
+  93:{HOLD:[{mode:'zone',target:2,closed:31,stress:-1}]},
+  94:{failed:true},95:{stress:-1,worst:0},96:{count:10,pnl:1},
+  97:{normal:1,stress:-1},98:{closed:50,realized:10,valid:90}}}
+ assert.deepEqual(replay93(data,'WAIT_CONFIRM'),[])
+ const result=assess(p,data,100,'HOLD')
+ assert.equal(result.match,true)
+ assert.deepEqual(result.reasons.map(r=>r.slice(0,2)),['93','94','95','96','97','98'])
+ assert.equal(assess(p,{...data,relative:false},100).match,false)
+ assert.equal(assess(p,data,200).match,false)
 })
 test('scanner rejects stale inputs, missing access and orders on halt', () => {
   for (const input of [{...coin,quote:null},{...coin,limits:null},{...coin,feed_state:'STALE'}])

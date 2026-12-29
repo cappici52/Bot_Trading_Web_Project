@@ -1,3 +1,5 @@
+import {assess,type Research} from './research99'
+import {ResearchStrip} from './ResearchStrip'
 import { useEffect, useState } from 'react'
 import { Bookmark, ChartCandlestick, NotebookPen } from 'lucide-react'
 import { api } from './api'
@@ -5,10 +7,11 @@ import { useLocale } from './locale'
 import type { ScanFrame, Setup } from './scan'
 import { period } from './scan'
 import type { Bar } from './api'
-import { confirms, probability, type Report61, type Evidence } from './evidence61'
+import { confirms } from './evidence61'
 import type { Observation } from './Simulation'
 
 type Props = {
+  data?:Research; action?:string; now:number
   confirmation: Bar[]
   observations: Observation[]
   symbol: string; plans: Setup[]; frame: ScanFrame; change: (frame: ScanFrame) => void
@@ -23,24 +26,19 @@ function readQueue(): Record<string, number> {
   } catch { return {} }
 }
 
-export function SetupWatch({symbol, plans, frame, change, selected, show, seconds, observations, confirmation}: Props) {
+export function SetupWatch({symbol, plans, frame, change, selected, show, seconds, observations, confirmation,data,action,now}: Props) {
   const {t,language} = useLocale()
-  const [report,setReport]=useState<Report61>()
-  useEffect(()=>{
-    const c=new AbortController()
-    fetch('/scanner61.json',{cache:'no-store',signal:c.signal}).then(r=>r.json()).then(data=>{
-      if(data.version===2 && !c.signal.aborted)setReport(data)
-    }).catch(()=>{})
-    return ()=>c.abort()
-  },[])
   const [queue, setQueue] = useState(readQueue)
   const [watching, watch] = useState(false)
   const [side, filter] = useState('All')
   const [memoryOnly, warn] = useState(false)
   const relevant = observations.filter(r=>r.frame===frame)
-  const record = (p:Setup) => relevant.find(r=>r.side===p.side && r.zone===p.zone && r.level===p.entry && r.created<p.expires && r.created>=p.expires-period[p.frame])
+  const record = (p:Setup) => p.zone>2?undefined:relevant.find(r=>r.side===p.side && r.zone===p.zone && r.level===p.entry && r.created<p.expires && r.created>=p.expires-period[p.frame])
   const tracked = plans.filter(p => !p.invalid && (queue[p.id] || ['READY','OPEN','EXIT'].includes(record(p)?.status??'')))
-  const list = watching ? tracked : plans
+  const list = (watching ? tracked : plans).slice().sort((a,b)=>{
+    const priority=(p:Setup)=>p.invalid?3:p.side==='SELL'?2:assess(p,data,now).match?0:1
+    return priority(a)-priority(b)
+  })
   const visible = (s: string) => list.filter(p => s === 'All' || s === p.side)
   function toggle(p: Setup) {
     const next = {...readQueue(), ...queue}
@@ -51,7 +49,7 @@ export function SetupWatch({symbol, plans, frame, change, selected, show, second
   }
   return <section id="trade-plans" tabIndex={-1} aria-labelledby="plans-heading" className="scanner">
     <div className="desk-row">
-      <h2 id="plans-heading">{t('Master orders')} · {symbol}</h2>
+      <h2 id="plans-heading">99 · {t('Master orders')} · {symbol}</h2>
       <small>{relevant.filter(r=>['OPEN','EXIT'].includes(r.status)).length} {t('OPEN')} · {relevant.filter(r=>['WAIT','READY'].includes(r.status)).length} {t('PENDING')}</small>
       <button aria-pressed={!watching} onClick={() => {watch(false); filter('All')}}>{t('Live scan')} ({plans.length})</button>
       <button aria-pressed={watching} onClick={() => {watch(true); filter('All')}}>{t('Watch queue')} ({tracked.length})</button>
@@ -63,44 +61,39 @@ export function SetupWatch({symbol, plans, frame, change, selected, show, second
       </div>
     </div>
     <p className="hint">{t('Scenarios only. No orders. Scores are points, not probabilities. SELL models downside only.')}</p>
-    <p className="hint">{language==='th'?'ML 61 · หลังแท่งยืนยันเท่านั้น · สถิติรวม BTC ETH SOL แยกฝั่งและกรอบเวลา เม.ย.–ก.ค. 2025 · ต้นทุนขาละ 0.15% · วัดผลสดอัตโนมัติเฉพาะ 15m และ 1h':'ML 61 · Conditional on confirmation · BTC ETH SOL pooled by side and interval, Apr–Jul 2025 · 0.15% per side · Automatic live observations only for 15m and 1h'}</p>
-    <a className="hint underline" href="http://127.0.0.1:8791/?hub36#62" target="_blank" rel="noreferrer">
-      {language==='th'?'Phase 62 · เทียบผลสดทั้ง 5 กรอบเวลากับกฎกลับสู่ค่าเฉลี่ย ↗':'Phase 62 · Compare all five live intervals with mean reversion ↗'}
-    </a>
+    <ResearchStrip data={data} action={action} now={now}/>
+    <p className="hint">{language==='th'?'เรียงตามภาวะ BTC · คะแนนวัดเงื่อนไขเทคนิคเท่านั้น · จำนวนซื้อเป็นตัวอย่างแยกแต่ละแผน · SELL ไม่เปิด Short':'BTC regime alignment first · Technical points only · Alternative sizes, no short selling.'}</p>
     {memoryOnly && <p role="alert">{t('Queue saved in memory only')}</p>}
     {!plans.length ? <p className="panel panel-pad">{t('Waiting for fresh Binance quotes, account data and 15 closed bars.')}</p> :
       !visible(side).length ? <p className="panel panel-pad">{t('No matching setups. Pin a card in Live scan until the next close.')}</p> :
       <div className="scan-grid">{visible(side).map(p => <Card key={p.id} p={p} symbol={symbol} pinned={!!queue[p.id]} observation={record(p)}
-        evidence={['BTCUSDT','ETHUSDT','SOLUSDT'].includes(symbol)?report?.frames?.[frame]?.[p.side]:undefined}
+        analysis={assess(p,data,now,action)}
         engulfed={confirms(p,confirmation,Date.now(),period[frame])}
         toggle={() => toggle(p)} active={selected === p.id} chart={() => show(selected === p.id ? '' : p.id)} />)}</div>}
   </section>
 }
 
-function Card({p, symbol, pinned, toggle, active, chart, observation,evidence,engulfed}: {
-  evidence?:Evidence; engulfed:boolean
+function Card({p, symbol, pinned, toggle, active, chart, observation,analysis,engulfed}: {
+  analysis:ReturnType<typeof assess>; engulfed:boolean
   observation?: Observation
   p: Setup; symbol: string; pinned: boolean; toggle: () => void; active: boolean; chart: () => void
 }) {
   const {t,format,timestamp,language} = useLocale()
   const tr=(th:string,en:string)=>language==='th'?th:en
-  const prob=probability(evidence,p.inputs)
-  const avoid=p.invalid||p.risk<=p.costs||p.ratio<=1||!evidence?.qualified||prob===null||prob<.6
-  const action=avoid?tr('หลีกเลี่ยง','Avoid'):p.confirmed&&engulfed&&
-    (p.side==='SELL'||p.quantity!==null)?tr('ผ่านเกณฑ์จำลอง','Simulation eligible'):tr('รอยืนยัน','Wait')
   const [saved, save] = useState('')
   const buy = p.side === 'BUY'
   const status = p.invalid ? 'Outside stop' : p.confirmed ? 'Technical checks passed' : 'Waiting for confirmation'
   const metrics = [
     [t('Entry'), format(p.entry), 'gold'], ['SL',format(p.stop),'negative'], [t('Risk per unit'),format(p.risk),''],
     ['TP1 · 1R',format(p.tp1),'positive'], ['TP2 · 2R',format(p.tp2),'positive'], [t('Distance'),format(p.distance),''],
+    ['TP3 · 3R',format(p.tp3),'positive'],[t('Estimated net TP2'),format(p.quantity && p.quantity*(2*p.risk-p.costs)),''],[t('Trail after TP1'),format(buy?p.tp1-p.risk:null),''],
     [t('Quantity'),format(p.quantity, 8),''], [t('Estimated loss'),p.loss == null ? '—' : format(p.loss) + ' (' + format(p.loss / p.equity * 100) + '%)',''],
     [t('Net reward / risk'),format(p.ratio),''],
   ]
   async function journal() {
     save('…')
-    const note = [symbol, p.side + ' ' + p.zone + ' · ' + p.frame, t(status), t('Setup points') + ' ' + p.score + '/100',
-      ...p.checks.map(c => (c.pass ? '✓ ' : '× ') + t(c.key)),
+    const note = [symbol, p.kind + ' · ' + p.frame, t(status), t('Setup points') + ' ' + p.score + '/100',
+      ...analysis.reasons.map(reason=>t(reason)),...p.checks.map(c => (c.pass ? '✓ ' : '× ') + t(c.key)),
       ...metrics.map(([label,value]) => label + ' ' + value), 'ATR ' + format(p.atr), 'RSI ' + format(p.rsi),
       t('Expires') + ' ' + timestamp(p.expires), t('Scenario only')].join(' · ')
     try {
@@ -109,12 +102,13 @@ function Card({p, symbol, pinned, toggle, active, chart, observation,evidence,en
     } catch { save('Journal unavailable') }
   }
   return <article className="panel scan-card">
-    <header><strong>{p.side}_ZONE_{p.zone}</strong><b className={buy ? 'positive':'negative'}>{t(p.side)}</b>
+    <header><strong>{p.kind}</strong><b className={buy ? 'positive':'negative'}>{t(p.side)}</b>
       <span>{p.frame}</span><span className="ms-auto">{t('Setup points')} <b>{p.score}/100</b></span></header>
     <div className={p.invalid ? 'negative' : p.confirmed ? 'positive' : 'gold'}>
       {t(status)} · {observation ? t(observation.status) : t('Live scan')} · USDT</div>
-    <div className="hint">ML 61 · <b className={avoid?'gold':'positive'}>{evidence?action:tr('ข้อมูลไม่พร้อม','Unavailable')}</b> · {tr('โอกาสกำไรหากยืนยัน','Win if confirmed')} {prob===null||p.invalid?'—':format(prob*100,1)+'%'}</div>
-    {evidence&&<p className="hint">{tr('ชนะย้อนหลัง','Historical wins')} {evidence.wins}/{evidence.n} · {tr('สุทธิเฉลี่ยต่อครั้ง','Mean net')} {evidence.mean===null?'—':format(evidence.mean*100,3)+'%'}</p>}
+    <div className="hint">{buy&&<b className="gold">{tr('เฝ้าดู','Watch')} · </b>}{analysis.match&&<span className="sky">{tr('เข้ากับภาวะตลาด','Regime aligned')} · </span>}
+      {analysis.reasons.length?<span className="gold">{t(analysis.reasons[0])} {analysis.reasons.length>1?'+'+(analysis.reasons.length-1):''}</span>:
+      tr('เฝ้าดูเท่านั้น','Watch only')} · {engulfed?tr('แท่งยืนยันแล้ว','Candle confirmed'):tr('รอแท่งยืนยัน','Await candle')}</div>
     <dl>{metrics.map(([label,value,color]) => <div key={label}><dt>{label}</dt><dd className={color}>{value}</dd></div>)}</dl>
     {buy && <p className="hint">{t('Position value')} · {format(p.quantity && p.entry * p.quantity)} USDT</p>}
     <footer>
@@ -124,8 +118,9 @@ function Card({p, symbol, pinned, toggle, active, chart, observation,evidence,en
     </footer>
     <details><summary>{t('Show reasoning')}</summary>
       <p>{t(p.frame==='5m'?'Wait for a closed 1m engulfing candle in the zone.':'Wait for a closed 5m engulfing candle in the zone.')} {observation && t(observation.reason)}</p>
-      {evidence&&<p>{tr('ฝึก / สอบเทียบ','Train / calibrate')} {evidence.train} / {evidence.cal} · {evidence.qualified?tr('ผ่านเกณฑ์วิจัย','Research gates passed'):tr('ยังไม่ผ่านเกณฑ์ผลตอบแทนและจำนวนตัวอย่างที่คะแนน ≥60%','Insufficient evidence at ≥60%')}. {prob===null&&tr('ซ่อนเปอร์เซ็นต์เมื่อสอบเทียบไม่ผ่านหรือตัวอย่างในช่วงคะแนนไม่พอ','Probability withheld for calibration or sample limits.')}</p>}
-      <p>{t('Range of 15 closed bars. Zone 2 uses the extreme. Zone 1 shifts inward by half ATR. Stop distance is one ATR.')}</p>
+      {analysis.reasons.map(reason=><p key={reason}>• {t(reason)}</p>)}
+      <p>{p.zone<=2?t('Range of 15 closed bars. Zone 2 uses the extreme. Zone 1 shifts inward by half ATR. Stop distance is one ATR.'):t(p.kind)}</p>
+      {buy&&<p>{tr('หลัง TP1 จำลองเลื่อน SL ตามจุดสูงสุดห่าง 1 ATR ไม่มีการส่งคำสั่ง','After TP1, illustrative stop trails the high by 1 ATR. No orders.')}</p>}
       <p>ATR {format(p.atr)} · RSI {format(p.rsi)} · {buy ? 'Ask' : 'Bid'} {format(p.price)}</p>
       {p.checks.map(c => <div key={c.key}><span className={c.pass ? 'positive' : 'negative'}>{c.pass ? '✓' : '×'} </span>
         {t(c.key)} · {c.pass ? c.weight : 0}/{c.weight}</div>)}

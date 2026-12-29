@@ -49,9 +49,9 @@ export function DeskPlan({symbol,plan,status,show}:ReturnType<typeof useDeskPlan
  const {language}=useLocale()
  const tr=(th:string,en:string)=>language==='th'?th:en
  const {labels,guidance}=planLabels(tr)
- return <section id="trade-plans" tabIndex={-1} aria-labelledby="plans-heading" className="scanner">
+ return <section aria-labelledby="daily-heading" className="scanner">
   <div className="desk-row">
-   <h2 id="plans-heading">{tr('แผนวันนี้','Daily plan')} · {symbol}</h2>
+   <h2 id="daily-heading">{tr('แผนวันนี้','Daily plan')} · {symbol}</h2>
    <span className="tag">Phase 92 · {tr('จำลองเท่านั้น','Paper only')}</span>
    <div className="desk-tools">
     {plan&&<button onClick={show}>{tr('ดูระดับบนกราฟ','Show chart levels')} ↑</button>}
