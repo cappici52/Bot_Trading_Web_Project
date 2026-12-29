@@ -44,6 +44,7 @@ export default function Phase95(){
  const period=(p:Report['panels'][string])=>date(p.start)+' – '+date(p.end-1)
  const metric=stress?'stress':'net'
  const home=<header className="desk-row flex-wrap"><strong>PAPER DESK</strong><span className="tag">95 · {tr('ย้อนหลังเท่านั้น','Replay only')}</span>
+  <a href={routes[96]}>{tr('สลับตามตลาด','Regime routing')} ↗</a>
   <a href={routes[94]}>{tr('คลังกลยุทธ์','Archive')} ↗</a><a href={routes[92]}>{tr('แผนวันนี้','Daily plans')} ↗</a>
   <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  if(!data||!rank)return <main className="workspace hz meta mx-auto">{home}<p className="my-6">{data===undefined?'…':tr('ยังไม่มีรายงานที่ใช้ได้','Report unavailable')}</p></main>
