@@ -130,6 +130,8 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
                         workers.append(asyncio.create_task(app.state.lab100.run(),name="plans100"))
                         from .live101 import start
                         app.state.lab101 = start(engine,books,workers)
+                        from .live102 import start as start102
+                        app.state.lab102 = start102(engine,books,workers)
                     app.state.league = League(engine, books, now_ms())
                     app.state.allocation_forward = AllocationForward(engine, books)
                     workers.append(asyncio.create_task(app.state.allocation_forward.run(), name="allocation-forward"))
@@ -172,6 +174,19 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
             "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
         )
         return response
+
+    @app.get("/api/plans102")
+    async def plans102():
+        from .live102 import report
+        if not getattr(app.state,"lab102",None):
+            raise HTTPException(503,"Phase 102 not running")
+        result = await asyncio.to_thread(report)
+        at = now_ms()
+        observers = [app.state.lab101,*app.state.lab102]
+        result.update(at=min(w.at for w in observers),active=sum(len(w.active) for w in observers),
+                      observing=all(not w.failed and not w.engine.halted and 0<=at-w.at<5000 for w in observers),
+                      fresh=[s for w in observers for s in w.symbols if w.engine.quote(s,at)])
+        return JSONResponse(result,headers={"Cache-Control":"no-store"})
 
     @app.get("/api/plans101")
     async def plans101():

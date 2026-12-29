@@ -16,8 +16,8 @@ START = int(pd.Timestamp(PLAN["start"],tz="UTC").timestamp()*1000)
 SPLIT = int(pd.Timestamp("2024-04-01",tz="UTC").timestamp()*1000)
 
 
-def load(symbol):
-    return pd.concat([checked(location(symbol,m),m) for m in MONTHS],verify_integrity=True)
+def load(symbol,locate=location):
+    return pd.concat([checked(locate(symbol,m),m) for m in MONTHS],verify_integrity=True)
 
 
 def segments(frame):
@@ -30,7 +30,7 @@ def segments(frame):
             yield int(group[0]*DAY),int((group[-1]+1)*DAY)
 
 
-def analyze(frame,btc,tick):
+def analyze(frame,btc,tick,*,plan=PLAN,retain=None):
     counts,paths = defaultdict(Counter),defaultdict(list)
     complete = 0
     for begin,end in segments(frame):
@@ -41,7 +41,7 @@ def analyze(frame,btc,tick):
         times = pd.RangeIndex(begin,end,60*M)
         market = btc.reindex(times,fill_value="missing").to_numpy()
         first = max(0,(START-begin)//M)
-        for name,kinds in PLAN["frames"].items():
+        for name,kinds in plan["frames"].items():
             if len(raw)<FRAMES[name]*61:
                 continue
             n,rows = run_frame(raw,market,first,name,tick,start=begin+first*M,kinds=kinds,raw=True)
@@ -51,7 +51,9 @@ def analyze(frame,btc,tick):
                 paths[key].extend(rows[k])
     result = {}
     for key,rows in paths.items():
-        report = stats(rows,counts[key],100,family=PLAN["family"])
+        if retain is not None:
+            retain[key]=rows
+        report = stats(rows,counts[key],100,family=plan["family"])
         def slice_result(part):
             return dict(n=len(part),mean=sum(x["net"] for x in part)/len(part) if part else None)
         report["years"] = {y:slice_result([x for x in rows if
@@ -64,16 +66,20 @@ def analyze(frame,btc,tick):
     return dict(days=complete,rows=result)
 
 
+def regimes(btc):
+    prices = btc.close.reindex(pd.RangeIndex(MONTHS[0].value//1000000,
+                              int(pd.Timestamp(PLAN["end"],tz="UTC").timestamp()*1000),M))
+    closes = prices.to_numpy()[59::60]
+    states = ["missing"]*25+[classify(x[-1]/x[0]-1,np.std(np.diff(x)/x[:-1],ddof=1))
+                               for x in np.lib.stride_tricks.sliding_window_view(closes,25)]
+    return pd.Series(states[:-1],index=prices.index[::60])
+
+
 def run():
     register()
     with execution_lock(ROOT/"research"):
         btc = load("BTCUSDT")
-        prices = btc.close.reindex(pd.RangeIndex(MONTHS[0].value//1000000,
-                                  int(pd.Timestamp(PLAN["end"],tz="UTC").timestamp()*1000),M))
-        closes = prices.to_numpy()[59::60]
-        states = ["missing"]*25+[classify(x[-1]/x[0]-1,np.std(np.diff(x)/x[:-1],ddof=1))
-                                   for x in np.lib.stride_tricks.sliding_window_view(closes,25)]
-        market = pd.Series(states[:-1],index=prices.index[::60])
+        market = regimes(btc)
         output = {}
         for s,tick in TICKS.items():
             output[s] = analyze(btc if s=="BTCUSDT" else load(s),market,tick)

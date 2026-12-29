@@ -17,7 +17,9 @@ class ExtraFeed:
     binance_symbols = tuple(EXTRA)
     minute_history_limit = 1000
 
-    def __init__(self,base,storage):
+    def __init__(self,base,storage,names=EXTRA):
+        self.names=names
+        self.binance_symbols=tuple(names)
         self.base,self.storage = base,storage
         self.book = self
         self.feeds,self.quotes,self.depth = {},{},{}
@@ -37,8 +39,8 @@ class ExtraFeed:
         return store.market_bars(source,symbol,*args,**kwargs)
 
     def save_market_bars(self,source,venue,currency,symbol,*args):
-        if symbol not in EXTRA:
-            raise ValueError("Outside Phase 101")
+        if symbol not in self.names:
+            raise ValueError("Outside research feed")
         self.storage.save_market_bars(source,venue,currency,symbol,*args)
 
     def status(self,source,status):
@@ -49,7 +51,7 @@ class ExtraFeed:
             self.minute_flow.clear()
 
     def on_quote(self,q):
-        if q.symbol in EXTRA and q.source==SOURCE:
+        if q.symbol in self.names and q.source==SOURCE:
             self.quotes[q.symbol]=q
 
     def session(self,s,at):
@@ -59,7 +61,7 @@ class ExtraFeed:
     def quote(self,s,at):
         q = self.quotes.get(s)
         if (self.production and self.feeds.get(SOURCE)=="Connected" and
-                self.session(s,at)=="OPEN" and valid(q,s,at)):
+                self.session(s,at)=="OPEN" and valid(q,s,at,self.names)):
             return q
 
     def limits(self,s):
@@ -74,7 +76,7 @@ class ExtraFeed:
 
     def assets(self,at):
         rows=[]
-        for s,label in EXTRA.items():
+        for s,label in self.names.items():
             q=self.quote(s,at)
             try:
                 limits=self.limits(s) if q else None
@@ -92,8 +94,8 @@ class ExtraFeed:
         return rows
 
 
-def valid(q,s,at):
-    return (s in EXTRA and q is not None and
+def valid(q,s,at,names=EXTRA):
+    return (s in names and q is not None and
             all(math.isfinite(x) for x in (q.bid,q.ask,q.bid_size,q.ask_size)) and
             eligible(q,s,at) and q.event_time-q.clock_offset_ms<=at)
 

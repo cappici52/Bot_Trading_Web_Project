@@ -174,7 +174,7 @@ class Monitor:
                 await asyncio.sleep(5)
 
 
-def forward_stats(path):
+def forward_stats(path,**options):
     rows,counts = defaultdict(list),defaultdict(Counter)
     db = sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)
     try:
@@ -191,7 +191,7 @@ def forward_stats(path):
                 rows[k].append(p["result"])
     finally:
         db.close()
-    return {k:stats(rows[k],v,50) for k,v in counts.items()}
+    return {k:stats(rows[k],v,50,**options) for k,v in counts.items()}
 
 
 def summary(path):
