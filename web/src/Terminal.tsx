@@ -166,6 +166,11 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
         <strong className="positive">{format(asset.price)} {current && asset.currency}</strong>
         <span>RSI <b className="sky">{format(row?.rsi.at(-1)?.value)}</b></span><span>ATR <b>{format(row?.atr)}</b></span>
         <div className="desk-tools">
+          <button className="plans-jump" onClick={() => {
+            const plans = document.getElementById('trade-plans')
+            plans?.focus({preventScroll:true})
+            plans?.scrollIntoView({block:'start'})
+          }}>{t('Trading plans')} ↓</button>
           <button aria-pressed={volume} onClick={() => setVolume(!volume)}>{t('Volume')}</button>
           <button aria-pressed={rsi} onClick={() => setRsi(!rsi)}>RSI</button>
           {frames.map(f => <button key={f} className="period" aria-pressed={f === frame} onClick={() => setFrame(f)}>{f}</button>)}
@@ -188,6 +193,15 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
       <div className="chart-footer hint"><span>{t(info.sweep)} · {info.gaps.length} FVG · {t(info.harmonic)} · UTC · {row?.bars.length ?? 0} {rsi && ' · RSI(14)'}</span>
         <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™ © 2025 TradingView, Inc.</a></div>
     </section>
+    <SetupWatch key={symbol} symbol={symbol} frame={scanFrame} plans={plans} selected={overlay} seconds={seconds}
+      confirmation={scanFrame==='5m'?history?.minutes??[]:values?.['5m'].bars??[]}
+      observations={match} change={f => {setScanFrame(f); setOverlay('')}} show={id => {
+        setOverlay(id); setLayer('Setup watch')
+        if (id) {
+          setFrame(scanFrame)
+          document.querySelector('.terminal')?.scrollIntoView({block:'start'})
+        }
+      }} />
     {asset.trade_plan && <TradePlan key={symbol} asset={asset} offline={false} mode={state.bot_mode}
       auto={state.settings.auto_trade} halted={state.halted}
       trend={values?.['4h'].bars.at(-1)?.time===Math.floor(now/14400000)*14400000-14400000 ? values['4h'].trend : null} />}
@@ -227,14 +241,5 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
         <button className="button primary" onClick={simulate}>{t('Open simulation')} · {symbol}</button>
       </div>
     </div>
-    <SetupWatch key={symbol} symbol={symbol} frame={scanFrame} plans={plans} selected={overlay} seconds={seconds}
-      confirmation={scanFrame==='5m'?history?.minutes??[]:values?.['5m'].bars??[]}
-      observations={match} change={f => {setScanFrame(f); setOverlay('')}} show={id => {
-        setOverlay(id); setLayer('Setup watch')
-        if (id) {
-          setFrame(scanFrame)
-          document.querySelector('.terminal')?.scrollIntoView({block:'start'})
-        }
-      }} />
   </>
 }

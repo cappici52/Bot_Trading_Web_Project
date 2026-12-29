@@ -2,6 +2,8 @@
 
 [คู่มือภาษาไทย](README.th.md)
 
+Open [Chart & plans](http://127.0.0.1:8778/?lang=en) with the Phase 15 service running. Choose a coin and select **Trading plans ↓** to jump to the scenario cards directly below the chart. Select the scan interval on the cards. Plans require fresh Binance quotes, account data and 15 closed bars. Tracking a plan submits no orders. The research hub keeps the phase list behind the menu button on all screens.
+
 Paper Desk is a local paper-trading terminal. The mandatory additional monthly operating cost is **$0**. It uses React, Vite, TypeScript, Tailwind CSS and TradingView Lightweight Charts for the dashboard, and FastAPI, SQLite, asyncio, Pandas and NumPy for market data, execution and research. All balances and fills are simulated in the local database. No broker order, paid service, cloud deployment, subscription upgrade, credit card, or AI API is required.
 
 ## Install and start

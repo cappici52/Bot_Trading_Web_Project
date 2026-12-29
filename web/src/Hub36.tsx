@@ -44,6 +44,12 @@ export default function Hub36(){
  }
  const tr=(th:string,en:string)=>language==='th'?th:en
  const [key,change]=useState(current),[menu,toggle]=useState(false),[search,find]=useState('')
+ useEffect(()=>{
+  if(!menu)return
+  const close=(event:KeyboardEvent)=>{if(event.key==='Escape')toggle(false)}
+  window.addEventListener('keydown',close)
+  return ()=>window.removeEventListener('keydown',close)
+ },[menu])
  const [group,choose]=useState('study'),[reload,refresh]=useState(0)
  const frame=useRef<HTMLIFrameElement>(null)
  const health=useRead<Health>('/api/status',30000,true)
@@ -106,6 +112,7 @@ export default function Hub36(){
  <header className="top36">
  <button className="hamburger36" onClick={()=>toggle(!menu)} aria-label={tr('เมนู','Menu')} aria-expanded={menu}>{menu?<X/>:<Menu/>}</button>
  <a className="brand36" href={hub}><Activity size={21}/> Paper Desk</a>
+ <a className="pos36" href={link('desk')}>{tr('กราฟและแผนเทรด','Chart & plans')}</a>
  <strong>{labels[key]}</strong>
  <span className="badge36">{tr('เงินจำลองเท่านั้น','Paper only')}</span>
  <button className="lang36" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>

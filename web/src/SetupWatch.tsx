@@ -49,9 +49,9 @@ export function SetupWatch({symbol, plans, frame, change, selected, show, second
     setQueue(next)
     try { localStorage.setItem(storage, JSON.stringify(next)) } catch { warn(true) }
   }
-  return <section className="scanner">
+  return <section id="trade-plans" tabIndex={-1} aria-labelledby="plans-heading" className="scanner">
     <div className="desk-row">
-      <h2>{t('Master orders')} · {symbol}</h2>
+      <h2 id="plans-heading">{t('Master orders')} · {symbol}</h2>
       <small>{relevant.filter(r=>['OPEN','EXIT'].includes(r.status)).length} {t('OPEN')} · {relevant.filter(r=>['WAIT','READY'].includes(r.status)).length} {t('PENDING')}</small>
       <button aria-pressed={!watching} onClick={() => {watch(false); filter('All')}}>{t('Live scan')} ({plans.length})</button>
       <button aria-pressed={watching} onClick={() => {watch(true); filter('All')}}>{t('Watch queue')} ({tracked.length})</button>

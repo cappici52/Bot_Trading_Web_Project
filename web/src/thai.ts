@@ -392,6 +392,7 @@ export const thai: Record<string, string> = {
   'Tight range': 'กรอบแคบ',
   'Active range': 'กรอบรายชั่วโมง',
   'Wait for a closed 5m engulfing candle in the zone.': 'รอแท่ง 5 นาทีปิดกลืนแท่งก่อนหน้าในโซน การแตะราคาอย่างเดียวยังไม่ยืนยัน',
+  'Trading plans': 'แผนเทรด',
   'Master orders': 'รายการแผนทดลอง',
   'Wait for a closed 1m engulfing candle in the zone.': 'รอแท่งเทียนกลืนกิน 1 นาทีปิดในโซน',
   'Macro & Journal': 'เศรษฐกิจและบันทึก',

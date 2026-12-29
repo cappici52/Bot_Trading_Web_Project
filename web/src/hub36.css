@@ -14,7 +14,7 @@
 .rail36 small,.rail36 svg{min-width:18px;text-align:center;color:#86a1b1}
 .rail36 a:hover,.coin36:hover,.service36:hover{background:#192731}
 .rail36 a[aria-current=page],.switch36 button[aria-pressed=true]{background:#173731;color:#83efc8}
-.body36{margin-left:var(--rail);min-width:0}
+.body36{min-width:0}
 .content36{max-width:1480px;margin:auto;padding:clamp(14px,2.5vw,38px);display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
 .hub36 h1{font-size:clamp(22px,2.3vw,32px);font-weight:700;letter-spacing:-.025em}
 .hub36 h2{font-size:17px}
@@ -50,7 +50,10 @@ a.card36 svg{position:absolute;right:13px;top:14px;color:#66889a}
 .embed36 iframe{border:0;display:block;width:100%;flex:1;min-height:0}
 .refresh36{align-self:end;font-size:11px;color:#abc0cc;padding:3px 12px}
 .empty36{margin:auto;padding:24px}
-.hamburger36,.shade36{display:none}
+.body36{margin:0}.rail36{display:none;width:min(300px,85vw)}.rail36.open36{display:block}.shade36{display:block;position:fixed;inset:var(--top) 0 0;background:#0009;z-index:7}.hamburger36{display:block;padding:5px}
+
 @media(max-width:1120px){.hub36{--rail:205px}.tiles36{grid-template-columns:repeat(2,minmax(0,1fr))}.columns36{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:840px){.body36{margin:0}.rail36{display:none;width:min(285px,85vw)}.rail36.open36{display:block}.shade36{display:block;position:fixed;inset:var(--top) 0 0;background:#0009;z-index:7}.hamburger36{display:block;padding:5px}.brand36{width:auto;font-size:15px}.top36{gap:12px;padding:0 12px}.badge36{display:none}.lang36{margin-left:auto}.top36 strong{display:none}.card36{padding:14px}.content36,.tiles36{gap:10px}.service36{grid-template-columns:1fr 1fr}}
+@media(max-width:840px){.brand36{width:auto;font-size:15px}.top36{gap:12px;padding:0 12px}.badge36{display:none}.lang36{margin-left:auto}.top36 strong{display:none}.card36{padding:14px}.content36,.tiles36{gap:10px}.service36{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){a.card36 svg{display:none}.coin36{font-size:12px;grid-template-columns:1fr .9fr .8fr 1.1fr;gap:5px}.coin36 small{display:none}.coin36 span{font-size:11px}.switch36 button{font-size:12px}}
+
+@media(max-width:480px){.top36 .brand36{display:none}.top36 .pos36{font-size:13px}}
