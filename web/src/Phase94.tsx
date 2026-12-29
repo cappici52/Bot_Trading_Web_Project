@@ -46,6 +46,7 @@ export default function Phase94(){
  const head=(cells:string[])=><thead><tr>{cells.map(h=><th key={h}>{h}</th>)}</tr></thead>
  return <main className="workspace hz meta mx-auto">
   <header className="desk-row flex-wrap"><strong>PAPER DESK</strong><span className="tag">94 · {tr('ย้อนหลัง','Historical')}</span>
+   <a href={routes[95]}>{tr('เทียบกลยุทธ์','Compare strategies')} ↗</a>
    <a href={routes[92]}>{tr('แผนวันนี้','Daily plans')} ↗</a>
    <a href={routes[93]}>{tr('จุดเข้าออก','Entry & exit')} ↗</a>
    <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button>
