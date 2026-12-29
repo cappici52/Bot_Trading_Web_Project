@@ -12,11 +12,11 @@ from .paths107 import ROOT, PLAN
 from .plans100 import DAY, M
 
 
-def correlations(closes):
+def correlations(closes,cache=256):
     # Index is the availability time of the last closed UTC day.
     frame=pd.DataFrame(closes)
     frame.index=frame.index.astype("int64")
-    @lru_cache(maxsize=256)
+    @lru_cache(maxsize=cache)
     def at(cut):
         window=frame.reindex(range(cut-PLAN["days"]*DAY,cut+DAY,DAY))
         return window.pct_change(fill_method=None).corr(min_periods=PLAN["days"])
@@ -36,7 +36,7 @@ def factor(side,scale):
     return (1+side*.0001*scale)*(1+side*.0005*scale)*(1+side*.001*scale)
 
 
-def simulate(trades,corr,risk,guarded,scale=1):
+def simulate(trades,corr,risk,guarded,scale=1,*,trace=None):
     capital=PLAN["capital"]
     cash=capital
     buy,sell=factor(1,scale),factor(-1,scale)
@@ -78,7 +78,10 @@ def simulate(trades,corr,risk,guarded,scale=1):
             stats["skipped"]+=1
             continue
         debit=units*row["entry"]*buy
-        net=row["net" if scale==1 else "double"]
+        if scale in (1,2):
+            net=row["net" if scale==1 else "double"]
+        else:
+            net=(1+row["gross"])*sell-buy
         pnl=units*row["entry"]*net
         cash=max(0,cash-debit)
         min_cash=min(cash,min_cash)
@@ -98,6 +101,8 @@ def simulate(trades,corr,risk,guarded,scale=1):
     final=cash+sum(p["proceeds"] for p in positions.values())
     if not math.isclose(nav[-1],final,abs_tol=1e-6):
         raise ValueError("Cash reconciliation failed")
+    if trace is not None:
+        trace(first,nav)
     dd=1-nav/np.maximum.accumulate(nav)
     return dict(risk=risk,guarded=guarded,scale=scale,final=final,profit=final-capital,
                 drawdown=float(dd.max()),peakRisk=peak_risk,minCash=min_cash,maxOpen=max_open,
