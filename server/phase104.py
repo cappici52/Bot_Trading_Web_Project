@@ -48,7 +48,7 @@ def simulate(a,index,level,risk,begin,market,target=None,horizon=LENGTH):
             return outcome(p,float(value),float(value)*.0002,begin+(i+1)*M,why)
 
 
-def replay(symbol,*,paired=False):
+def replay(symbol,*,paired=False,portfolio=False):
     frame=load(symbol,location)
     days=frame.groupby(frame.index//DAY*DAY).agg(dict(high="max",low="min",close="last",volume="sum",buy="sum"))
     groups=defaultdict(list)
@@ -98,9 +98,18 @@ def replay(symbol,*,paired=False):
             if paired:
                 groups["pairs"].append((groups["fixed2"][-1],
                     simulate(a,later,level,risk,begin,row["market"],2) if later is not None else None))
+            if portfolio and paired and later is not None and row["market"] in RULE["markets"]:
+                trade=groups["pairs"][-1][1]
+                stop=(level-risk)
+                marks=a[later:(trade["end"]-begin)//M,3].copy()
+                groups["paths"].append(dict(trade,symbol=symbol,entry=float(a[later,0]),stop=stop,marks=marks))
             if later is not None:
                 groups["matched"].append(row)
                 groups["retest"].append(simulate(a,later,level,risk,begin,row["market"]))
+    if portfolio:
+        daily_close=frame.close.loc[frame.index%DAY==DAY-M]
+        daily_close.index=daily_close.index+M
+        return symbol,groups["paths"],daily_close
     return symbol,dict(groups)
 
 
