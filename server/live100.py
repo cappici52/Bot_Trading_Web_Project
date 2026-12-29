@@ -41,6 +41,8 @@ def create(book,symbol,frame,cut,tick):
 def signal(p,book,now):
     step = 1 if p["frame"]=="5m" else 5
     end = now//(step*M)*(step*M)
+    if "activation" in p and end-2*step*M<p["activation"]:
+        return False
     if end<=max(p["cut"]+step*M,p.get("checked",0)) or now-end>=M:
         return False
     try:
@@ -114,6 +116,19 @@ class Monitor:
         self.db.execute("INSERT OR REPLACE INTO samples VALUES(?,?,?,?)",
                         (p["key"],p["cut"],p["stage"],json.dumps(p,allow_nan=False)))
 
+    def schedule(self,at):
+        for frame,minutes in FRAMES.items():
+            yield frame,at//(minutes*M)*(minutes*M)
+
+    def generate(self,s,frame,cut,at):
+        return list(create(self.engine.book,s,frame,cut,self.tick_size(s)))
+
+    def annotate(self,p,at):
+        p.update(created=at,late=at-p["cut"]>=M)
+        if p["frame"]=="1d" and p["key"]==p["symbol"]+"/1d/BREAKOUT" and hasattr(self.engine,"daily_buy"):
+            from .live103 import stamp
+            stamp(self,p)
+
     def tick(self,at):
         engine = self.engine
         with self.db:
@@ -138,8 +153,7 @@ class Monitor:
                         del self.active[key]
                 if not good:
                     continue
-                for frame,minutes in FRAMES.items():
-                    cut = at//(minutes*M)*(minutes*M)
+                for frame,cut in self.schedule(at):
                     if self.seen.get((s,frame))==cut:
                         continue
                     if self.db.execute("SELECT 1 FROM samples WHERE k LIKE ? AND cut=? LIMIT 1",
@@ -147,19 +161,15 @@ class Monitor:
                         self.seen[s,frame]=cut
                         continue
                     try:
-                        tick = self.tick_size(s)
-                        plans = list(create(engine.book,s,frame,cut,tick))
+                        plans = self.generate(s,frame,cut,at)
                     except (ValueError,KeyError):
                         continue
                     for p in plans:
-                        p.update(created=at,late=at-cut>=M)
+                        self.annotate(p,at)
                         if p["key"] in self.active:
                             p["stage"]="overlap"
                         else:
                             self.active[p["key"]]=p
-                        if frame=="1d" and p["key"]==s+"/1d/BREAKOUT" and hasattr(engine,"daily_buy"):
-                            from .live103 import stamp
-                            stamp(self,p)
                         self.save(p)
                     self.seen[s,frame]=cut
         self.at,self.failed=at,False
