@@ -53,6 +53,7 @@ export default function Phase93(){
  }
  return <main className="workspace hz meta mx-auto">
   <header className="desk-row flex-wrap"><strong>PAPER DESK</strong><span className="tag">93 · {tr('ย้อนหลังเท่านั้น','Replay only')}</span>
+   <a href={routes[94]}>{tr('ย้อนดูผลงาน','Strategy archive')} ↗</a>
    <a href={routes[92]}>{tr('แผนวันนี้','Daily plans')} ↗</a><a href={routes[91]}>{tr('ผลติดตามสด','Forward results')} ↗</a>
    <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button>
   </header>
