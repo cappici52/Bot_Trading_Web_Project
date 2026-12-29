@@ -92,11 +92,17 @@ def report():
             history=data["symbols"]
     except (OSError,ValueError,KeyError,TypeError):
         pass
+    current={}
     counts=defaultdict(Counter)
     results=defaultdict(list)
     with closing(sqlite3.connect((ROOT/"forward.sqlite3").as_uri()+"?mode=ro",uri=True)) as db:
         for stage,raw in db.execute("SELECT stage,data FROM samples"):
             p=json.loads(raw)
+            if p["kind"]=="retest":
+                session=p["symbol"]+"/"+p["session"]
+                if p["cut"]>current.get(session,{}).get("cut",-1):
+                    current[session]=dict(cut=p["cut"],level=p["level"],risk=p["risk"],
+                                          stage=stage,retesting="breakAt" in p,market=p["market"])
             for name in ("ALL",p["symbol"]):
                 kinds=[p["kind"]]
                 if p["kind"]=="retest" and p["market"] in PLAN["markets"]:
@@ -106,5 +112,5 @@ def report():
                     counts[key][stage]+=1
                     if stage=="closed":
                         results[key].append(p["result"])
-    return dict(history=history,forward={k:dict(counts=dict(c),score=score(results[k]))
+    return dict(history=history,current=current,forward={k:dict(counts=dict(c),score=score(results[k]))
                                         for k,c in counts.items()})

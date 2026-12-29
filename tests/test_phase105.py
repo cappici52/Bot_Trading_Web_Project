@@ -65,7 +65,7 @@ def test_report_keeps_sessions_separate_and_btc_is_subset(tmp_path,monkeypatch):
     db=sqlite3.connect(tmp_path/"forward.sqlite3")
     db.execute("CREATE TABLE samples(stage,data)")
     for stage,session,market in [("closed","07","down"),("closed","12","strong"),("gap","12","up")]:
-        plan=dict(kind="retest",symbol="X",session=session,market=market,result=row(.01,market))
+        plan=dict(kind="retest",cut=DAY,level=100,risk=5,symbol="X",session=session,market=market,result=row(.01,market))
         db.execute("INSERT INTO samples VALUES(?,?)",(stage,json.dumps(plan)))
     db.commit()
     db.close()

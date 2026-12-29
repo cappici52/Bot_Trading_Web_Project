@@ -199,6 +199,8 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
                                           0<=now_ms()-w.at<5000 for w in app.state.lab104)
         from .live105 import report as report105
         result["phase105"]=await asyncio.to_thread(report105)
+        from .phase106 import report as report106
+        result["phase106"]=await asyncio.to_thread(report106)
         result["phase105"]["running"]=all(not w.failed and not w.engine.halted and
                                           0<=now_ms()-w.at<5000 for w in app.state.lab105)
         result.update(at=min(w.at for w in observers),active=sum(len(w.active) for w in observers),
