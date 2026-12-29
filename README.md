@@ -1100,3 +1100,13 @@ Open [Regime routing](http://127.0.0.1:8791/?hub36#96) or [the standalone page](
 Use the latest 24 closed UTC hourly BTC returns with a one-minute execution delay. Sample standard deviation of at least 1% overrides direction and blocks new entries. Otherwise a 24h change of at least 3% selects Phase 73 with a 5% stop, 1% to below 3% selects Phase 75 full, and strictly between −1% and 1% selects the Phase 89 relative-strength proxy. At or below −1% skip entries. Only existing signals of the chosen rule may enter. Original exits and sizes stay fixed by rule. Each window starts with 10,000 USDT shared across symbols. Overlapping positions in the same asset are skipped.
 
 The benchmark is Phase 75 full. Compare daily closing drawdowns and net returns within each reset window. The 95% interval uses 5,000 paired circular 14-day block resamples of the daily log return difference, keeping each period separate. Historical selection and repeated data use limit inference. No automatic promotion.
+
+## Phase 97 — Earlier market tests
+
+Open [Earlier market tests](http://127.0.0.1:8791/?hub36#97) or [the standalone view](http://127.0.0.1:8798/?phase97). Compare Phase 75 full, the unchanged Phase 96 router and BTC hold. Select a quarter for buys, costs, balances and daily P&L by market. The toggle doubles both fees and slippage.
+
+Run `python -m server.archive97` then `python -m server.phase97` from the project environment. These offline commands require the existing Phase 73 and 61 verified minute archives. They lock the protocol and cache candidates in data/phase97, write report.json and export study97.json into existing web/public and web/dist folders. Incomplete or mismatched inputs stop the run. Check the timestamp for a previous successful snapshot.
+
+Each UTC quarter begins with 10,000 USDT and ends flat. Use Q2–Q4 2022, Q4 2023 and Q1 2024. Other quarters since January 2021 before April 2024 lacked uninterrupted BTC, ETH and SOL minutes including 80 warm-up days. The periods do not overlap Phase 95 evaluation windows, but earlier research used these dates. Protected data and live ledgers remain untouched. These are exploratory results. Quarter start dates and trade slots can differ from older studies. Phase 89 candidates use historical candles without live news, order book or latency confirmation.
+
+The 30-day BTC return through yesterday classifies each day for attribution only. At least +10% is bull, at most −10% is bear, otherwise sideways. Sum daily equity changes including overnight positions and costs. Do not compound across resets. Phase 96 retains its 24-hour rules. The interval uses 5,000 paired 14-day circular block resamples within quarters for the mean daily log return difference in basis points.

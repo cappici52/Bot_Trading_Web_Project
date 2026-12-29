@@ -37,6 +37,7 @@ export default function Phase96(){
  const gain=(v:number)=>color(v,pct(v))
  const head=(cells:string[])=><thead><tr>{cells.map(h=><th key={h}>{h}</th>)}</tr></thead>
  const header=<header className="desk-row flex-wrap"><strong>PAPER DESK</strong><span className="tag">96 · {tr('ย้อนหลังเท่านั้น','Replay only')}</span>
+  <a href={routes[97]}>{tr('ทดสอบตลาดต่างช่วง','Earlier tests')} ↗</a>
   <a href={routes[95]}>{tr('เทียบกลยุทธ์','Strategy comparison')} ↗</a><a href={routes[92]}>{tr('แผนวันนี้','Daily plans')} ↗</a>
   <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
  if(!data)return <main className="workspace hz meta mx-auto">{header}<p>{data===null?tr('รายงานไม่พร้อม','Report unavailable'):'…'}</p></main>
