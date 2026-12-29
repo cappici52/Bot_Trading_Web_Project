@@ -1,3 +1,4 @@
+import {priceDigits} from './priceDigits'
 import {SetupWatch} from './SetupWatch'
 import {scan,period,type ScanFrame} from './scan'
 import {useResearch} from './ResearchStrip'
@@ -118,7 +119,7 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
   const row = values?.[frame]
   const now = Date.now()
   const {plan,status} = useDeskPlan(symbol,!!asset.research_only)
-  const digits=symbol==='XRPUSDT'?4:2
+  const digits=priceDigits(symbol)
   const research=useResearch(symbol,now)
   const frozen=useMemo(()=>{
     const bars=values?.[scanFrame].bars

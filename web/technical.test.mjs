@@ -172,3 +172,8 @@ test('five minute setup requires closed one minute confirmation before expiry',(
  assert.equal(confirms(p,bars,119999,period['5m']),false)
  assert.equal(confirms(p,bars,300000,period['5m']),false)
 })
+
+import {priceDigits} from './src/priceDigits.ts'
+test('research quote precision also applies to chart titles',()=>{
+ assert.deepEqual(['DOGEUSDT · 1h','ADAUSDT','NEARUSDT','BTCUSDT'].map(priceDigits),[5,4,3,2])
+})

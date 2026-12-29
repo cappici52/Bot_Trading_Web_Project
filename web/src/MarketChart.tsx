@@ -1,3 +1,4 @@
+import {priceDigits} from './priceDigits'
 import { useEffect, useRef } from 'react'
 import {
   CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries, LineStyle,
@@ -68,7 +69,7 @@ export function MarketChart({ bars, symbol, mark, oscillator, showVolume = true,
     line.current?.setData((oscillator ?? []).map(p => ({time: (p.time / 1000) as UTCTimestamp, value: p.value})))
   }, [oscillator])
   useEffect(()=>{
-    const precision=symbol.startsWith('XRPUSDT')?4:2
+    const precision=priceDigits(symbol)
     candles.current?.applyOptions({priceFormat:{type:'price',precision,minMove:10**-precision}})
   },[symbol,withRsi])
   useEffect(() => { volume.current?.applyOptions({visible: showVolume}) }, [showVolume, withRsi])

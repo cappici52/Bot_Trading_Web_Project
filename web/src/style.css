@@ -284,3 +284,8 @@ tbody tr:last-child td { border-bottom: 0; }
 .research99 .scan-grid { margin-top: 10px; gap: 12px; }
 .research99 p { color: var(--muted); margin-top: 4px; }
 .desk-tools .plans-jump { color: #65ebcd; border-color: #26655c; background: #102c2a; }
+
+.bnb102 { border-block: 1px solid var(--line); margin: 12px 0; padding: 10px 0; }
+.bnb102 summary { color: var(--gold); cursor: pointer; }
+.bnb102 p { margin: 10px 0; }
+.desk-ticker button { font-variant-numeric: tabular-nums; white-space: nowrap; }

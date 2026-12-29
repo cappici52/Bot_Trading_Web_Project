@@ -1,3 +1,4 @@
+import {priceDigits} from './priceDigits'
 import {assess,type Research} from './research99'
 import {ResearchStrip} from './ResearchStrip'
 import {useLab,Ranking,CardResults} from './Performance100'
@@ -88,7 +89,7 @@ function Card({p, symbol, pinned, toggle, active, chart, observation,analysis,en
   p: Setup; symbol: string; pinned: boolean; toggle: () => void; active: boolean; chart: () => void
 }) {
   const {t,format:fmt,timestamp,language} = useLocale()
-  const format=(value:number|null|undefined,digits=symbol==='XRPUSDT'?4:2)=>fmt(value,digits)
+  const format=(value:number|null|undefined,digits=priceDigits(symbol))=>fmt(value,digits)
   const tr=(th:string,en:string)=>language==='th'?th:en
   const [saved, save] = useState('')
   const buy = p.side === 'BUY'

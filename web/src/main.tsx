@@ -1,3 +1,4 @@
+import {priceDigits} from './priceDigits'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Activity, CandlestickChart, CircleStop, FlaskConical, RadioTower, Settings2, Wallet } from 'lucide-react'
@@ -237,7 +238,7 @@ function App() {
           <h1 className="sr-only">{t(tab)}</h1>
           {deskAssets.filter(a => a.provider === 'Binance').map(a =>
             <button key={a.symbol} onClick={() => setSymbol(a.symbol)} aria-pressed={a.symbol === symbol}>
-              {a.symbol.replace('USDT','')} <b>{connectionError ? '—' : format(a.price,a.symbol==='XRPUSDT'?4:2)}</b></button>)}
+              {a.symbol.replace('USDT','')} <b>{connectionError ? '—' : format(a.price,priceDigits(a.symbol))}</b></button>)}
           <span title={t('Unavailable')}>XAU/USD — · DXY —</span>
           {state && !connectionError && <>
             <span className="tag">{t(selected?.signal?.regime ?? 'UNKNOWN')}</span>
