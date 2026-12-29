@@ -24,6 +24,7 @@ export default function Phase97(){
   return ()=>c.abort()
  },[])
  const header=<header className="desk-row flex-wrap"><strong>PAPER DESK</strong><span className="tag">97 · {tr('ย้อนหลัง','Historical')}</span>
+  <a href={routes[98]}>{tr('แข่ง 4 พอร์ต','Paper competition')} ↗</a>
   <a href={routes[96]}>{tr('สลับตามตลาด','Regime routing')} ↗</a>
   <a href={routes[95]}>{tr('เทียบกลยุทธ์','Compare strategies')} ↗</a>
   <button className="ms-auto" onClick={()=>setLanguage(language==='th'?'en':'th')}>{tr('English','ไทย')}</button></header>
