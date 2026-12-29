@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
+import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -161,6 +162,23 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
             "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
         )
         return response
+
+    @app.get("/api/desk-plan")
+    async def desk_plan():
+        # Fixed read-only destination. Never forward credentials, pause controls or redirects.
+        try:
+            async with httpx.AsyncClient(trust_env=False, timeout=2) as client:
+                response = await client.get("http://127.0.0.1:8798/api/planner")
+                response.raise_for_status()
+                data = response.json()
+            snapshot = {key: data[key] for key in ("at", "paused", "symbols", "queue", "scans")}
+            snapshot["scans"] = {
+                symbol: {k: v for k, v in scan.items() if k != "bars"}
+                for symbol, scan in data["scans"].items()
+            }
+            return JSONResponse(snapshot, headers={"Cache-Control": "no-store"})
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+            raise HTTPException(503, "Local planner unavailable") from None
 
     @app.get("/api/health")
     async def health():

@@ -8,7 +8,7 @@ export function queueWindow(item:Item|undefined,now:number){
 }
 
 // Only the observer can confirm an entry. A fresh scan alone is a preview.
-export function dailyPlan(data:Report,symbol:string){
+export function dailyPlan(data:Pick<Report,'scans'|'queue'|'paused'|'at'>,symbol:string){
  const scan=data.scans[symbol],item=data.queue.find(x=>x.symbol===symbol)
  if(data.paused||!scan||!(queueWindow(item,data.at)>0))return
  const plan=item?.plan??scan.plan

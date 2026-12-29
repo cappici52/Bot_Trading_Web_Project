@@ -36,7 +36,7 @@ export default function Phase92({data,labels,guidance,error}:Props){
  </main>
 }
 
-function Details({data,row,labels,guidance,status}:Omit<Props,'data'|'error'>&{data:Report;row:NonNullable<ReturnType<typeof dailyPlan>>;status:string}){
+export function Details({data,row,labels,guidance,status}:Omit<Props,'data'|'error'>&{data?:Report;row:NonNullable<ReturnType<typeof dailyPlan>>;status:string}){
  const {language,format:f,timestamp:time}=useLocale()
  const tr=(th:string,en:string)=>language==='th'?th:en
  const {symbol,scan,item,plan:p,entry,stop,investment,stopNet,profits,active}=row
@@ -80,6 +80,6 @@ function Details({data,row,labels,guidance,status}:Omit<Props,'data'|'error'>&{d
    </>}
    <p className="hint">{tr('TP1 เริ่มเลื่อนจุดหยุดตามราคา · TP2 เป็นจุดติดตาม · ออกทั้งหมดเมื่อถึง TP3 จุดหยุด หรือครบเวลา ไม่มีการส่งคำสั่งซื้อขาย','TP1 starts the trailing stop. TP2 marks progress. Full exit at TP3, stop or timeout. No orders are sent.')}</p>
   </section>
-  <Evidence68 data={data} symbol={symbol} labels={labels} match={p}/>
+  {data&&<Evidence68 data={data} symbol={symbol} labels={labels} match={p}/>}
  </>
 }

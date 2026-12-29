@@ -7,6 +7,36 @@ from server.main import create_app
 from server.runtime import execution_lock
 
 
+def test_desk_plan_is_read_only_and_does_not_reuse_failed_snapshots(tmp_path, monkeypatch):
+    async def run():
+        app = create_app(tmp_path / "desk.sqlite3", live=False)
+        snapshot = dict(at=100, paused=False, symbols=["BTCUSDT"], queue=[],
+                        scans={"BTCUSDT": {"valid": 110, "bars": [1]}}, journal=[1])
+        replies = [httpx.Response(200, json=snapshot), httpx.Response(503)]
+        original = httpx.AsyncClient.send
+
+        async def send(client, request, **kwargs):
+            if request.url.host == "localhost":
+                return await original(client, request, **kwargs)
+            assert str(request.url) == "http://127.0.0.1:8798/api/planner"
+            assert request.method == "GET"
+            response = replies.pop(0)
+            response.request = request
+            return response
+
+        monkeypatch.setattr(httpx.AsyncClient, "send", send)
+        async with app.router.lifespan_context(app), httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://localhost",
+        ) as client:
+            response = await client.get("/api/desk-plan?paused=true")
+            assert response.headers["cache-control"] == "no-store"
+            assert response.json() == dict(at=100, paused=False, symbols=["BTCUSDT"], queue=[],
+                                           scans={"BTCUSDT": {"valid": 110}})
+            assert (await client.get("/api/desk-plan")).status_code == 503
+
+    asyncio.run(run())
+
+
 def test_execution_database_has_only_one_owner(tmp_path):
     database = tmp_path / "same.sqlite3"
     with execution_lock(database):

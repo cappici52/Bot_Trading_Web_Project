@@ -278,4 +278,6 @@ tbody tr:last-child td { border-bottom: 0; }
 .return36 { display:flex; align-items:center; gap:8px; padding:6px 16px; color:#75ebc0; background:#101b22; font-size:13px; border-bottom:1px solid #25343c; }
 
 .scanner { scroll-margin-top: 12px; }
+.scanner .h-up { color: #65ebcd; }
+.scanner .h-down { color: #fc6579; }
 .desk-tools .plans-jump { color: #65ebcd; border-color: #26655c; background: #102c2a; }
