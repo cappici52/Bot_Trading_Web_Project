@@ -2,7 +2,7 @@ import asyncio
 import json
 import os
 import sqlite3
-from contextlib import ExitStack, asynccontextmanager, nullcontext
+from contextlib import ExitStack, asynccontextmanager, closing, nullcontext
 from dataclasses import asdict
 from decimal import Decimal
 from pathlib import Path
@@ -120,6 +120,13 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
                 engine.models, engine.shadow = app.state.models, app.state.shadow
                 engine.session_guards[ALPACA] = equities_session
                 if live:
+                    if path.resolve() == (ROOT/"data"/"phase15.sqlite3").resolve():
+                        from .live100 import Monitor, ROOT as lab
+                        lab.mkdir(parents=True,exist_ok=True)
+                        db = books.enter_context(closing(sqlite3.connect(lab/"forward.sqlite3")))
+                        db.execute("PRAGMA journal_mode=WAL")
+                        app.state.lab100 = Monitor(engine,db)
+                        workers.append(asyncio.create_task(app.state.lab100.run(),name="plans100"))
                     app.state.league = League(engine, books, now_ms())
                     app.state.allocation_forward = AllocationForward(engine, books)
                     workers.append(asyncio.create_task(app.state.allocation_forward.run(), name="allocation-forward"))
@@ -162,6 +169,19 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
             "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
         )
         return response
+
+    @app.get("/api/plans100")
+    async def plans100():
+        from .live100 import summary, ROOT as lab
+        worker = getattr(app.state,"lab100",None)
+        if worker is None:
+            raise HTTPException(503,"Phase 100 requires the dedicated local Phase 15 service")
+        result = await asyncio.to_thread(summary,lab/"forward.sqlite3")
+        result.update(at=worker.at, active=len(worker.active),
+                      observing=not worker.failed and not worker.engine.halted and
+                      0<=now_ms()-worker.at<5000,
+                      fresh=[s for s,t in worker.last.items() if 0<=now_ms()-t<5000])
+        return JSONResponse(result,headers={"Cache-Control":"no-store"})
 
     @app.get("/api/evidence99")
     async def evidence99(symbol: Literal["BTCUSDT", "ETHUSDT", "SOLUSDT"]):
