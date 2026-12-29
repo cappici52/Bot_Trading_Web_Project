@@ -48,7 +48,7 @@ def simulate(a,index,level,risk,begin,market,target=None,horizon=LENGTH):
             return outcome(p,float(value),float(value)*.0002,begin+(i+1)*M,why)
 
 
-def replay(symbol):
+def replay(symbol,*,paired=False):
     frame=load(symbol,location)
     days=frame.groupby(frame.index//DAY*DAY).agg(dict(high="max",low="min",close="last",volume="sum",buy="sum"))
     groups=defaultdict(list)
@@ -95,6 +95,9 @@ def replay(symbol):
                 continue
             groups["opportunity"].append(row)
             later=retest(a,index,level,risk)
+            if paired:
+                groups["pairs"].append((groups["fixed2"][-1],
+                    simulate(a,later,level,risk,begin,row["market"],2) if later is not None else None))
             if later is not None:
                 groups["matched"].append(row)
                 groups["retest"].append(simulate(a,later,level,risk,begin,row["market"]))

@@ -98,6 +98,7 @@ def transition(p,book,q,at):
 
 
 class Monitor:
+    step = staticmethod(transition)
     symbols = SYMBOLS
     eligible = staticmethod(fresh)
 
@@ -146,7 +147,7 @@ class Monitor:
                     if gap or engine.halted:
                         p["stage"]="gap"
                     elif good:
-                        transition(p,engine.book,q,at)
+                        self.step(p,engine.book,q,at)
                     if old!=p:
                         self.save(p)
                     if p["stage"] in ("closed","expired","gap"):

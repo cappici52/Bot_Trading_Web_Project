@@ -135,6 +135,8 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
                         from .live104 import start as start104
                         originals=[app.state.lab100,app.state.lab101,*app.state.lab102]
                         app.state.lab104=start104(originals,books,workers)
+                        from .live105 import start as start105
+                        app.state.lab105=start105(originals,books,workers)
                         for watcher in originals:
                             watcher.engine.daily_buy={}
                     app.state.league = League(engine, books, now_ms())
@@ -195,6 +197,10 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
         result["phase104"]=await asyncio.to_thread(report104)
         result["phase104"]["running"]=all(not w.failed and not w.engine.halted and
                                           0<=now_ms()-w.at<5000 for w in app.state.lab104)
+        from .live105 import report as report105
+        result["phase105"]=await asyncio.to_thread(report105)
+        result["phase105"]["running"]=all(not w.failed and not w.engine.halted and
+                                          0<=now_ms()-w.at<5000 for w in app.state.lab105)
         result.update(at=min(w.at for w in observers),active=sum(len(w.active) for w in observers),
                       observing=all(not w.failed and not w.engine.halted and 0<=at-w.at<5000 for w in observers),
                       fresh=[s for w in observers for s in w.symbols if w.engine.quote(s,at)])
