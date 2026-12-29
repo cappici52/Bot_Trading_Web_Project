@@ -1,3 +1,4 @@
+import {Breakout103,dailyGate} from './Phase103'
 import {priceDigits} from './priceDigits'
 import {assess,type Research} from './research99'
 import {ResearchStrip} from './ResearchStrip'
@@ -68,6 +69,7 @@ export function SetupWatch({symbol, plans, frame, change, selected, show, second
     </div>
     <p className="hint">{t('Scenarios only. No orders. Scores are points, not probabilities. SELL models downside only.')}</p>
     {!extra&&<><ResearchStrip data={data} action={action} now={now}/><Ranking data={lab}/></>}
+    <Breakout103 data={extended?.phase103} symbol={symbol} now={now}/>
     <Table101 data={extended} symbol={symbol}/>
     <p className="hint">{extra?(language==='th'?'เหรียญวิจัย · ติดตามแผนจำลองแยกจากพอร์ตหลัก · ไม่มีข้อมูล Phase 92–98 สำหรับเหรียญนี้':'Research only · Independent paper observations · No Phase 92–98 evidence for this coin'):
       language==='th'?'เรียงตามภาวะ BTC · คะแนนวัดเงื่อนไขเทคนิคเท่านั้น · จำนวนซื้อเป็นตัวอย่างแยกแต่ละแผน · SELL ไม่เปิด Short':'BTC regime alignment first · Technical points only · Alternative sizes, no short selling.'}</p>
@@ -93,7 +95,9 @@ function Card({p, symbol, pinned, toggle, active, chart, observation,analysis,en
   const tr=(th:string,en:string)=>language==='th'?th:en
   const [saved, save] = useState('')
   const buy = p.side === 'BUY'
-  const status = p.invalid ? 'Outside stop' : p.confirmed ? 'Technical checks passed' : 'Waiting for confirmation'
+  const daily=p.kind==='BREAKOUT'&&p.frame==='1d'
+  const paused=daily&&!dailyGate(extended?.phase103,symbol,Date.now())?.allowed
+  const status = p.invalid ? 'Outside stop' : !paused && p.confirmed ? 'Technical checks passed' : 'Waiting for confirmation'
   const metrics = [
     [t('Entry'), format(p.entry), 'gold'], ['SL',format(p.stop),'negative'], [t('Risk per unit'),format(p.risk),''],
     ['TP1 · 1R',format(p.tp1),'positive'], ['TP2 · 2R',format(p.tp2),'positive'], [t('Distance'),format(p.distance),''],
@@ -103,7 +107,7 @@ function Card({p, symbol, pinned, toggle, active, chart, observation,analysis,en
   ]
   async function journal() {
     save('…')
-    const note = [symbol, p.kind + ' · ' + p.frame, t(status), t('Setup points') + ' ' + p.score + '/100',
+    const note = [symbol, p.kind + ' · ' + p.frame, paused?tr('103 · พักแผน','103 · Paused'):t(status), t('Setup points') + ' ' + p.score + '/100',
       ...analysis.reasons.map(reason=>t(reason)),...p.checks.map(c => (c.pass ? '✓ ' : '× ') + t(c.key)),
       ...metrics.map(([label,value]) => label + ' ' + value), 'ATR ' + format(p.atr), 'RSI ' + format(p.rsi),
       t('Expires') + ' ' + timestamp(p.expires), t('Scenario only')].join(' · ')
@@ -115,9 +119,9 @@ function Card({p, symbol, pinned, toggle, active, chart, observation,analysis,en
   return <article className="panel scan-card">
     <header><strong>{p.kind}</strong><b className={buy ? 'positive':'negative'}>{t(p.side)}</b>
       <span>{p.frame}</span><span className="ms-auto">{t('Setup points')} <b>{p.score}/100</b></span></header>
-    <div className={p.invalid ? 'negative' : p.confirmed ? 'positive' : 'gold'}>
-      {t(status)} · {observation ? t(observation.status) : t('Live scan')} · USDT</div>
-    <div className="hint">{buy&&<b className="gold">{tr('เฝ้าดู','Watch')} · </b>}{analysis.match&&<span className="sky">{tr('เข้ากับภาวะตลาด','Regime aligned')} · </span>}
+    <div className={p.invalid ? 'negative' : !paused && p.confirmed ? 'positive' : 'gold'}>
+      {paused?tr('103 · พักแผน','103 · Paused'):t(status)} · {observation ? t(observation.status) : t('Live scan')} · USDT</div>
+    <div className="hint">{buy&&<b className="gold">{tr('เฝ้าดู','Watch')} · </b>}{!paused&&analysis.match&&<span className="sky">{tr('เข้ากับภาวะตลาด','Regime aligned')} · </span>}
       {analysis.reasons.length?<span className="gold">{t(analysis.reasons[0])} {analysis.reasons.length>1?'+'+(analysis.reasons.length-1):''}</span>:
       tr('เฝ้าดูเท่านั้น','Watch only')} · {engulfed?tr('แท่งยืนยันแล้ว','Candle confirmed'):tr('รอแท่งยืนยัน','Await candle')}</div>
     <dl>{metrics.map(([label,value,color]) => <div key={label}><dt>{label}</dt><dd className={color}>{value}</dd></div>)}</dl>
