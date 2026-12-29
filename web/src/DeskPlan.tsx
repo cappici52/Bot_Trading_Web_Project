@@ -10,9 +10,10 @@ const origin='http://127.0.0.1:8798'
 type Snapshot=Pick<Report,'at'|'paused'|'symbols'|'scans'|'queue'>
 type View={plan?:ReturnType<typeof dailyPlan>;status:'waiting'|'paused'|'unsupported'|'offline'|'live'}
 
-export function useDeskPlan(symbol:string){
+export function useDeskPlan(symbol:string,disabled=false){
  const [view,set]=useState<View>({status:'waiting'})
  useEffect(()=>{
+  if(disabled)return
   const controller=new AbortController()
   let timer=0,expiry=0
   const waiting=()=>set({status:'waiting'})
@@ -41,7 +42,7 @@ export function useDeskPlan(symbol:string){
   }
   void read()
   return ()=>{controller.abort();clearTimeout(timer);clearTimeout(expiry)}
- },[symbol])
+ },[symbol,disabled])
  return view
 }
 

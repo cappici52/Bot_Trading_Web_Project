@@ -67,6 +67,10 @@ export function MarketChart({ bars, symbol, mark, oscillator, showVolume = true,
   useEffect(() => {
     line.current?.setData((oscillator ?? []).map(p => ({time: (p.time / 1000) as UTCTimestamp, value: p.value})))
   }, [oscillator])
+  useEffect(()=>{
+    const precision=symbol.startsWith('XRPUSDT')?4:2
+    candles.current?.applyOptions({priceFormat:{type:'price',precision,minMove:10**-precision}})
+  },[symbol,withRsi])
   useEffect(() => { volume.current?.applyOptions({visible: showVolume}) }, [showVolume, withRsi])
   useEffect(() => { chart.current?.timeScale().fitContent() }, [fit])
   useEffect(() => {

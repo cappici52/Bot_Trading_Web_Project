@@ -28,6 +28,7 @@ export type TradePlan =
       trailing_stop: number | null; total?: number; sell_price?: number; sell_quantity?: number }
 
 export interface Asset {
+  research_only?:boolean
   plan_evidence?:{count:number;wins:number;losses:number;mean:number|null;ci:[number,number]|null;days:number}|null
   context?: {
     funding:{at:number;value:number}|null; interest:{at:number;value:number}|null
@@ -84,6 +85,7 @@ export interface Fill {
   reason: string
 }
 export interface State {
+  research_assets?:Asset[]
   assets: Asset[]
   accounts: Account[]
   positions: Position[]

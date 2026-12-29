@@ -3,7 +3,7 @@ import {api} from './api'
 import {useLocale} from './locale'
 import './performance100.css'
 
-type Row={
+export type Row={
  n:number; qualified:boolean; counts:Record<string,number>
  wins:number; tp:number[]; gross:number; net:number; stress:number; double:number
  minutes:number; dd:number; pf:number|null; ci:number[]|null

@@ -172,7 +172,8 @@ function App() {
     return () => stream.close()
   }, [])
 
-  const selected = state?.assets.find(asset => asset.symbol === symbol)
+  const deskAssets=state?[...state.assets,...(state.research_assets??[])]:[]
+  const selected = deskAssets.find(asset => asset.symbol === symbol)
   const candleTime = selected?.last_candle ?? selected?.signal?.time
   useEffect(() => {
     if (tab !== 'Markets' || !orders) return
@@ -225,7 +226,7 @@ function App() {
       <div className="brand"><div className="brand-icon"><Activity size={24} /></div><div><strong>Paper Desk</strong><span>{t('Local trading terminal')}</span></div></div>
       <nav aria-label={t('Workspace')} className="navigation">
         {tabs.map(({ label, Icon },i) => <button key={label} aria-current={tab === label ? 'page' : undefined}
-          onClick={() => { setTab(label); setSimulationPage('results'); setPlot(undefined); setFeedback(null) }}
+          onClick={() => { if(selected?.research_only&&label!=='Live Desk')setSymbol('BTCUSDT'); setTab(label); setSimulationPage('results'); setPlot(undefined); setFeedback(null) }}
           className={(tab === label ? 'active ' : '') + (i>2 ? 'aux-tab' : '')}><Icon size={16} /><span>{t(label === 'Markets' ? 'Simulation' : label)}</span></button>)}
       </nav>
       <div className="sidebar-footer"><span className="status-dot" />{t('Local simulation')}</div>
@@ -234,9 +235,9 @@ function App() {
       <header className="workspace-header">
         {tab === 'Live Desk' ? <div className="desk-ticker">
           <h1 className="sr-only">{t(tab)}</h1>
-          {state?.assets.filter(a => a.provider === 'Binance').map(a =>
+          {deskAssets.filter(a => a.provider === 'Binance').map(a =>
             <button key={a.symbol} onClick={() => setSymbol(a.symbol)} aria-pressed={a.symbol === symbol}>
-              {a.symbol.replace('USDT','')} <b>{connectionError ? '—' : format(a.price)}</b></button>)}
+              {a.symbol.replace('USDT','')} <b>{connectionError ? '—' : format(a.price,a.symbol==='XRPUSDT'?4:2)}</b></button>)}
           <span title={t('Unavailable')}>XAU/USD — · DXY —</span>
           {state && !connectionError && <>
             <span className="tag">{t(selected?.signal?.regime ?? 'UNKNOWN')}</span>

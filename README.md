@@ -2,6 +2,14 @@
 
 [คู่มือภาษาไทย](README.th.md)
 
+## Phase 101 — Daily Breakout and Swing across six assets
+
+On [Live Desk](http://127.0.0.1:8778/?lang=en), select BTC, ETH, SOL, BNB, XRP or LTC. Open **Trading plans ↓** and **Phase 101**. Compare daily breakouts and 1h, 4h or daily swings. The grid covers all five live scan intervals. BNB, XRP and LTC have an independent Binance Spot feed and a paper observation journal. They cannot submit orders to the main portfolio. Missing or stale quotes suppress scenarios. Phase 92–98 and Phase 100 remain scoped to their original assets.
+
+Build the web app and start the dedicated Phase 15 service as before. Its Windows startup entry runs both feeds, including when the browser is closed. The additional markets need no keys or subscription. To reproduce research, run `python -m server.archive101` then `python -m server.phase101` from the project environment. The first command downloads missing Binance Spot minute archives, verifies checksums and reuses existing archives. Keep data/phase101 outside Git. The second command verifies files again and replaces the report atomically. The read-only API is `/api/plans101`.
+
+The replay covers January 2022 through July 2025, with warm-up from November 2021. Skip incomplete UTC days and restart warm-up after gaps. Use [Phase 100 rules and costs](docs/phase100.md) with fixed reference ticks (BNB 0.1, XRP 0.0001 and others 0.01 USDT), adjusting the weekly lower bound for 24 comparisons. Stability requires the historical gates plus at least ten closes and positive net mean in every calendar year, including partial 2025. The split on April 1, 2024 excludes crossing trades from the two subperiods. The longer replay overlaps Phase 100 and the hypotheses were selected after earlier results. Do not pool those counts or treat the replay as independent validation. Forward observations are separate.
+
 ## Phase 100 — Plan performance
 
 Open [Chart & plans](http://127.0.0.1:8778/?lang=en) and expand **Phase 100 · Plan ranking**. Choose replay or forward, search for a symbol, frame or plan, or show only groups passing both sets. Each card shows net wins and mean return per closed observation. Expand costs for target hit rates, exits, drawdown and BTC regime results. Blank means unavailable. The latest chart uses 60 consecutive closed bars for scanner indicators so the observer and replay can reproduce its levels. The technical score and Phase 93–98 context stay separate from these measurements.

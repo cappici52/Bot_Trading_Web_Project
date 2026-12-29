@@ -1,6 +1,7 @@
 import {assess,type Research} from './research99'
 import {ResearchStrip} from './ResearchStrip'
 import {useLab,Ranking,CardResults} from './Performance100'
+import {use101,Table101,Result101} from './Phase101'
 import { useEffect, useState } from 'react'
 import { Bookmark, ChartCandlestick, NotebookPen } from 'lucide-react'
 import { api } from './api'
@@ -12,6 +13,7 @@ import { confirms } from './evidence61'
 import type { Observation } from './Simulation'
 
 type Props = {
+  extra?:boolean
   data?:Research; action?:string; now:number
   confirmation: Bar[]
   observations: Observation[]
@@ -27,9 +29,10 @@ function readQueue(): Record<string, number> {
   } catch { return {} }
 }
 
-export function SetupWatch({symbol, plans, frame, change, selected, show, seconds, observations, confirmation,data,action,now}: Props) {
+export function SetupWatch({symbol, plans, frame, change, selected, show, seconds, observations, confirmation,data,action,now,extra=false}: Props) {
   const {t,language} = useLocale()
   const lab=useLab()
+  const extended=use101()
   const [queue, setQueue] = useState(readQueue)
   const [watching, watch] = useState(false)
   const [side, filter] = useState('All')
@@ -63,26 +66,29 @@ export function SetupWatch({symbol, plans, frame, change, selected, show, second
       </div>
     </div>
     <p className="hint">{t('Scenarios only. No orders. Scores are points, not probabilities. SELL models downside only.')}</p>
-    <ResearchStrip data={data} action={action} now={now}/>
-    <Ranking data={lab}/>
-    <p className="hint">{language==='th'?'เรียงตามภาวะ BTC · คะแนนวัดเงื่อนไขเทคนิคเท่านั้น · จำนวนซื้อเป็นตัวอย่างแยกแต่ละแผน · SELL ไม่เปิด Short':'BTC regime alignment first · Technical points only · Alternative sizes, no short selling.'}</p>
+    {!extra&&<><ResearchStrip data={data} action={action} now={now}/><Ranking data={lab}/></>}
+    <Table101 data={extended} symbol={symbol}/>
+    <p className="hint">{extra?(language==='th'?'เหรียญวิจัย · ติดตามแผนจำลองแยกจากพอร์ตหลัก · ไม่มีข้อมูล Phase 92–98 สำหรับเหรียญนี้':'Research only · Independent paper observations · No Phase 92–98 evidence for this coin'):
+      language==='th'?'เรียงตามภาวะ BTC · คะแนนวัดเงื่อนไขเทคนิคเท่านั้น · จำนวนซื้อเป็นตัวอย่างแยกแต่ละแผน · SELL ไม่เปิด Short':'BTC regime alignment first · Technical points only · Alternative sizes, no short selling.'}</p>
     {memoryOnly && <p role="alert">{t('Queue saved in memory only')}</p>}
     {!plans.length ? <p className="panel panel-pad">{t('Waiting for fresh Binance quotes, account data and 60 closed bars.')}</p> :
       !visible(side).length ? <p className="panel panel-pad">{t('No matching setups. Pin a card in Live scan until the next close.')}</p> :
       <div className="scan-grid">{visible(side).map(p => <Card key={p.id} p={p} symbol={symbol} pinned={!!queue[p.id]} observation={record(p)}
-        lab={lab} analysis={assess(p,data,now,action)}
+        lab={lab} extended={extended} extra={extra} analysis={assess(p,data,now,action)}
         engulfed={confirms(p,confirmation,Date.now(),period[frame])}
         toggle={() => toggle(p)} active={selected === p.id} chart={() => show(selected === p.id ? '' : p.id)} />)}</div>}
   </section>
 }
 
-function Card({p, symbol, pinned, toggle, active, chart, observation,analysis,engulfed,lab}: {
+function Card({p, symbol, pinned, toggle, active, chart, observation,analysis,engulfed,lab,extended,extra}: {
+  extra:boolean; extended:ReturnType<typeof use101>
   lab:ReturnType<typeof useLab>
   analysis:ReturnType<typeof assess>; engulfed:boolean
   observation?: Observation
   p: Setup; symbol: string; pinned: boolean; toggle: () => void; active: boolean; chart: () => void
 }) {
-  const {t,format,timestamp,language} = useLocale()
+  const {t,format:fmt,timestamp,language} = useLocale()
+  const format=(value:number|null|undefined,digits=symbol==='XRPUSDT'?4:2)=>fmt(value,digits)
   const tr=(th:string,en:string)=>language==='th'?th:en
   const [saved, save] = useState('')
   const buy = p.side === 'BUY'
@@ -115,7 +121,8 @@ function Card({p, symbol, pinned, toggle, active, chart, observation,analysis,en
       tr('เฝ้าดูเท่านั้น','Watch only')} · {engulfed?tr('แท่งยืนยันแล้ว','Candle confirmed'):tr('รอแท่งยืนยัน','Await candle')}</div>
     <dl>{metrics.map(([label,value,color]) => <div key={label}><dt>{label}</dt><dd className={color}>{value}</dd></div>)}</dl>
     {buy && <p className="hint">{t('Position value')} · {format(p.quantity && p.entry * p.quantity)} USDT</p>}
-    <CardResults data={lab} id={[symbol,p.frame,p.kind].join('/')}/>
+    <Result101 data={extended} symbol={symbol} id={p.frame+'/'+p.kind} extra={extra}/>
+    {!extra&&<CardResults data={lab} id={[symbol,p.frame,p.kind].join('/')}/>}
     <footer>
       <button aria-pressed={pinned} disabled={p.invalid && !pinned} onClick={toggle}><Bookmark size={14}/>{t(pinned ? 'Unpin' : 'Pin')}</button>
       <button aria-pressed={active} onClick={chart}><ChartCandlestick size={15}/>{t('Chart')}</button>

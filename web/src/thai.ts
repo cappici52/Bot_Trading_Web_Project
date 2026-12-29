@@ -396,6 +396,7 @@ export const thai: Record<string, string> = {
   'Planned entry': 'ราคาเข้าสมมติ',
   'Market context': 'ภาวะตลาด',
   'Trading plans': 'แผนเทรด',
+  'Research only': 'วิจัยเท่านั้น',
   'Thin after costs': 'ผลตอบแทนสุทธิที่ TP2 ไม่เกินความเสี่ยง',
   'Downside watch only': 'เฝ้าราคาลงเท่านั้น',
   'Size unavailable': 'งดคำนวณจำนวนซื้อ',

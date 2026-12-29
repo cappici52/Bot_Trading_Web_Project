@@ -117,7 +117,8 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
   const values = history?.symbol === symbol ? history.values : undefined
   const row = values?.[frame]
   const now = Date.now()
-  const {plan,status} = useDeskPlan(symbol)
+  const {plan,status} = useDeskPlan(symbol,!!asset.research_only)
+  const digits=symbol==='XRPUSDT'?4:2
   const research=useResearch(symbol,now)
   const frozen=useMemo(()=>{
     const bars=values?.[scanFrame].bars
@@ -169,11 +170,12 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
     <section className="panel terminal">
       <div className="desk-row">
         <select aria-label={t('Find a symbol')} value={symbol} onChange={e => select(e.target.value)}>
-          {state.assets.map(a => <option key={a.symbol} value={a.symbol}>{a.symbol} · {t(a.label)}</option>)}
+          {[...state.assets,...(state.research_assets??[])].map(a => <option key={a.symbol} value={a.symbol}>{a.symbol} · {t(a.label)}</option>)}
         </select>
         <span className={current ? 'tag tag-live' : 'tag'}>{current ? asset.provider : t('Unavailable')}</span>
-        <strong className="positive">{format(asset.price)} {current && asset.currency}</strong>
-        <span>RSI <b className="sky">{format(row?.rsi.at(-1)?.value)}</b></span><span>ATR <b>{format(row?.atr)}</b></span>
+        <strong className="positive">{format(asset.price,digits)} {current && asset.currency}</strong>
+        {asset.research_only&&<span className="tag">{t('Research only')}</span>}
+        <span>RSI <b className="sky">{format(row?.rsi.at(-1)?.value)}</b></span><span>ATR <b>{format(row?.atr,digits)}</b></span>
         <div className="desk-tools">
           <button className="plans-jump" onClick={() => {
             const plans = document.getElementById('trade-plans')
@@ -191,7 +193,7 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
         <label><input type="checkbox" checked={levels} onChange={e=>setLevels(e.target.checked)} /> {t('Key levels')} (10/20/50)</label>
         {layer==='Sim orders' && <span>{logged ? '#' + logged.id + ' · ' + timestamp(logged.opened??logged.created) : t('No observations in this view')}</span>}
         {overlay&&<button onClick={()=>setOverlay('')}>{active?.kind??t('Unavailable')} ×</button>}
-        <span>{t('Bid / ask')} · {format(asset.quote?.bid)} / {format(asset.quote?.ask)}</span>
+        <span>{t('Bid / ask')} · {format(asset.quote?.bid,digits)} / {format(asset.quote?.ask,digits)}</span>
         <span className="ms-auto">{t('Last closed bar opened')} · {last ? timestamp(last.time) : '—'}</span>
         <button onClick={() => refresh(n => n + 1)} aria-label={t('Refresh chart')}><RefreshCw size={14}/></button>
         <button onClick={() => setFit(n => n + 1)}><Maximize size={13}/> {t('Fit chart')}</button>
@@ -202,15 +204,15 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
       <div className="chart-footer hint"><span>{t(info.sweep)} · {info.gaps.length} FVG · {t(info.harmonic)} · UTC · {row?.bars.length ?? 0} {rsi && ' · RSI(14)'}</span>
         <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™ © 2025 TradingView, Inc.</a></div>
     </section>
-    <SetupWatch symbol={symbol} frame={scanFrame} plans={scenarios} selected={overlay} now={now}
+    <SetupWatch extra={!!asset.research_only} symbol={symbol} frame={scanFrame} plans={scenarios} selected={overlay} now={now}
       data={research} action={plan?.scan.plan.action} seconds={Math.ceil((period[scanFrame]-now%period[scanFrame])/1000)}
       observations={match} confirmation={scanFrame==='5m'?history?.minutes??[]:values?.['5m'].bars??[]}
       change={f=>{setScanFrame(f);setOverlay('')}} show={id=>{
         setOverlay(id);setLayer('Setup watch');setFrame(scanFrame)
         document.querySelector('.terminal')?.scrollIntoView({block:'start'})
       }}/>
-    <DeskPlan symbol={symbol} plan={plan} status={status}
-      show={()=>{setOverlay('');setLayer('Setup watch');document.querySelector('.terminal')?.scrollIntoView({block:'start'})}}/>
+    {!asset.research_only&&<DeskPlan symbol={symbol} plan={plan} status={status}
+      show={()=>{setOverlay('');setLayer('Setup watch');document.querySelector('.terminal')?.scrollIntoView({block:'start'})}}/>}
     {asset.provider==='Binance' && <Liquidity asset={asset} now={now} />}
     <div className="desk-lower">
       <section className="panel">
@@ -220,7 +222,7 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
             const m = values?.[f]
             return <tr key={f} className={frame === f ? 'desk-active' : ''}><th><button onClick={() => setFrame(f)}>{f}</button></th>
               <td className={m?.trend === 'Bullish' ? 'positive' : m?.trend === 'Bearish' ? 'negative' : ''}>{m?.trend ? t(m.trend) : '—'}</td>
-              <td>{format(m?.rsi.at(-1)?.value)}</td><td>{format(m?.atr)}</td><td>{t(structure(m?.bars??[]))}</td></tr>
+              <td>{format(m?.rsi.at(-1)?.value)}</td><td>{format(m?.atr,digits)}</td><td>{t(structure(m?.bars??[]))}</td></tr>
           })}</tbody></table></div>
         <p className="hint p-3">{t('A dash means insufficient contiguous history. Chart intervals do not change the bot.')}</p>
       </section>
@@ -228,15 +230,15 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
         <section className="panel panel-pad grid gap-2">
           <h2>{t('Market context')} · {symbol}</h2>
           <div>{t(regime)} · ADX {format(adx)} · ER {format(er)}</div>
-          <div className="hint">{t('Active range')} · {box ? [box[0],(box[0]+box[1])/2,box[1]].map(v=>format(v)).join(' / ') : '—'}</div>
-          <div className="hint">PDH {format(validDay?.high)} · Mid {format(validDay && (validDay.high+validDay.low)/2)} · PDL {format(validDay?.low)}</div>
+          <div className="hint">{t('Active range')} · {box ? [box[0],(box[0]+box[1])/2,box[1]].map(v=>format(v,digits)).join(' / ') : '—'}</div>
+          <div className="hint">PDH {format(validDay?.high,digits)} · Mid {format(validDay && (validDay.high+validDay.low)/2,digits)} · PDL {format(validDay?.low,digits)}</div>
           {asset.price!=null && validDay && <span className="hint">{t(asset.price>(validDay.high+validDay.low)/2?'Above previous midpoint':'At or below previous midpoint')}</span>}
           <details><summary>{t('Show reasoning')}</summary>
             <p>1h · {t(hour?.trend??'Unavailable')} / 4h · {t(values?.['4h'].trend??'Unavailable')}</p>
-            {info.gaps.slice(-3).map((g,i)=><p key={i}>FVG {t(g.side)} · {format(g.low)} – {format(g.high)}</p>)}
+            {info.gaps.slice(-3).map((g,i)=><p key={i}>FVG {t(g.side)} · {format(g.low,digits)} – {format(g.high,digits)}</p>)}
           </details>
         </section>
-        <button className="button primary" onClick={simulate}>{t('Open simulation')} · {symbol}</button>
+        {!asset.research_only&&<button className="button primary" onClick={simulate}>{t('Open simulation')} · {symbol}</button>}
       </div>
     </div>
   </>
