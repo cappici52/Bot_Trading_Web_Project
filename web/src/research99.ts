@@ -9,8 +9,18 @@ export type Research={
   95?:{worst:number;stress:number;dd:number;buys:number}
   96?:{count:number;wins:number;pnl:number}
   97?:{windows:number;normal:number;stress:number}
-  98?:{valid:number;closed:number;realized:number;holding:boolean;pending:boolean;gaps:number}
+  98?:{at:number;valid:number;closed:number;realized:number;holding:boolean;pending:boolean;gaps:number}
  }
+}
+
+// Completed observations are historical. Never retain market or position fields here.
+export type BookRecord={symbol:string;at:number;closed:number;realized:number;gaps:number}
+export function lastBookRecord(previous:BookRecord|undefined,data:Research,now:number){
+ const current=data.reports[98]
+ const prior=previous?.symbol===data.symbol?previous:undefined
+ if(!current||!(current.valid>now&&current.at<=now)||current.at<=(prior?.at??0))return prior
+ const {at,closed,realized,gaps}=current
+ return {symbol:data.symbol,at,closed,realized,gaps}
 }
 
 // Context is a caution filter only. No portfolio result is an individual setup win rate.

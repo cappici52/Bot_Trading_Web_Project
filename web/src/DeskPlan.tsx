@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {dailyPlan,queueWindow} from './daily92'
-import {remaining} from './scanExpiry'
+import {remaining,refreshDelay} from './scanExpiry'
 import {Details} from './Phase92'
 import {planLabels} from './planLabels'
 import {useLocale} from './locale'
@@ -18,6 +18,7 @@ export function useDeskPlan(symbol:string,disabled=false){
   let timer=0,expiry=0
   const waiting=()=>set({status:'waiting'})
   async function read(){
+   let delay=1400
    const started=Date.now(),tick=performance.now()
    try{
     const response=await fetch('/api/desk-plan',{cache:'no-store',signal:controller.signal})
@@ -30,14 +31,15 @@ export function useDeskPlan(symbol:string,disabled=false){
     const plan=dailyPlan(x,symbol)
     const elapsed=Math.max(performance.now()-tick,Date.now()-Math.min(started,x.at))
     const ttl=plan?Math.min(remaining(plan.scan,x.at,elapsed),queueWindow(plan.item,x.at+elapsed)):0
-    if(!plan||!(ttl>0))return waiting()
+    if(!plan||!(ttl>0)){delay=500;return waiting()}
+    delay=refreshDelay(ttl,delay)
     set({plan,status:'live'})
     expiry=window.setTimeout(waiting,Math.ceil(ttl))
    }catch{
     clearTimeout(expiry)
     if(!controller.signal.aborted)set({status:'offline'})
    }finally{
-    if(!controller.signal.aborted)timer=window.setTimeout(read,1400)
+    if(!controller.signal.aborted)timer=window.setTimeout(read,delay)
    }
   }
   void read()

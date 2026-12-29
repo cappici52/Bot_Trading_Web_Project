@@ -1,8 +1,29 @@
 import test from 'node:test'
-import {assess,replay93} from './src/research99.ts'
+import {assess,replay93,lastBookRecord} from './src/research99.ts'
+
+test('intermittent book data keeps only dated completed totals, never exposure or quotes',()=>{
+ const report={symbol:'BTCUSDT',reports:{98:{at:10,valid:30,closed:0,realized:0,gaps:1,holding:true,pending:true}}}
+ const saved=lastBookRecord(undefined,report,20)
+ assert.deepEqual(saved,{symbol:'BTCUSDT',at:10,closed:0,realized:0,gaps:1})
+ assert.equal(lastBookRecord(saved,{...report,reports:{}},31),saved)
+ assert.equal(lastBookRecord(saved,{...report,symbol:'ETHUSDT'},31),undefined)
+ assert.equal(lastBookRecord(undefined,report,30),undefined)
+})
 import assert from 'node:assert/strict'
 import { analyse, closedBars } from './src/technical.ts'
-import { remaining } from './src/scanExpiry.ts'
+import { remaining, refreshDelay } from './src/scanExpiry.ts'
+
+test('local plan and evidence refresh precedes short quote deadlines without extending validity',()=>{
+  for(const [ttl,normal] of [[520,1400],[813,1400],[949,2500],[1812,2500]]){
+    const delay=refreshDelay(ttl,normal)
+    assert.ok(delay>=150 && delay+260<ttl)
+  }
+  assert.equal(refreshDelay(5000,1400),1400)
+  assert.equal(refreshDelay(Infinity,2500),2500)
+  assert.equal(refreshDelay(10,1400),150)
+  const q={bid:1,ask:2,event:99,at:100,valid:110,plan:{expires:9000}}
+  assert.equal(remaining(q,100,10),0)
+})
 import { collect, summarize } from './src/outcomes68.ts'
 
 test('only complete closed net outcomes enter the matching asset, interval and regime',()=>{

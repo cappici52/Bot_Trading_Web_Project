@@ -10,7 +10,7 @@ import './planner35.css'
 import Phase92 from './Phase92'
 import {queueWindow} from './daily92'
 import Phase67 from './Phase67'
-import {remaining} from './scanExpiry'
+import {remaining,refreshDelay} from './scanExpiry'
 
 type Plan={
  action:string;state:string;style:string;scale:string;created:number;expires:number;score:number
@@ -39,6 +39,7 @@ export default function Planner35({overview=false,daily=false}:{overview?:boolea
   const c=new AbortController()
   let timer=0,stale=0
   async function load(){
+   let delay=1400
    const start=performance.now(),wall=Date.now()
    try{
     const r=await fetch('/api/planner?offset='+offset,{cache:'no-store',signal:c.signal})
@@ -56,11 +57,12 @@ export default function Planner35({overview=false,daily=false}:{overview?:boolea
       if(ttl>0){scans[s]=v;next=Math.min(next,ttl)}
      }
      set({...x,scans})
+     delay=refreshDelay(next,1400)
      if(Number.isFinite(next))stale=window.setTimeout(publish,Math.ceil(next))
     }
     publish();fail(false)
    }catch{clearTimeout(stale);if(!c.signal.aborted){set(undefined);fail(true)}}
-   if(!c.signal.aborted)timer=window.setTimeout(load,1400)
+   if(!c.signal.aborted)timer=window.setTimeout(load,delay)
   }
   void load()
   return ()=>{c.abort();clearTimeout(timer);clearTimeout(stale)}

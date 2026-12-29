@@ -73,9 +73,12 @@ export function MarketChart({ bars, symbol, mark, oscillator, showVolume = true,
   },[symbol,withRsi])
   useEffect(() => { volume.current?.applyOptions({visible: showVolume}) }, [showVolume, withRsi])
   useEffect(() => { chart.current?.timeScale().fitContent() }, [fit])
+  // Quotes can replace the parent plan object without changing any line.
+  const levelKey=JSON.stringify(levels??[])
   useEffect(() => {
     const series = candles.current
-    if (!series || !levels) return
+    if (!series) return
+    const levels:NonNullable<Options['levels']>=JSON.parse(levelKey)
     if (fitLevels) series.applyOptions({autoscaleInfoProvider:(original:()=>AutoscaleInfo|null)=>{
       const range=original()
       if (!range?.priceRange) return range
@@ -87,7 +90,7 @@ export function MarketChart({ bars, symbol, mark, oscillator, showVolume = true,
     }})
     const drawn = levels.map(level => series.createPriceLine({...level, lineWidth: 1, lineStyle: LineStyle.Dashed}))
     return () => { if (candles.current === series) drawn.forEach(item => series.removePriceLine(item)) }
-  }, [levels, withRsi, fitLevels])
+  }, [levelKey, withRsi, fitLevels])
 
   useEffect(() => {
     chart.current?.applyOptions({ localization: { locale } })

@@ -2,6 +2,8 @@
 
 [คู่มือภาษาไทย](README.th.md)
 
+The live desk refreshes local plan snapshots before their reported deadlines. Expired quotes still clear the plan and chart levels. The evidence panel shows book B’s last recorded completed totals with a timestamp inside the panel. Those totals cannot substitute for live exposure.
+
 ## Phase 101 — Daily Breakout and Swing across six assets
 
 On [Live Desk](http://127.0.0.1:8778/?lang=en), select BTC, ETH, SOL, BNB, XRP or LTC. Open **Trading plans ↓** and **Phase 101**. Compare daily breakouts and 1h, 4h or daily swings. The grid covers all five live scan intervals. BNB, XRP and LTC have an independent Binance Spot feed and a paper observation journal. They cannot submit orders to the main portfolio. Missing or stale quotes suppress scenarios. Phase 92–98 and Phase 100 remain scoped to their original assets.
