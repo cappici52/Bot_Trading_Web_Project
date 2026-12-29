@@ -5,7 +5,7 @@ import type {Row} from './Performance100'
 
 type Cut={n:number;mean:number|null}
 type Extended=Row & {stable:boolean;years:Record<string,Cut>;earlier:Cut;recent:Cut}
-type Report={phase105?:import('./Phase105').Audit105;phase104?:import('./Phase104').Audit104;phase103?:import('./Phase103').Audit;fresh:string[];observing:boolean;active:number;forward:Record<string,Row>
+type Report={phase106?:import('./Phase106').Audit106;phase105?:import('./Phase105').Audit105;phase104?:import('./Phase104').Audit104;phase103?:import('./Phase103').Audit;fresh:string[];observing:boolean;active:number;forward:Record<string,Row>
  history?:{symbols:Record<string,{diagnostic?:Diagnostic;days:number;rows:Record<string,Extended>}>}|null}
 
 export function use101(){

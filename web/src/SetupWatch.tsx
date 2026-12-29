@@ -17,6 +17,7 @@ import { confirms } from './evidence61'
 import type { Observation } from './Simulation'
 
 type Props = {
+  extended:ReturnType<typeof use101>
   extra?:boolean
   data?:Research; action?:string; now:number
   confirmation: Bar[]
@@ -33,10 +34,9 @@ function readQueue(): Record<string, number> {
   } catch { return {} }
 }
 
-export function SetupWatch({symbol, plans, frame, change, selected, show, seconds, observations, confirmation,data,action,now,extra=false}: Props) {
+export function SetupWatch({extended,symbol, plans, frame, change, selected, show, seconds, observations, confirmation,data,action,now,extra=false}: Props) {
   const {t,language} = useLocale()
   const lab=useLab()
-  const extended=use101()
   const [queue, setQueue] = useState(readQueue)
   const [watching, watch] = useState(false)
   const [side, filter] = useState('All')

@@ -177,3 +177,18 @@ import {priceDigits} from './src/priceDigits.ts'
 test('research quote precision also applies to chart titles',()=>{
  assert.deepEqual(['DOGEUSDT · 1h','ADAUSDT','NEARUSDT','BTCUSDT'].map(priceDigits),[5,4,3,2])
 })
+
+import {complete106,status106} from './src/retest106.ts'
+test('Retest chart rejects gaps, future bars and wrong sessions',()=>{
+ const d=86400000, day=60*d
+ const bars=Array.from({length:60},(_,i)=>({time:i*d}))
+ assert.ok(complete106(bars,day))
+ assert.ok(!complete106(bars,day-d))
+ bars[17].time+=d
+ assert.ok(!complete106(bars,day))
+ const s={cut:day,stage:'waiting',market:'range',level:100,risk:5,retesting:true}
+ assert.equal(status106(s,day,100,5),'pullback')
+ assert.equal(status106(s,day+d,100,5),'preview')
+ assert.equal(status106(s,day,101,5),'mismatch')
+ assert.equal(status106({...s,market:'down'},day,100,5),'blocked')
+})

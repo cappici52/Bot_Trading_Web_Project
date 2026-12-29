@@ -1,3 +1,6 @@
+import {use101} from './Phase101'
+import {Phase106} from './Phase106'
+import {complete106} from './retest106'
 import {priceDigits} from './priceDigits'
 import {SetupWatch} from './SetupWatch'
 import {scan,period,type ScanFrame} from './scan'
@@ -125,6 +128,13 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
     const bars=values?.[scanFrame].bars
     return bars&&bars.length>=60?analyse(bars.slice(-60)):undefined
   },[values,scanFrame])
+  const extended=use101()
+  const daily=useMemo(()=>{
+    const bars=values?.['1d'].bars.slice(-60)
+    return bars?.length===60?analyse(bars):undefined
+  },[values])
+  const preview=complete106(daily?.bars,now)?scan(asset,state,daily,'1d',now,true).find(p=>p.kind==='BREAKOUT'):undefined
+  const showing106=overlay==='106'&&['Setup watch','Both'].includes(layer)
   const scenarios=scan(asset,state,frozen,scanFrame,now,true)
   const active=scenarios.find(p=>p.id===overlay)
   const match = observations.filter(r=>r.symbol===symbol)
@@ -142,6 +152,14 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
     const output: {price:number;title:string;color:string}[]=[]
     function add(price:number,title:string,color='#ffc358') {
       if(price>0 && !output.some(l=>l.price===price)) output.push({price,title,color})
+    }
+    if(showing106){
+      if(preview){
+        add(preview.entry,'Retest')
+        add(preview.stop,'SL','#fc6579')
+        add(preview.tp2,'TP 2R','#1cc99c')
+      }
+      return output
     }
     if (logged && ['Sim orders','Both'].includes(layer)) {
       const entry=logged.entry??logged.level, delta=logged.side==='BUY'?logged.risk:-logged.risk
@@ -165,7 +183,7 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
       add(Math.max(...row.bars.slice(-n).map(b=>b.high)),'R'+n,'#fc6579')
     }
     return output
-  }, [levels,row,t,plan,overlay,active,layer,logged?.id,logged?.entry,logged?.exit])
+  }, [showing106,preview,levels,row,t,plan,overlay,active,layer,logged?.id,logged?.entry,logged?.exit])
   const current = asset.price != null
   return <>
     <section className="panel terminal">
@@ -193,7 +211,7 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
           {['Setup watch','Sim orders','Both','None'].map(k=><option key={k} value={k}>{t(k)}</option>)}</select></label>
         <label><input type="checkbox" checked={levels} onChange={e=>setLevels(e.target.checked)} /> {t('Key levels')} (10/20/50)</label>
         {layer==='Sim orders' && <span>{logged ? '#' + logged.id + ' · ' + timestamp(logged.opened??logged.created) : t('No observations in this view')}</span>}
-        {overlay&&<button onClick={()=>setOverlay('')}>{active?.kind??t('Unavailable')} ×</button>}
+        {overlay&&<button onClick={()=>setOverlay('')}>{overlay==='106'?'Retest 2R':active?.kind??t('Unavailable')} ×</button>}
         <span>{t('Bid / ask')} · {format(asset.quote?.bid,digits)} / {format(asset.quote?.ask,digits)}</span>
         <span className="ms-auto">{t('Last closed bar opened')} · {last ? timestamp(last.time) : '—'}</span>
         <button onClick={() => refresh(n => n + 1)} aria-label={t('Refresh chart')}><RefreshCw size={14}/></button>
@@ -205,7 +223,16 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
       <div className="chart-footer hint"><span>{t(info.sweep)} · {info.gaps.length} FVG · {t(info.harmonic)} · UTC · {row?.bars.length ?? 0} {rsi && ' · RSI(14)'}</span>
         <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™ © 2025 TradingView, Inc.</a></div>
     </section>
-    <SetupWatch extra={!!asset.research_only} symbol={symbol} frame={scanFrame} plans={scenarios} selected={overlay} now={now}
+    {asset.provider==='Binance'&&<Phase106 symbol={symbol} data={extended} plan={preview} now={now} active={showing106}
+      toggle={()=>{
+        setOverlay(showing106?'':'106')
+        if(!showing106){
+          setLayer('Setup watch')
+          setFit(n=>n+1)
+          document.querySelector('.terminal')?.scrollIntoView({block:'start'})
+        }
+      }}/>}
+    <SetupWatch extended={extended} extra={!!asset.research_only} symbol={symbol} frame={scanFrame} plans={scenarios} selected={overlay} now={now}
       data={research} action={plan?.scan.plan.action} seconds={Math.ceil((period[scanFrame]-now%period[scanFrame])/1000)}
       observations={match} confirmation={scanFrame==='5m'?history?.minutes??[]:values?.['5m'].bars??[]}
       change={f=>{setScanFrame(f);setOverlay('')}} show={id=>{

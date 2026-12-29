@@ -3,7 +3,7 @@ import {useLocale} from './locale'
 
 type Score={n:number;wins:number;net:number|null;gross:number|null;stress:number|null;double:number|null}
 type Row=Score & {years:Record<string,Score>;markets:Record<string,Score>;ci:number[]|null;perOpportunity:number|null;delta?:{mean:number|null;ci:number[]|null}}
-export type Audit105={running:boolean;history:Record<string,Record<string,Row>>;forward:Record<string,{counts:Record<string,number>;score:Score}>}
+export type Audit105={current?:Record<string,import('./retest106').Session106>;running:boolean;history:Record<string,Record<string,Row>>;forward:Record<string,{counts:Record<string,number>;score:Score}>}
 
 export function Phase105({data,symbol}:{data?:Audit105;symbol:string}){
  const [pool,setPool]=useState(true)
