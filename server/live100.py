@@ -157,6 +157,9 @@ class Monitor:
                             p["stage"]="overlap"
                         else:
                             self.active[p["key"]]=p
+                        if frame=="1d" and p["key"]==s+"/1d/BREAKOUT" and hasattr(engine,"daily_buy"):
+                            from .live103 import stamp
+                            stamp(self,p)
                         self.save(p)
                     self.seen[s,frame]=cut
         self.at,self.failed=at,False

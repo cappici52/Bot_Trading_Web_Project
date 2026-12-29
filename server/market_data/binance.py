@@ -133,6 +133,14 @@ def flow_surprise(history, flow):
     return {**flow, "z":z, "prior":len(values)}
 
 
+def remember_buy(engine,symbol,time,value):
+    if hasattr(engine,"daily_buy"):
+        try:
+            engine.daily_buy[symbol]=(time,float(value))
+        except (TypeError,ValueError,OverflowError):
+            engine.daily_buy.pop(symbol,None)
+
+
 class BinanceSession:
     def __init__(self, engine):
         self.engine = engine
@@ -193,6 +201,9 @@ class BinanceSession:
                 if not contiguous([bar.time for bar in bars], step, expected):
                     raise RecoveryRequired(f"{symbol} {timeframe} candle gap")
                 self.engine.book.save_market_bars(SOURCE, VENUE, "USDT", symbol, timeframe, bars, at)
+                if timeframe=="1d":
+                    row=next(r for r in reversed(rows) if int(r[0])==expected)
+                    remember_buy(self.engine,symbol,expected,row[9] if len(row)>9 else None)
                 self.closed[symbol, timeframe] = bars[-1].time
                 self.engine.candles_closed[symbol, timeframe] = bars[-1].time
         for symbol in self.symbols:
@@ -224,6 +235,8 @@ class BinanceSession:
             self.closed[symbol, timeframe] = bar.time
             self.engine.candles_closed[symbol, timeframe] = bar.time
             self.engine.live_candles[symbol, timeframe] = bar.time
+            if timeframe=="1d":
+                remember_buy(self.engine,symbol,bar.time,entry.get("V"))
             if timeframe == "1h" and not self.engine.halted:
                 self.engine.league_hours[symbol] = bar.time
             if timeframe == "1m":
