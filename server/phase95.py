@@ -99,10 +99,10 @@ def planner_exit(p,path,at):
     return len(path)-1,float(path[-1,3]),"boundary"
 
 
-def planner_slots(frames,key,start,end):
+def planner_slots(frames,key,start,end,*,panels=None):
     slots = []
     for symbol in archive61.SYMBOLS:
-        panel = archive88.read(symbol,key)
+        panel = archive88.read(symbol,key) if panels is None else panels[symbol]
         if (panel["start"],panel["end"])!=(start,end):
             raise ValueError("Mismatched plan dates")
         frame = frames[symbol]

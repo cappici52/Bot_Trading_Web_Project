@@ -48,7 +48,7 @@ def state_at(btc,at):
     return state
 
 
-def signals(frames,close,key,start,end):
+def signals(frames,close,key,start,end,*,panels=None):
     btc = frames[prior.BTC]
     rows = []
     for at,s,path,atr in prepare(frames,start,end):
@@ -62,7 +62,7 @@ def signals(frames,close,key,start,end):
             if weight:
                 i,price,why = exit_fill(path,rule,atr)
                 rows.append(Signal(at,s,state,name,path[:i+1],price,weight,why=="time"))
-    for at,s,path,price,units,_ in prior.planner_slots(frames,key,start,end):
+    for at,s,path,price,units,_ in prior.planner_slots(frames,key,start,end,panels=panels):
         rows.append(Signal(at,s,state_at(btc,at),RELATIVE,path,price,units))
     return sorted(rows,key=lambda r:(r.at,r.symbol,r.rule))
 
