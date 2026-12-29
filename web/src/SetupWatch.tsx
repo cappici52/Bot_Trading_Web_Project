@@ -1,3 +1,4 @@
+import {Phase105} from './Phase105'
 import {Phase104} from './Phase104'
 import {Breakout103,dailyGate} from './Phase103'
 import {priceDigits} from './priceDigits'
@@ -70,6 +71,7 @@ export function SetupWatch({symbol, plans, frame, change, selected, show, second
     </div>
     <p className="hint">{t('Scenarios only. No orders. Scores are points, not probabilities. SELL models downside only.')}</p>
     {!extra&&<><ResearchStrip data={data} action={action} now={now}/><Ranking data={lab}/></>}
+    <Phase105 data={extended?.phase105} symbol={symbol}/>
     <Phase104 data={extended?.phase104} symbol={symbol}/>
     <Breakout103 data={extended?.phase103} symbol={symbol} now={now}/>
     <Table101 data={extended} symbol={symbol}/>
