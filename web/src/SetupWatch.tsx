@@ -1,3 +1,4 @@
+import {Phase104} from './Phase104'
 import {Breakout103,dailyGate} from './Phase103'
 import {priceDigits} from './priceDigits'
 import {assess,type Research} from './research99'
@@ -69,6 +70,7 @@ export function SetupWatch({symbol, plans, frame, change, selected, show, second
     </div>
     <p className="hint">{t('Scenarios only. No orders. Scores are points, not probabilities. SELL models downside only.')}</p>
     {!extra&&<><ResearchStrip data={data} action={action} now={now}/><Ranking data={lab}/></>}
+    <Phase104 data={extended?.phase104} symbol={symbol}/>
     <Breakout103 data={extended?.phase103} symbol={symbol} now={now}/>
     <Table101 data={extended} symbol={symbol}/>
     <p className="hint">{extra?(language==='th'?'เหรียญวิจัย · ติดตามแผนจำลองแยกจากพอร์ตหลัก · ไม่มีข้อมูล Phase 92–98 สำหรับเหรียญนี้':'Research only · Independent paper observations · No Phase 92–98 evidence for this coin'):
