@@ -24,7 +24,7 @@ def candles(a,w):
     return np.column_stack((x[:,0,0],x[:,:,1].max(1),x[:,:,2].min(1),x[:,-1,3]))
 
 
-def run_frame(a,market,first,frame,tick):
+def run_frame(a,market,first,frame,tick,*,start=START,kinds=None,raw=False):
     width = FRAMES[frame]
     step = 1 if width==5 else 5
     bars = candles(a,width)
@@ -43,6 +43,8 @@ def run_frame(a,market,first,frame,tick):
     for i in range(max(first,width*60),len(a)-width+1,width):
         k = i//width-60
         for kind,s,e,r in levels(frame,tick,*(x[k] for x in features)):
+            if kinds is not None and kind not in kinds:
+                continue
             total = counts[kind]
             total["plans"]+=1
             if i<busy.get(kind,0):
@@ -62,7 +64,7 @@ def run_frame(a,market,first,frame,tick):
                 total["expired"]+=1
                 continue
             total["confirmed"]+=1
-            p = dict(side=s,level=e,risk=r,stop=e-s*r,hit=0,entered=int(START+(entry-first)*M),
+            p = dict(side=s,level=e,risk=r,stop=e-s*r,hit=0,entered=int(start+(entry-first)*M),
                      fill=price,spread=price*.0002,market=market[i//60])
             end = entry+3*width
             for z in range(entry,min(end,len(a))):
@@ -77,11 +79,13 @@ def run_frame(a,market,first,frame,tick):
                         price = close
                     busy[kind]=z+1
                     rows[kind].append(outcome(p,float(price),float(price)*.0002,
-                                              START+(z+1-first)*M,why))
+                                              start+(z+1-first)*M,why))
                     break
             else:
                 total["incomplete"]+=1
                 busy[kind]=len(a)
+    if raw:
+        return counts,rows
     return {kind:stats(rows[kind],n,100) for kind,n in counts.items()}
 
 

@@ -128,6 +128,8 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
                         db.execute("PRAGMA journal_mode=WAL")
                         app.state.lab100 = Monitor(engine,db)
                         workers.append(asyncio.create_task(app.state.lab100.run(),name="plans100"))
+                        from .live101 import start
+                        app.state.lab101 = start(engine,books,workers)
                     app.state.league = League(engine, books, now_ms())
                     app.state.allocation_forward = AllocationForward(engine, books)
                     workers.append(asyncio.create_task(app.state.allocation_forward.run(), name="allocation-forward"))
@@ -170,6 +172,19 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
             "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
         )
         return response
+
+    @app.get("/api/plans101")
+    async def plans101():
+        from .live101 import report
+        worker = getattr(app.state,"lab101",None)
+        if worker is None:
+            raise HTTPException(503,"Phase 101 not running")
+        result = await asyncio.to_thread(report)
+        at = now_ms()
+        result.update(at=worker.at,active=len(worker.active),
+                      observing=not worker.failed and not worker.engine.halted and 0<=at-worker.at<5000,
+                      fresh=[s for s in worker.symbols if worker.engine.quote(s,at)])
+        return JSONResponse(result,headers={"Cache-Control":"no-store"})
 
     @app.get("/api/plans100")
     async def plans100():
@@ -352,7 +367,8 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
 
     @app.post("/api/journal", status_code=201)
     async def add_note(entry: JournalEntry):
-        if entry.symbol not in ASSETS or not entry.note.strip():
+        extra = getattr(app.state.engine,"extra",None)
+        if (entry.symbol not in ASSETS and (not extra or entry.symbol not in extra.binance_symbols)) or not entry.note.strip():
             raise HTTPException(422, "Invalid journal entry")
         book = app.state.engine.book
         with book.transaction():
@@ -377,6 +393,9 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
     @app.get("/api/bars")
     async def bars(symbol: str, limit: int = Query(300, ge=1, le=1000),
                    timeframe: Literal["1m", "1h", "4h", "1d"] = "1m"):
+        extra = getattr(app.state.engine,"extra",None)
+        if extra and symbol in extra.binance_symbols:
+            return [asdict(b) for b in extra.market_bars("Binance",symbol,timeframe,limit)]
         if symbol not in ASSETS:
             raise HTTPException(404, "Unknown asset.")
         book = app.state.engine.book

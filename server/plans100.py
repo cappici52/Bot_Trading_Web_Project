@@ -87,7 +87,7 @@ def outcome(p,exit_price,exit_spread,at,reason):
                 net=net(1),stress=net(1.5),double=net(2),market=p["market"])
 
 
-def interval(rows):
+def interval(rows, family=FAMILY):
     # Percentile bounds for mean trade return, resampling whole calendar weeks.
     blocks = defaultdict(list)
     for x in rows:
@@ -98,10 +98,10 @@ def interval(rows):
     rng = np.random.default_rng(100)
     draws = rng.integers(len(sums),size=(50000,len(sums)))
     means = sums[draws].sum(axis=1)/counts[draws].sum(axis=1)
-    return np.quantile(means,[.025,.975,.025/FAMILY]).tolist()
+    return np.quantile(means,[.025,.975,.025/family]).tolist()
 
 
-def stats(rows,counts,minimum):
+def stats(rows,counts,minimum,*,family=FAMILY):
     rows = sorted(rows,key=lambda x:x["start"])
     n = len(rows)
     out = dict(counts=dict(counts),n=n,qualified=False)
@@ -111,7 +111,7 @@ def stats(rows,counts,minimum):
     gains,losses = net[net>0].sum(),-net[net<0].sum()
     curve = np.r_[1.,np.cumprod(1+.1*net)]
     dd = float(max(1-curve/np.maximum.accumulate(curve)))
-    ci = interval(rows)
+    ci = interval(rows,family)
     markets = defaultdict(list)
     for x in rows:
         markets[x["market"]].append(x["net"])

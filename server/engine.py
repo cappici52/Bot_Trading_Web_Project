@@ -384,7 +384,8 @@ class Engine:
                                entitlement=self.entitlements.get(asset.provider, "UNAVAILABLE")))
         if self.paper:
             accounts, positions, fills = self.paper.snapshot(at)
-            return {"assets": assets, "accounts": accounts, "positions": positions, "orders": orders,
+            return {"assets": assets, "research_assets": self.extra.assets(at) if hasattr(self,"extra") else [],
+                    "accounts": accounts, "positions": positions, "orders": orders,
                     "fills": fills, "halted": self.halted, "execution_enabled": True,
                     "bot_mode": self.bot_mode, "events": self.paper.risk.events(20),
                     "settings": self.settings.model_dump()}

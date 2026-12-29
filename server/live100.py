@@ -96,6 +96,12 @@ def transition(p,book,q,at):
 
 
 class Monitor:
+    symbols = SYMBOLS
+    eligible = staticmethod(fresh)
+
+    def tick_size(self,symbol):
+        return float(self.engine.paper.rules(symbol,"LIMIT")[3])
+
     def __init__(self,engine,db):
         self.engine,self.db = engine,db
         db.execute("CREATE TABLE IF NOT EXISTS samples(k TEXT,cut INTEGER,stage TEXT,data TEXT,PRIMARY KEY(k,cut))")
@@ -111,10 +117,10 @@ class Monitor:
     def tick(self,at):
         engine = self.engine
         with self.db:
-            for s in SYMBOLS:
+            for s in self.symbols:
                 q = engine.quote(s,at)
                 good = (not engine.halted and engine.production and engine.feeds.get(SOURCE)=="Connected"
-                        and fresh(q,s,at))
+                        and self.eligible(q,s,at))
                 gap = at-self.last.get(s,at)>5000
                 if good:
                     self.last[s]=at
@@ -141,7 +147,7 @@ class Monitor:
                         self.seen[s,frame]=cut
                         continue
                     try:
-                        tick = float(engine.paper.rules(s,"LIMIT")[3])
+                        tick = self.tick_size(s)
                         plans = list(create(engine.book,s,frame,cut,tick))
                     except (ValueError,KeyError):
                         continue
@@ -164,11 +170,11 @@ class Monitor:
                 logging.exception("Phase 100 observation interrupted")
                 self.failed=True
                 self.last.clear()
-                self.last.update({s:0 for s in SYMBOLS})
+                self.last.update({s:0 for s in self.symbols})
                 await asyncio.sleep(5)
 
 
-def summary(path):
+def forward_stats(path):
     rows,counts = defaultdict(list),defaultdict(Counter)
     db = sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)
     try:
@@ -185,7 +191,11 @@ def summary(path):
                 rows[k].append(p["result"])
     finally:
         db.close()
-    forward = {k:stats(rows[k],v,50) for k,v in counts.items()}
+    return {k:stats(rows[k],v,50) for k,v in counts.items()}
+
+
+def summary(path):
+    forward = forward_stats(path)
     try:
         history = json.loads((ROOT/"history.json").read_text())
         if history["protocol"]!=PROTOCOL:

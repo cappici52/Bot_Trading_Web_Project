@@ -136,13 +136,14 @@ def flow_surprise(history, flow):
 class BinanceSession:
     def __init__(self, engine):
         self.engine = engine
+        self.symbols = getattr(engine, "binance_symbols", SYMBOLS)
         self.books = {}
         self.sessions = {}
         self.closed = {}
         self.offset = 0
         self.verified_at = 0
         self.refresh_after = {}
-        self.history = {symbol:deque(maxlen=30) for symbol in SYMBOLS}
+        self.history = {symbol:deque(maxlen=30) for symbol in self.symbols}
 
     async def refresh_book(self, client, symbol):
         # The socket reader and the verified book stay active during the request.
@@ -152,13 +153,13 @@ class BinanceSession:
         self.refresh_after[symbol] = now_ms() + SNAPSHOT_COOLDOWN_MS
 
     async def refresh_sessions(self, client):
-        info = await get(client, "exchangeInfo", symbols=json.dumps(SYMBOLS, separators=(",", ":")))
-        if {row["symbol"] for row in info["symbols"]} != set(SYMBOLS):
+        info = await get(client, "exchangeInfo", symbols=json.dumps(self.symbols, separators=(",", ":")))
+        if {row["symbol"] for row in info["symbols"]} != set(self.symbols):
             raise RecoveryRequired("Exchange metadata is incomplete")
         sessions, rules = {}, {}
         for row in info["symbols"]:
             symbol = row["symbol"]
-            sessions[symbol] = ("OPEN" if row["status"] == "TRADING" and row["quoteAsset"] == "USDT"
+            sessions[symbol] = ("OPEN" if row["status"] == "TRADING" and row["quoteAsset"] == "USDT" and row.get("isSpotTradingAllowed", True)
                                 else "HALTED" if row["status"] == "HALT" else "CLOSED")
             rules[symbol] = {item["filterType"]: item for item in row["filters"]}
         if self.sessions and self.sessions != sessions:
@@ -180,7 +181,7 @@ class BinanceSession:
         self.offset = int(clock["serverTime"]) - (start + end) // 2
         await self.refresh_sessions(client)
         # Recover candles before the depth snapshot so the sequence buffer stays short.
-        for symbol in SYMBOLS:
+        for symbol in self.symbols:
             if self.sessions[symbol] != "OPEN":
                 continue
             for timeframe, step in LIVE_INTERVALS.items():
@@ -194,7 +195,7 @@ class BinanceSession:
                 self.engine.book.save_market_bars(SOURCE, VENUE, "USDT", symbol, timeframe, bars, at)
                 self.closed[symbol, timeframe] = bars[-1].time
                 self.engine.candles_closed[symbol, timeframe] = bars[-1].time
-        for symbol in SYMBOLS:
+        for symbol in self.symbols:
             if self.sessions[symbol] == "OPEN":
                 self.books[symbol] = OrderBook(await get(client, "depth", symbol=symbol, limit=1000))
 
@@ -230,7 +231,7 @@ class BinanceSession:
 
     async def run(self):
         # Buffer events received while the REST snapshots are being reconciled.
-        streams = "/".join(f"{symbol.lower()}@{channel}" for symbol in SYMBOLS
+        streams = "/".join(f"{symbol.lower()}@{channel}" for symbol in self.symbols
                            for channel in ("depth", *(f"kline_{interval}" for interval in LIVE_INTERVALS)))
         async with httpx.AsyncClient(timeout=8) as client, connect(
             f"{WS}?streams={streams}", open_timeout=10, ping_interval=30, ping_timeout=10,
