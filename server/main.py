@@ -122,6 +122,7 @@ def create_app(path: Path = ROOT / "data" / "paper.sqlite3", *, live: bool = Tru
                 if live:
                     if path.resolve() == (ROOT/"data"/"phase15.sqlite3").resolve():
                         from .live100 import Monitor, ROOT as lab
+                        engine.minute_history_limit = 1000  # 60 complete 15m candles plus current partial bar
                         lab.mkdir(parents=True,exist_ok=True)
                         db = books.enter_context(closing(sqlite3.connect(lab/"forward.sqlite3")))
                         db.execute("PRAGMA journal_mode=WAL")

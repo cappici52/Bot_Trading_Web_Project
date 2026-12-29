@@ -58,7 +58,8 @@ def test_worker_eligibility_and_later_quote():
     assert p["stage"]=="open" and p["fill"]==100
 
 
-def test_restart_censors_unobserved_path(tmp_path):
+def test_restart_censors_unobserved_path(tmp_path,monkeypatch):
+    monkeypatch.setattr("server.live100.ROOT",tmp_path)
     path=tmp_path/"journal.sqlite"
     db=sqlite3.connect(path)
     worker=Monitor(SimpleNamespace(),db)
@@ -68,3 +69,24 @@ def test_restart_censors_unobserved_path(tmp_path):
     db.close()
     row=summary(path)["forward"]["BTCUSDT/1h/TREND"]
     assert row["counts"]["gap"]==1 and row["n"]==0
+
+
+def test_batched_replay_matches_stream_and_no_future_bars():
+    prices = np.arange(100.,202.)
+    batched = np.lib.stride_tricks.sliding_window_view(prices,60)
+    features = metrics(batched+2,batched-2,batched)
+    for i,row in enumerate(batched):
+        expected = list(levels("15m",.01,*metrics(row+2,row-2,row)))
+        assert expected == list(levels("15m",.01,*(a[i] for a in features)))
+
+
+def test_counts_are_not_independent_evidence_or_profit():
+    p = sample()
+    one = outcome(p,102,.02,61000,"time")
+    repeated = stats([one]*110,{},100)
+    assert repeated["ci"] is None and not repeated["qualified"]
+    rows = [dict(one,start=i*604800000,end=i*604800000+61000,
+                 market="up" if i%2 else "range") for i in range(110)]
+    assert stats(rows,{},100)["qualified"]
+    assert not stats(rows[:99],{},100)["qualified"]
+    assert not stats([dict(x,double=-.01) for x in rows],{},100)["qualified"]

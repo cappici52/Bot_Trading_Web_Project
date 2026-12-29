@@ -1,0 +1,21 @@
+# Phase 100 protocol
+
+The key is symbol, interval and scenario type. BTC, ETH and SOL each have 38 groups (eight scenarios across five intervals except swing on 5m and 15m). Counts across groups are correlated. Never sum their P&L as one account. The reference experiment tests each scenario after candle confirmation, regardless of technical score, pinning, existing paper holdings or the Phase 99 caution filters.
+
+## Operation
+
+The dedicated Phase 15 backend starts the asyncio worker with its existing Binance stream. Startup requests 1,000 one-minute candles within the existing kline request to warm up the 15m scanner. Historical candles never supply a forward fill. Keep the computer awake and connected. Stopping or restarting the worker marks unfinished samples as gaps. Newly observed intervals more than one minute after the boundary are logged separately and excluded from completed statistics. The next full interval starts automatically. The desk emergency halt interrupts observations.
+
+Keep data/phase100/forward.sqlite3, protocol.json and history.json outside Git. From the project environment, run `python -m server.backtest100` after preparing the checksum-verified Phase 61 files. A checksum failure or gap stops replay. Reports replace the previous replay atomically. Repeating a replay does not add observations. The fixed rules use no fitted parameters. January through March 2024 supply warm-up. April 2024 through July 2025 cover previously researched dates. This is exploratory evidence, not a new blind test. Forward evidence starts with the local worker.
+
+## Observations
+
+Freeze the levels from the latest 60 complete contiguous bars. ATR uses Wilder smoothing, the zone uses 15 bars and the trend uses EMA 20/50. The current tick assumption for archived pairs is 0.01 USDT. A setup expires at the next frame close. Use a closed 1m engulfing pair on 5m or a closed 5m pair otherwise, both within the setup window. The last confirmation bar must intersect the quarter-ATR band and close on the intended side. Require the entry side price within half a risk unit. A touch is descriptive only. Replay counts a bar spanning the level, live counts quotes within a quarter risk unit. Suppress new entries in a group while a previous path remains open.
+
+Forward observations require production-eligible timestamped Binance quotes, sufficient displayed size for a reference 100 USDT and a newer sequence after at least 250 ms. The monitor samples every half second. It can miss brief touches. Replay uses the next minute open, modeled 2 bp full spread and slippage as a latency proxy. It cannot reconstruct queue position, depth or intraminute order. Stops take priority in ambiguous bars and opening gaps can worsen the stop. TP1 activates a one-risk-unit trail, TP2 records progress, and TP3 closes the path. The historical trail changes after each minute and the forward trail follows sampled exit quotes. Timeout is three frame widths after entry. Unfinished paths never count as losses or wins.
+
+## Interpretation
+
+Returns use entry midpoint as denominator. BUY measures selling after buying. SELL measures incremental cash from selling an existing unit and replacing it compared with holding. It grants no short exposure. Gross excludes friction. Net includes spread and 10 bp fee plus 5 bp slippage per leg. Stress scales those components at unchanged observation times. PF divides positive net returns by absolute negative net returns. DD uses closed observations with 10% allocation per path, without intratrade excursions. Target percentages count levels reached before exit, even if the trade later lost money.
+
+Each set must have positive mean net at 1×, 1.5× and 2×, PF at least 1.25, DD at most 15%, and positive mean across every BTC regime with ten or more samples, with at least two populated regimes. Minimum counts are 100 replay and 50 forward. Resample whole seven-day UTC blocks grouped by entry (50,000 draws, fixed seed, at least eight populated blocks and 30 closes). Display a percentile 95% CI and require the 0.025/114 quantile to exceed zero. This conservative family adjustment covers the registered groups, not repeated inspection over time or preceding research. Live evidence may be biased by uptime and missing paths. The dashboard filters only. No result promotes an order strategy.

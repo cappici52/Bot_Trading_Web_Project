@@ -119,7 +119,11 @@ export function Terminal({ asset, state, select, simulate, plotted, observations
   const now = Date.now()
   const {plan,status} = useDeskPlan(symbol)
   const research=useResearch(symbol,now)
-  const scenarios=scan(asset,state,values?.[scanFrame],scanFrame,now,true)
+  const frozen=useMemo(()=>{
+    const bars=values?.[scanFrame].bars
+    return bars&&bars.length>=60?analyse(bars.slice(-60)):undefined
+  },[values,scanFrame])
+  const scenarios=scan(asset,state,frozen,scanFrame,now,true)
   const active=scenarios.find(p=>p.id===overlay)
   const match = observations.filter(r=>r.symbol===symbol)
   const logged = plotted ?? match.find(r=>r.entry!=null)

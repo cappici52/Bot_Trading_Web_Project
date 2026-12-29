@@ -1,0 +1,9 @@
+.lab100 summary,.proof100 summary{color:#86d3ff;cursor:pointer}
+.lab100 input{padding:6px 9px;border:1px solid var(--line);border-radius:5px;max-width:100%}
+.lab100 p{margin:6px 0}
+.rank100{overflow:auto;max-height:55vh}
+.rank100 table{white-space:nowrap;font-variant-numeric:tabular-nums}
+.rank100 th{position:sticky;top:0;background:#101722}
+.rank100 td,.rank100 th{padding:8px}
+.proof100{border-block:1px solid var(--line);padding:8px 0;display:grid;gap:5px;font-size:.78rem}
+.line100{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;color:var(--muted)}

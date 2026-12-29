@@ -2,6 +2,12 @@
 
 [คู่มือภาษาไทย](README.th.md)
 
+## Phase 100 — Plan performance
+
+Open [Chart & plans](http://127.0.0.1:8778/?lang=en) and expand **Phase 100 · Plan ranking**. Choose replay or forward, search for a symbol, frame or plan, or show only groups passing both sets. Each card shows net wins and mean return per closed observation. Expand costs for target hit rates, exits, drawdown and BTC regime results. Blank means unavailable. The latest chart uses 60 consecutive closed bars for scanner indicators so the observer and replay can reproduce its levels. The technical score and Phase 93–98 context stay separate from these measurements.
+
+After building the web app, run the existing dedicated Phase 15 service with its existing database. Its Windows sign-in launcher also starts the observer. The worker samples the existing Binance feed without the browser. For a local replay use `python -m server.backtest100` with the verified Phase 61 archives present. See [method, limitations and criteria](docs/phase100.md). The read-only endpoint is `/api/plans100`. No model promotion, orders, subscription or separate service.
+
 ## Phase 99 — Multiple scenarios
 
 Open [Chart & plans](http://127.0.0.1:8778/?lang=en) with Phase 15 running. After updating, build the frontend and restart the desk backend once. Select BTC, ETH or SOL and **Trading plans ↓**. Pick 5m, 15m, 1h, 4h or 1d, filter by side, pin a card until candle close, plot levels or save a journal note. The independent Phase 92 plan below the grid comes from port 8798. Phase 98 runs on 8799. No new worker, account, subscription or orders.

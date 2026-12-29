@@ -445,7 +445,7 @@ export const thai: Record<string, string> = {
   'Next close': 'ปิดแท่งใน',
   'Scenarios only. No orders. Scores are points, not probabilities. SELL models downside only.': 'แผนสมมติสำหรับติดตามเท่านั้น ไม่มีการส่งคำสั่ง คะแนนแสดงเงื่อนไขที่ผ่าน ไม่ใช่โอกาสชนะ ฝั่งขายใช้วิเคราะห์ขาลงเท่านั้น',
   'Queue saved in memory only': 'เก็บคิวได้เฉพาะตอนเปิดหน้านี้',
-  'Waiting for fresh Binance quotes, account data and 15 closed bars.': 'ต้องมีราคา Binance สด ข้อมูลพอร์ต และแท่งปิดล่าสุดที่ต่อเนื่องครบ 15 แท่ง',
+  'Waiting for fresh Binance quotes, account data and 60 closed bars.': 'ต้องมีราคา Binance สด ข้อมูลพอร์ต และแท่งปิดล่าสุดที่ต่อเนื่องครบ 60 แท่ง',
   'No matching setups. Pin a card in Live scan until the next close.': 'ไม่มีแผนที่ตรงกัน กดติดตามในหน้าสแกนสดเพื่อเก็บแผนจนถึงเวลาปิดแท่งถัดไป',
   'Outside stop': 'ราคาผ่านจุดตัดขาดทุน',
   'Technical checks passed': 'ผ่านเงื่อนไขทางเทคนิค',

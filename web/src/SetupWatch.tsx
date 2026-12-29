@@ -1,5 +1,6 @@
 import {assess,type Research} from './research99'
 import {ResearchStrip} from './ResearchStrip'
+import {useLab,Ranking,CardResults} from './Performance100'
 import { useEffect, useState } from 'react'
 import { Bookmark, ChartCandlestick, NotebookPen } from 'lucide-react'
 import { api } from './api'
@@ -28,6 +29,7 @@ function readQueue(): Record<string, number> {
 
 export function SetupWatch({symbol, plans, frame, change, selected, show, seconds, observations, confirmation,data,action,now}: Props) {
   const {t,language} = useLocale()
+  const lab=useLab()
   const [queue, setQueue] = useState(readQueue)
   const [watching, watch] = useState(false)
   const [side, filter] = useState('All')
@@ -62,18 +64,20 @@ export function SetupWatch({symbol, plans, frame, change, selected, show, second
     </div>
     <p className="hint">{t('Scenarios only. No orders. Scores are points, not probabilities. SELL models downside only.')}</p>
     <ResearchStrip data={data} action={action} now={now}/>
+    <Ranking data={lab}/>
     <p className="hint">{language==='th'?'เรียงตามภาวะ BTC · คะแนนวัดเงื่อนไขเทคนิคเท่านั้น · จำนวนซื้อเป็นตัวอย่างแยกแต่ละแผน · SELL ไม่เปิด Short':'BTC regime alignment first · Technical points only · Alternative sizes, no short selling.'}</p>
     {memoryOnly && <p role="alert">{t('Queue saved in memory only')}</p>}
-    {!plans.length ? <p className="panel panel-pad">{t('Waiting for fresh Binance quotes, account data and 15 closed bars.')}</p> :
+    {!plans.length ? <p className="panel panel-pad">{t('Waiting for fresh Binance quotes, account data and 60 closed bars.')}</p> :
       !visible(side).length ? <p className="panel panel-pad">{t('No matching setups. Pin a card in Live scan until the next close.')}</p> :
       <div className="scan-grid">{visible(side).map(p => <Card key={p.id} p={p} symbol={symbol} pinned={!!queue[p.id]} observation={record(p)}
-        analysis={assess(p,data,now,action)}
+        lab={lab} analysis={assess(p,data,now,action)}
         engulfed={confirms(p,confirmation,Date.now(),period[frame])}
         toggle={() => toggle(p)} active={selected === p.id} chart={() => show(selected === p.id ? '' : p.id)} />)}</div>}
   </section>
 }
 
-function Card({p, symbol, pinned, toggle, active, chart, observation,analysis,engulfed}: {
+function Card({p, symbol, pinned, toggle, active, chart, observation,analysis,engulfed,lab}: {
+  lab:ReturnType<typeof useLab>
   analysis:ReturnType<typeof assess>; engulfed:boolean
   observation?: Observation
   p: Setup; symbol: string; pinned: boolean; toggle: () => void; active: boolean; chart: () => void
@@ -111,6 +115,7 @@ function Card({p, symbol, pinned, toggle, active, chart, observation,analysis,en
       tr('เฝ้าดูเท่านั้น','Watch only')} · {engulfed?tr('แท่งยืนยันแล้ว','Candle confirmed'):tr('รอแท่งยืนยัน','Await candle')}</div>
     <dl>{metrics.map(([label,value,color]) => <div key={label}><dt>{label}</dt><dd className={color}>{value}</dd></div>)}</dl>
     {buy && <p className="hint">{t('Position value')} · {format(p.quantity && p.entry * p.quantity)} USDT</p>}
+    <CardResults data={lab} id={[symbol,p.frame,p.kind].join('/')}/>
     <footer>
       <button aria-pressed={pinned} disabled={p.invalid && !pinned} onClick={toggle}><Bookmark size={14}/>{t(pinned ? 'Unpin' : 'Pin')}</button>
       <button aria-pressed={active} onClick={chart}><ChartCandlestick size={15}/>{t('Chart')}</button>
