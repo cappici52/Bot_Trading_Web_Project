@@ -1238,3 +1238,21 @@ Use the local Phase 108 archives and paths for all 50 assets, Phase 109 developm
 The 10 coins were excluded from training but previously examined in Phase 108. August 2024–July 2025 uses the annual Phase 111 filter trained on the 40 development coins through the previous year. A separate development replay checks agreement with Phase 111. Compare within each cohort because the periods differ. Compound annual returns after flat resets and a 72h entry purge. Recalculate sizing at 1×, 1.5×, 2× and 3× modeled costs.
 
 Exploratory checks require at least 50 filtered fills, positive return at double costs, a positive lower 95% bound on the paired return gap (2,000 seven-day block resamples), and no single coin or exit month above half the sum of positive group profits at standard costs. Losing runs follow exit time with symbol as tie-breaker. Longest and most costly runs can differ. Attribution uses scaled realized P&L by UTC closing minute. A small winning sample cannot establish accuracy.
+
+## Phase 113 · 100 additional historical pairs
+
+Requires the Phase 108 local BTC minute archives, the Phase 109 daily BTC file, the completed Phase 112 frozen models and report, and the same Python environment. Run from the project root.
+
+```sh
+python -m server.archive113
+python -m server.inputs113
+python -m server.phase113
+cd web
+npm run build
+```
+
+Only the first command contacts Binance's public Spot archive. No account or payment is required. Allow several GB of local space. It verifies SHA-256 checksums, records missing months, resumes existing files and stops for provider restrictions or cooldown. The optional `python -m server.inputs113 --wait` can process complete pairs while the archive command runs. The final step requires every pair to be accounted for. Open [the local report](http://127.0.0.1:8778/?study=113&lang=en). Artifacts stay outside Git. Reopening uses the saved report.
+
+The 100 fixed USDT pairs in `server/archive113.py` exclude all 50 Phase 108 assets. Price precision is a fixed research assumption (the final digit in each list item), not a historical reconstruction of exchange rules. The list is manually selected, not a complete point-in-time universe. Listing changes, missing days, delistings and terminal losses can bias results. Only complete UTC days and contiguous paths qualify. January 2022 starts the history for warm-up, including the 20 prior breakout requirement. The study covers January 2023 through July 2025. It retains Phase 112's annual models, 72-hour purge, BTC regime, Retest entry, risk limits, four cost levels and five checks. No new model is fitted or deployed.
+
+**Frequency & signals** separates all candidates from model selections and capital-constrained fills. Signal outcomes can overlap and cannot be added as portfolio returns. Idle time counts days with no exits, including both ends of the sample. **Coin coverage** lists full days, missing archives, signals, fills and net contributions. Paired seven-day blocks give descriptive 95% intervals versus the unfiltered strategy and zero-return cash. Only the former enters the five checks. The study uses previously explored calendar periods and does not prove future profitability.

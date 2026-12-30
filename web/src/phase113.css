@@ -1,0 +1,6 @@
+.summary113{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-top:20px}
+.summary113>div{border:1px solid var(--line);border-radius:8px;background:#111c24;padding:14px;color:var(--muted)}
+.summary113 strong{display:block;color:#e7f6ff;font-size:1.4rem;font-variant-numeric:tabular-nums}
+.study113 .desk-row{flex-wrap:wrap}
+.study113 .rank100 th{white-space:nowrap}
+.study113 .rank100 td:first-child{white-space:normal}

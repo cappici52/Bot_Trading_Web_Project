@@ -4,18 +4,17 @@ import './performance100.css'
 import './phase108.css'
 import './phase109.css'
 
-type Stats={n:number;wins:number;net:number;dd:number;longest:number;worst:number}
+type Stats={n:number;wins:number;net:number;dd:number;annual:number[];longest:number;worst:number}
 type Groups={share:number|null;groups:Record<string,{n:number;net:number}>}
-type Study={signals:number;kept:number;ci:number[];checks:Record<string,boolean>
+export type Study={signals:number;kept:number;ci:number[];checks:Record<string,boolean>
  results:{scale:number;base:Stats;filtered:Stats}[];coins:Groups;months:Groups}
 type Report={version:number;cross:Study;dev:Study}
 
 export default function Phase112(){
- const {language,setLanguage,format}=useLocale()
+ const {language,setLanguage}=useLocale()
  const tr=(th:string,en:string)=>language==='th'?th:en
  const [data,set]=useState<Report>()
  const [cross,choose]=useState(true)
- const [monthly,toggle]=useState(false)
  const [failed,fail]=useState(false)
  useEffect(()=>{
   const c=new AbortController()
@@ -28,8 +27,27 @@ export default function Phase112(){
   return ()=>c.abort()
  },[])
  const study=cross?data?.cross:data?.dev
- const current=study?.results[0]
- const group=monthly?study?.months:study?.coins
+ return <main className="offline108 study109">
+  <header className="desk-row"><div><small>PAPER DESK · 112</small><h1>{tr('ทดสอบโมเดลข้ามเหรียญ','Cross-asset model check')}</h1></div>
+   <button onClick={()=>setLanguage(language==='th'?'en':'th')}>{language==='th'?'English':'ไทย'}</button></header>
+  <a href={'?study=111&lang='+language}>← 111 · {tr('คัดจุดเข้า','Entry quality')}</a>
+  <p>{tr('ย้อนหลังเท่านั้น · ทุนจำลอง 10,000 USDT · โมเดลเดิมจาก Phase 111 ไม่มีการปรับเกณฑ์หรือเปิดใช้งานเทรด','Historical only · 10,000 simulated USDT · Frozen Phase 111 models. No tuning or deployment.')}</p>
+  <div className="desk-row"><button aria-pressed={cross} onClick={()=>choose(true)}>{tr('ทดสอบ 10 เหรียญ','10 test coins')}</button>
+   <button aria-pressed={!cross} onClick={()=>choose(false)}>{tr('ชุดพัฒนา 40 เหรียญ','40 development coins')}</button></div>
+  <div><a href={'?study=113&lang='+language}>113 · {tr('ทดสอบเพิ่ม 100 คู่','100 additional pairs')} →</a></div>
+  {study?<section className="panel panel-pad lab100">
+   <p>{cross?tr('ส.ค. 2024 – ก.ค. 2025 · เหรียญนอกชุดฝึก เคยประเมินใน Phase 108','Aug 2024 – Jul 2025 · Excluded from training, previously studied in Phase 108'):tr('ม.ค. 2023 – ก.ค. 2025 · ทดสอบทีละปีบนชุดพัฒนา','Jan 2023 – Jul 2025 · Annual development folds')}</p>
+   <PortfolioEvidence study={study}/>
+  </section>:<p>{failed?tr('ไม่พบรายงานในเครื่อง ดู README.th.md','Report unavailable. See README.md'):tr('กำลังโหลด…','Loading…')}</p>}
+ </main>
+}
+
+export function PortfolioEvidence({study}:{study:Study}){
+ const {language,format}=useLocale()
+ const tr=(th:string,en:string)=>language==='th'?th:en
+ const [monthly,toggle]=useState(false)
+ const current=study.results[0]
+ const group=monthly?study.months:study.coins
  const pct=(x:number|null)=>x===null?'—':format(x*100)+'%'
  const net=(x:number)=><b className={x>0?'positive':x<0?'negative':''}>{pct(x)}</b>
  const head=(titles:string[])=><thead><tr>{titles.map(t=><th key={t}>{t}</th>)}</tr></thead>
@@ -41,15 +59,7 @@ export default function Phase112(){
   months:tr('เดือนเดียวไม่เกินครึ่งของกำไร','Single month share ≤ 50%')}
  const coin=tr('เหรียญ','Coin'),month=tr('เดือนที่ปิด UTC','Exit month UTC')
  const trades=tr('เทรด','Trades')
- return <main className="offline108 study109">
-  <header className="desk-row"><div><small>PAPER DESK · 112</small><h1>{tr('ทดสอบโมเดลข้ามเหรียญ','Cross-asset model check')}</h1></div>
-   <button onClick={()=>setLanguage(language==='th'?'en':'th')}>{language==='th'?'English':'ไทย'}</button></header>
-  <a href={'?study=111&lang='+language}>← 111 · {tr('คัดจุดเข้า','Entry quality')}</a>
-  <p>{tr('ย้อนหลังเท่านั้น · ทุนจำลอง 10,000 USDT · โมเดลเดิมจาก Phase 111 ไม่มีการปรับเกณฑ์หรือเปิดใช้งานเทรด','Historical only · 10,000 simulated USDT · Frozen Phase 111 models. No tuning or deployment.')}</p>
-  <div className="desk-row"><button aria-pressed={cross} onClick={()=>choose(true)}>{tr('ทดสอบ 10 เหรียญ','10 test coins')}</button>
-   <button aria-pressed={!cross} onClick={()=>choose(false)}>{tr('ชุดพัฒนา 40 เหรียญ','40 development coins')}</button></div>
-  {study&&current&&group?<section className="panel panel-pad lab100">
-   <p>{cross?tr('ส.ค. 2024 – ก.ค. 2025 · เหรียญนอกชุดฝึก เคยประเมินใน Phase 108','Aug 2024 – Jul 2025 · Excluded from training, previously studied in Phase 108'):tr('ม.ค. 2023 – ก.ค. 2025 · ทดสอบทีละปีบนชุดพัฒนา','Jan 2023 – Jul 2025 · Annual development folds')}</p>
+ return <>
    <h2>{tr('ผ่านเกณฑ์','Checks passed')} {Object.values(study.checks).filter(Boolean).length}/5 · {tr('ผลสุทธิเดิม → หลังคัด','Net return before → after filtering')} {net(current.base.net)} → {net(current.filtered.net)}</h2>
    <p>{tr('ผ่านตัวกรอง','Kept')} {study.kept}/{study.signals} · {tr('ชนะต่อเทรดที่เข้า','Wins per fill')} {current.filtered.wins}/{current.filtered.n}
     {current.filtered.n<50&&<strong className="negative"> · {tr('ตัวอย่างน้อยเกินไป','Too few trades')}</strong>}</p>
@@ -67,6 +77,5 @@ export default function Phase112(){
    <p className="hint">{tr('คิดสัดส่วนจากผลรวมของกลุ่มที่มีกำไร เดือนที่ไม่มีเทรดจะไม่แสดง','Shares use the sum of profitable groups. Months without exits are omitted.')}</p>
    <div className="rank100"><table>{head([monthly?month:coin,trades,tr('สุทธิ USDT','Net USDT')])}
     <tbody>{Object.entries(group.groups).sort(([a,x],[b,y])=>monthly?a.localeCompare(b):y.net-x.net).map(([k,v])=><tr key={k}><td>{k}</td><td>{v.n}</td><td className={v.net<0?'negative':v.net>0?'positive':''}>{format(v.net)}</td></tr>)}</tbody></table></div>
-  </section>:<p>{failed?tr('ไม่พบรายงานในเครื่อง ดู README.th.md','Report unavailable. See README.md'):tr('กำลังโหลด…','Loading…')}</p>}
- </main>
+ </>
 }
