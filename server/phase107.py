@@ -36,7 +36,7 @@ def factor(side,scale):
     return (1+side*.0001*scale)*(1+side*.0005*scale)*(1+side*.001*scale)
 
 
-def simulate(trades,corr,risk,guarded,scale=1,*,trace=None):
+def simulate(trades,corr,risk,guarded,scale=1,*,trace=None,on_fill=None):
     capital=PLAN["capital"]
     cash=capital
     buy,sell=factor(1,scale),factor(-1,scale)
@@ -95,6 +95,8 @@ def simulate(trades,corr,risk,guarded,scale=1,*,trace=None):
         if not len(path) or len(path)*M!=row["end"]-at:
             raise ValueError("Incomplete holding path")
         path[-1]=pnl
+        if on_fill is not None:
+            on_fill(row, units, pnl)
         offset=(at-first)//M+1
         changes[offset:offset+len(path)]+=np.diff(path,prepend=0.)
     nav=capital+changes.cumsum()

@@ -48,13 +48,13 @@ def subset(rows,kind,begin,end):
                                  r["market"] in PLAN["portfolio"]["source"]["markets"]))]
 
 
-def evaluate(rows,corr,begin,end,scale=1):
+def evaluate(rows,corr,begin,end,scale=1,*,on_fill=None):
     days=np.arange(begin+DAY,end+1,DAY,dtype=np.int64)
     balances=np.full(len(days),float(CAPITAL))
     def capture(first,nav):
         valid=days>=first
         balances[valid]=nav[np.minimum((days[valid]-first)//M,len(nav)-1)]
-    base=simulate(rows,corr,RISK,True,scale,trace=capture) if rows else None
+    base=simulate(rows,corr,RISK,True,scale,trace=capture,on_fill=on_fill) if rows else None
     returns=balances/np.r_[CAPITAL,balances[:-1]]-1
     annual={}
     if rows:
