@@ -1,0 +1,15 @@
+.offline108{max-width:1100px;margin:0 auto;padding:clamp(12px,4vw,44px);line-height:1.65}
+.offline108 header{justify-content:space-between;margin-bottom:20px}
+.offline108 small{color:var(--muted);letter-spacing:.14em}
+.offline108 h1{font-size:clamp(1.5rem,4vw,2rem);font-weight:700}
+.offline108 .desk-row{margin-block:14px}
+.offline108 h3{font-weight:650;margin-top:16px}
+.offline108 button{padding:6px 12px;border-radius:6px;border:1px solid var(--line)}
+.offline108 button[aria-pressed=true]{color:#5eead4;background:#123b39;border-color:#227164}
+.offline108 table{width:100%;text-align:right}
+.offline108 tr>:first-child{text-align:left}
+.fold108{display:grid;gap:5px;margin-block:16px;font-variant-numeric:tabular-nums}
+.fold108>div{display:grid;align-items:center;grid-template-columns:4em 1fr 6em}
+.fold108>div>div{height:11px;position:relative;background:linear-gradient(to right,transparent 49.9%,#788696 50%,transparent 50.1%)}
+.fold108 i{position:absolute;height:100%;border-radius:2px}
+.fold108 span{text-align:right}
