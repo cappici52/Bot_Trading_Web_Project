@@ -25,16 +25,17 @@ def context(close, btc):
                              btc=btc/btc.shift(1)-1)).dropna()
 
 
-def prepare(rows):
+def prepare(rows, symbols=DEV, cache=CACHE, folder=ROOT):
     calendar = pd.RangeIndex(FIRST-30*DAY, END, DAY)
 
     def closes(symbol):
-        return pd.read_csv(ROOT/(symbol+".csv"), index_col=0).close.reindex(calendar)
+        source = ROOT if symbol == "BTCUSDT" else folder
+        return pd.read_csv(source/(symbol+".csv"), index_col=0).close.reindex(calendar)
 
     btc = closes("BTCUSDT")
     result = []
-    for symbol in DEV:
-        bars = json.loads((CACHE/(symbol+".json")).read_text())
+    for symbol in symbols:
+        bars = json.loads((cache/(symbol+".json")).read_text())
         daily = context(closes(symbol), btc).to_dict("index")
         for row in rows:
             if row["symbol"] != symbol:
@@ -47,14 +48,18 @@ def prepare(rows):
     return result
 
 
-def screen(train, test):
+def fit_screen(train):
     y = np.array([r["net"] > 0 for r in train])
-    if len(train) < 100 or len(set(y)) < 2 or not test:
+    if len(train) < 100 or len(set(y)) < 2:
         raise ValueError("Insufficient data for entry study")
     model = make_pipeline(StandardScaler(), LogisticRegression(C=.1, max_iter=1000))
     model.fit([r["x"] for r in train], y)
+    return model, float(y.mean()) + MARGIN
+
+
+def screen(train, test):
+    model, threshold = fit_screen(train)
     scores = model.predict_proba([r["x"] for r in test])[:, 1]
-    threshold = float(y.mean()) + MARGIN
     return threshold, [dict(r, keep=bool(p >= threshold)) for r, p in zip(test, scores)]
 
 

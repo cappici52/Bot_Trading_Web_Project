@@ -32,7 +32,7 @@ def candle(frame, at):
                 support=close/support-1, resistance=resistance/close-1)
 
 
-def extract(job):
+def extract(job, destination=CACHE):
     symbol, times = job
 
     @lru_cache(maxsize=2)
@@ -46,7 +46,7 @@ def extract(job):
                        for t in (at-DAY-5*M, at-M)]
         frame = month(first) if first == last else pd.concat([month(first), month(last)])
         output[str(at)] = candle(frame, at) if not frame.empty else None
-    atomic(CACHE / (symbol+".json"), output)
+    atomic(destination / (symbol+".json"), output)
     return symbol
 
 
