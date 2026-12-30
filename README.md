@@ -1214,3 +1214,11 @@ At 00:00 UTC (07:00 Bangkok), rank the 40 development pairs using only completed
 Compare top 3/5/10/20 against all eligible Phase 108 Retest + BTC paths from January 2022 through July 2025. Use the same 10,000 USDT, 1% risk, 3% total and 1.5% linked caps. The annual walk-forward selects among these sizes using prior results with at least 30 fills, breaks score ties in favour of the larger group, and otherwise stays in cash. Each year starts flat with a 72-hour entry purge at the end. Daily drawdown uses compounded daily closes. Static scenarios use minute marks. The 10 Phase 108 final assets remain excluded.
 
 The sensitivity run adds historical XMR, WAVES, MATIC, EOS and SRM pairs using fixed modeling ticks and available archives. Incomplete days and paths are omitted. Ticker migrations are not stitched together. This limited check cannot reconstruct every historical listing, terminal loss or delisting event. All results are exploratory.
+
+## Phase 110 · Top 5 minus Top 3
+
+With Phase 109's local inputs and report in place, run `python -m server.phase110` from the repository root, then `npm run build` in `web`. Open [the historical ledger](http://127.0.0.1:8778/?study=110&lang=en). No provider connection or orders are involved. The generated report stays local.
+
+The replay checks counts and net P&L against both fixed portfolios in the 40-coin development group. Match by symbol and entry minute. Filter to ranks 4–5 or select a row to inspect fills. Gross gap minus incremental simulated spread, slippage and fees equals net gap in USDT. Shared position sizes reflect cash, equity and risk limits. The BTC regime is recorded at the original breakout. Years use UTC entry dates. Exit prices precede costs.
+
+The 95% percentile intervals compare compounded portfolio returns across 2,000 paired resamples of contiguous 7- or 30-day blocks. They describe uncertainty on previously examined data without correcting for strategy selection. Breakdown rows overlap across views and cannot establish future profitability.

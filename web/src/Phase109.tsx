@@ -47,6 +47,7 @@ export default function Phase109(){
    <button onClick={()=>setLanguage(language==='th'?'en':'th')}>{language==='th'?'English':'ไทย'}</button></header>
   <p className="hint">Retest + BTC · 2R · 10,000 USDT · {tr('ม.ค. 2022 – ก.ค. 2025 · ข้อมูลย้อนหลังเท่านั้น','Jan 2022 – Jul 2025 · Historical only')}</p>
   <div className="desk-row">{Object.entries(labels).map(([k,label])=><button key={k} aria-pressed={tab===k} onClick={()=>select(k)}>{label}</button>)}</div>
+  <a href={'?study=110&lang='+language}>110 · {tr('แยกผลต่าง Top 3 และ Top 5 รายเทรด','Explore Top 3 vs Top 5 by trade')} →</a>
   <section className="panel panel-pad lab100">
   {study&&walk&&group?<>{tab==='compare'&&<>
     <h2>{tr('พอร์ตจำลองบนกลุ่ม 40 เหรียญ','Portfolios on 40 development coins')}</h2>
