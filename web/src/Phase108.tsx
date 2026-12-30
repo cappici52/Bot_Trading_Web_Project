@@ -18,6 +18,7 @@ export default function Offline108(){
   <header className="desk-row"><div><small>PAPER DESK · 108</small>
    <h1>{language==='th'?'ผลทดสอบย้อนหลัง':'Historical backtest'}</h1></div>
    <button onClick={()=>setLanguage(language==='th'?'en':'th')}>{language==='th'?'English':'ไทย'}</button></header>
+  <p><a className="sky" href={'/?study=109&lang='+language}>{language==='th'?'109 · คัดเหรียญย้อนหลัง':'109 · Historical coin selection'} →</a></p>
   <Phase108 standalone/>
  </main>
 }

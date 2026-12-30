@@ -1,0 +1,8 @@
+.study109 .panel {display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.study109 h2 {font-weight:650;font-size:1.12rem}
+.study109 .rank100 {max-height:65vh}
+.study109 .rank100 th {white-space:normal;min-width:65px}
+.study109 .rank100 td:first-child {font-weight:600;color:#a4d9ff}
+.study109 input {color-scheme:dark}
+.study109 .desk-row {gap:8px}
+.study109 a {display:inline-block;margin-block:14px}
