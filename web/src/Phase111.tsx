@@ -41,6 +41,7 @@ export default function Phase111(){
   <header className="desk-row"><div><small>PAPER DESK · 111</small><h1>{tr('คัดจุดเข้าเทรด','Entry quality filter')}</h1></div>
   <button onClick={()=>setLanguage(language==='th'?'en':'th')}>{language==='th'?'English':'ไทย'}</button></header>
   <a href={'?study=110&lang='+language}>← 110 · Top 3 vs Top 5</a>
+  <div><a href={'?study=112&lang='+language}>112 · {tr('ทดสอบข้ามเหรียญ','Cross-asset check')} →</a></div>
   <p>{tr('ย้อนหลัง · ม.ค. 2023 – ก.ค. 2025 · ทุนจำลอง 10,000 USDT · ยังไม่ใช้ส่งคำสั่ง','Historical · Jan 2023 – Jul 2025 · 10,000 simulated USDT · No orders')}</p>
   <div className="desk-row">{['0','3','5'].map(k=><button key={k} aria-pressed={size===k} onClick={()=>choose(k)}>{k==='0'?tr('ทั้ง 40 เหรียญ','All 40 coins'):'Top '+k}</button>)}</div>
   {total&&data?<section className="panel panel-pad lab100">
