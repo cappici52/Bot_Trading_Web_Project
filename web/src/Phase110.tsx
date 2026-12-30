@@ -60,6 +60,7 @@ export default function Phase110(){
   <header className="desk-row"><div><small>PAPER DESK · 110</small><h1>{tr('ทำไม Top 5 ตามหลัง Top 3','Why Top 5 trailed Top 3')}</h1></div>
    <button onClick={()=>setLanguage(language==='th'?'en':'th')}>{language==='th'?'English':'ไทย'}</button></header>
   <a href={'?study=109&lang='+language}>← {tr('กลับไปดูอันดับรายวัน','Daily rankings')} · 109</a>
+  <div><a href={'?study=111&lang='+language}>111 · {tr('คัดจุดเข้าเทรด','Entry quality filter')} →</a></div>
   <p className="hint">{tr('ย้อนหลังเท่านั้น · 40 เหรียญ · ม.ค. 2022 – ก.ค. 2025 · ทุนพอร์ตละ','Historical only · 40 coins · Jan 2022 – Jul 2025 · Initial capital each')} {data?format(data.capital):'…'} USDT</p>
   {data?<section className="panel panel-pad lab100">
    <h2>{added?tr('ผลเฉพาะอันดับ 4–5','Ranks 4–5 only'):tr('ส่วนต่างสุทธิทั้งพอร์ต','Full portfolio difference')} · {money(all.gap)} USDT</h2>

@@ -1222,3 +1222,11 @@ With Phase 109's local inputs and report in place, run `python -m server.phase11
 The replay checks counts and net P&L against both fixed portfolios in the 40-coin development group. Match by symbol and entry minute. Filter to ranks 4–5 or select a row to inspect fills. Gross gap minus incremental simulated spread, slippage and fees equals net gap in USDT. Shared position sizes reflect cash, equity and risk limits. The BTC regime is recorded at the original breakout. Years use UTC entry dates. Exit prices precede costs.
 
 The 95% percentile intervals compare compounded portfolio returns across 2,000 paired resamples of contiguous 7- or 30-day blocks. They describe uncertainty on previously examined data without correcting for strategy selection. Breakdown rows overlap across views and cannot establish future profitability.
+
+## Phase 111 · Historical entry filter
+
+With Phase 109 development inputs, local Phase 108 minute archives and requirements-ml.txt installed, run `python -m server.inputs111`, then `python -m server.phase111` at the repository root and `npm run build` in web. Open [entry quality](http://127.0.0.1:8778/?study=111&lang=en). No live feeds, holdout coins, orders or model promotion.
+
+The pooled regularized logistic model (C=0.1) scores positive net Retest + BTC outcomes. Inputs are the prior completed 5-minute body and upper wick fractions, volume relative to the prior 24h, distances to that day's rolling high and low, seven-day return, 20-day volatility and one-day BTC return using completed UTC days. Missing windows are excluded. Annual training expands from 2022. Fit scaling on training only and accept scores at least five percentage points above training prevalence. This is a research cutoff, not a calibrated forecast.
+
+Each 2023–July 2025 fold starts flat and purges 72h of entries at the right boundary. Compound annual portfolio returns and measure drawdown at daily closes. Compare filtered and baseline on identical windows with the original cash and risk limits. Signal medians include unfilled setups. Intervals use 2,000 paired seven-day resamples. Prior exploration and strategy selection limit interpretation.
